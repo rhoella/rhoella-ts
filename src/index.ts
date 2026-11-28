@@ -407,7 +407,7 @@ function parseArgExpression(c: Cursor): RawElement {
 
 /** SelectExpression := expression "->" variants; the default arm is
  * mandatory. Variant keys are matched as raw strings. */
-function parseSelect(c: Cursor, selector: Element, stop: "arm" | null): RawElement {
+function parseSelect(c: Cursor, selector: RawElement, stop: "arm" | null): RawElement {
   const variants: [string, Element[]][] = [];
   let fallback: Element[] | null = null;
   for (;;) {
@@ -753,7 +753,7 @@ function renderArg(
     case "text": return element.value;
     case "message-ref": {
       const entry = messages.get(element.id);
-      return entry
+      return entry && entry.pattern
         ? formatPattern(messages, entry.pattern, variables, [...stack, element.id], budget)
         : `{${element.id}}`;
     }
