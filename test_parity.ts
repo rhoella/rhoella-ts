@@ -8,12 +8,32 @@ import { Bundle, FluentError } from "./src/index";
 
 const ROOT = path.resolve(__dirname);
 
+const DEFAULT_RESOURCE = "testsuite/semantics/resources/core.ftl";
+
+// Per-case resource (default: core.ftl), mirroring tools/gen_vectors.rb.
 const RESOURCES: Record<string, string> = {
   "unknown-message": "testsuite/semantics/resources/core.ftl",
   "cycle-a": "testsuite/semantics/resources/cycle.ftl",
   "cycle-b": "testsuite/semantics/resources/cycle.ftl",
-  "too-deep": "testsuite/semantics/resources/depth.ftl",
+  "self-cycle": "testsuite/semantics/resources/features.ftl",
   "select-without-default": "testsuite/semantics/resources/select-no-default.ftl",
+  "term-param": "testsuite/semantics/resources/features.ftl",
+  "msg-attr-ref": "testsuite/semantics/resources/features.ftl",
+  "term-attr-ref": "testsuite/semantics/resources/features.ftl",
+  "attr-selector": "testsuite/semantics/resources/features.ftl",
+  "missing-attr-ref": "testsuite/semantics/resources/features.ftl",
+  "func-unknown": "testsuite/semantics/resources/features.ftl",
+  "func-missing-var": "testsuite/semantics/resources/features.ftl",
+  "unicode-U-escape": "testsuite/semantics/resources/features.ftl",
+  "unicode-u-escape": "testsuite/semantics/resources/features.ftl",
+  "term-shadow": "testsuite/semantics/resources/features.ftl",
+  "attr-args-placeable": "testsuite/semantics/resources/features.ftl",
+  "nested-placeable": "testsuite/semantics/resources/features.ftl",
+  "literal-string-selector": "testsuite/semantics/resources/features.ftl",
+  "literal-number-selector": "testsuite/semantics/resources/features.ftl",
+  "null-value-ref": "testsuite/semantics/resources/features.ftl",
+  "attr-self-ref": "testsuite/semantics/resources/features.ftl",
+  "deep-chain": "testsuite/semantics/resources/depth.ftl",
 };
 
 function run(resource: string, caseId: string, expected: any): void {
@@ -59,7 +79,7 @@ for (const name of ["core", "errors"]) {
     fs.readFileSync(path.join(ROOT, "testsuite", "semantics", "expected", `${name}.json`), "utf-8"),
   );
   for (const [caseId, expected] of Object.entries(spec)) {
-    const resource = name === "core" ? "testsuite/semantics/resources/core.ftl" : RESOURCES[caseId];
+    const resource = RESOURCES[caseId] ?? DEFAULT_RESOURCE;
     run(resource, caseId, expected);
     total += 1;
   }

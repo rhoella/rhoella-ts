@@ -3,19 +3,22 @@
  * port; wasm-ready — no platform APIs in the engine core).
  *
  * Conformance contract: testsuite/ in the repository root — the Ruby
- * reference (reference/ruby/fluent_min.rb) generated the expected
+ * reference (reference/ruby/rhoella.rb) generated the expected
  * resolutions and the upstream classification manifest.
  *
  * Supported syntax (the Fluent subset Metanorma needs): messages
- * `id = pattern` (terms with a leading `-`), multiline blocks with
+ * `id = pattern` (terms with a leading `-`), message attributes
+ * `.attr = pattern` on indented lines, multiline blocks with
  * blank-line lookahead and unbalanced-brace continuation, placeables
- * `{ $var }` / `{ id }` / `{ -term }`, string literals `{"text"}` with
- * \uXXXX, \" and \\ escapes, number literals `{1.5}`, and selectors
- * with exact matching and a mandatory default arm; placeable
- * interiors skip newlines, so a placeable may span lines. Escapes in
- * text: `\{` `\}` `\\`.
+ * `{ $var }` / `{ id }` / `{ id.attr }` / `{ -term }` /
+ * `{ -term(key: $v) }` / `{ -term.attr }` / `{ FN($v) }`, string
+ * literals `{"text"}` with \uXXXX and \UXXXXXX escapes, number
+ * literals `{1.5}`, and selectors with exact matching and a mandatory
+ * default arm; placeable interiors skip newlines, so a placeable may
+ * span lines. Text has NO escape sequences (backslash is a literal
+ * character), matching the Fluent grammar.
  *
- * Parser v2 semantics (spec-shaped line machine with junk recovery):
+ * Parser v3 semantics (spec-shaped line machine with junk recovery):
  * line terminators are CR, LF and CRLF. A message block ends at a
  * comment or an id line; an unindented, brace-balanced line ends the
  * block and is junk outside any message; junk is consumed silently
@@ -24,46 +27,74 @@
  * surrogate pair may straddle two adjacent string literals, and lone
  * surrogates decode to U+FFFD.
  *
- * Fluent semantics preserved: a missing variable renders as its own
- * literal `{ name }`; references resolve with the same variable bag;
- * resolution depth is bounded and cycles raise.
+ * Fluent semantics preserved (per the upstream resolution fixtures):
+ * a missing variable renders as {$name}; a reference to an unknown
+ * message or attribute renders as its own literal {id} / {id.attr};
+ * unknown functions render as {FN()}; term parameters bind WITHOUT
+ * the outer variables (only call arguments are visible inside a
+ * term); cyclic references fall back to their source form and
+ * resolution continues; attributes-only messages have no value (an
+ * upstream NoValue): formatting one raises, referencing one renders
+ * {id}; the number of placeable resolutions per format is bounded.
+ * Formats a raw pattern string directly: parses it as a Fluent
+ * pattern and resolves it against the variable bag. The entry point
+ * for hosts whose catalogs live outside FTL resources (e.g. label
+ * vocabularies carrying message values).
  */
 
 export class FluentError extends Error {}
 export class ParseError extends FluentError {}
 export class ResolutionError extends FluentError {}
 
-export const MAX_DEPTH = 5;
+export type Element =
+  | { tag: "text"; value: string }
+  | { tag: "var"; value: string }
+  | { tag: "message-ref"; id: string }
+  | { tag: "message-attr"; id: string; attr: string }
+  | { tag: "term-ref"; id: string; args: CallArguments | null }
+  | { tag: "term-attr"; id: string; attr: string; args: CallArguments | null }
+  | { tag: "func-ref"; name: string; args: CallArguments }
+  | { tag: "select"; selector: RawElement; variants: [string, Element[]][]; fallback: Element[] };
 
-export interface Element {
-  tag: "text" | "var" | "ref" | "select";
-  value?: string;
-  variants?: [string, Element[]][];
-  fallback?: Element[];
+export interface CallArguments {
+  named: Record<string, RawElement>;
+  positional: RawElement[];
 }
 
 /** Internal: a string literal keeps its UTF-16 code units until
  * adjacent-text merge, so a surrogate pair may straddle two adjacent
- * literals. Never present in a returned pattern. */
-interface UnitsElement {
+ * literals. Never present in a stored pattern. */
+export interface UnitsElement {
   tag: "units";
   units: number[];
 }
 
-type RawElement = Element | UnitsElement;
+export type RawElement = Element | UnitsElement;
 
 export interface Message {
   id: string;
-  pattern: Element[];
+  pattern: Element[] | null;
+  attributes: Record<string, Element[]>;
 }
 
 const ID_LINE = /^(-?[A-Za-z][A-Za-z0-9_-]*)[ \t]*=[ \t]?(.*)$/;
+const ATTR_LINE = /^\.([A-Za-z][A-Za-z0-9_-]*)[ \t]*=[ \t]?(.*)$/;
 const COMMENT = /^#(##)?/;
+const UPPERCASE = /^[A-Z][A-Z0-9_-]*$/;
 const IDENT = /[A-Za-z-][A-Za-z0-9_-]*/y;
-const NUMBER = /^(-?[0-9]+(?:\.[0-9]+)?)[ \t\n]*\}/;
+const ARG_NUMBER = /^-?[0-9]+(?:\.[0-9]+)?/;
+const NAMED_ARG = /^([A-Za-z][A-Za-z0-9_-]*)[ \t]*:[ \t]*/;
+const REF_NAME = /^([A-Za-z-][A-Za-z0-9_-]*)/;
+const INDENT = /^[ \t]+/;
 const HEX4 = /^[0-9A-Fa-f]{4}$/;
+const HEX6 = /^[0-9A-Fa-f]{6}$/;
 // Ruby String#strip's whitespace set: NUL, tab, LF, VT, FF, CR, space.
+const RUBY_STRIP = /^[\t\n\v\f\r \x00]+|[\t\n\v\f\r \x00]+$/g;
 const BLANK = /^[\t\n\v\f\r \x00]*$/;
+
+function rubyStrip(line: string): string {
+  return line.replace(RUBY_STRIP, "");
+}
 
 function isBlank(line: string): boolean {
   return BLANK.test(line);
@@ -74,6 +105,11 @@ interface Cursor {
   pos: number;
 }
 
+function context(c: Cursor): string {
+  const start = Math.max(c.pos - 10, 0);
+  return JSON.stringify(c.raw.slice(start, start + 20));
+}
+
 function skipPlaceableSpaces(c: Cursor): void {
   while (c.pos < c.raw.length && " \t\n".includes(c.raw[c.pos])) c.pos += 1;
 }
@@ -81,15 +117,20 @@ function skipPlaceableSpaces(c: Cursor): void {
 function ident(c: Cursor): string {
   IDENT.lastIndex = c.pos;
   const m = IDENT.exec(c.raw);
-  if (!m) throw new ParseError(`identifier expected near ${JSON.stringify(c.raw.slice(c.pos, c.pos + 12))}`);
+  if (!m) throw new ParseError(`identifier expected near ${context(c)}`);
   c.pos = IDENT.lastIndex;
   return m[0];
 }
 
+function expect(c: Cursor, char: string): void {
+  if (c.raw[c.pos] !== char) throw new ParseError(`expected ${JSON.stringify(char)} near ${context(c)}`);
+  c.pos += 1;
+}
+
 /** String literals decode as UTF-16 code units — a surrogate pair may
  * straddle two adjacent literals, so the literal keeps its units and
- * adjacent text merges after. */
-function parseStringLiteral(c: Cursor): UnitsElement {
+ * adjacent text merges after. Escapes: \" \\ \uXXXX and \UXXXXXX. */
+function parseStringLiteral(c: Cursor, skipClose: boolean): UnitsElement {
   c.pos += 1; // opening quote
   const units: number[] = [];
   for (;;) {
@@ -106,6 +147,11 @@ function parseStringLiteral(c: Cursor): UnitsElement {
         if (!HEX4.test(hex)) throw new ParseError("bad unicode escape");
         units.push(parseInt(hex, 16));
         c.pos += 6;
+      } else if (esc === "U") {
+        const hex = c.raw.slice(c.pos + 2, c.pos + 8);
+        if (!HEX6.test(hex)) throw new ParseError("bad unicode escape");
+        units.push(parseInt(hex, 16));
+        c.pos += 8;
       } else if (esc !== undefined && "{}\\\"".includes(esc)) {
         units.push(esc.charCodeAt(0));
         c.pos += 2;
@@ -118,8 +164,7 @@ function parseStringLiteral(c: Cursor): UnitsElement {
     }
   }
   skipPlaceableSpaces(c);
-  if (c.raw[c.pos] !== "}") throw new ParseError(`expected } near ${JSON.stringify(c.raw.slice(c.pos, c.pos + 12))}`);
-  c.pos += 1;
+  if (!skipClose) expect(c, "}");
   return { tag: "units", units };
 }
 
@@ -132,7 +177,9 @@ function decodeUnits(units: number[]): string {
         units[i + 1] >= 0xdc00 && units[i + 1] <= 0xdfff) {
       out += String.fromCodePoint(0x10000 + ((code - 0xd800) << 10) + (units[i + 1] - 0xdc00));
       i += 2;
-    } else if (code >= 0xd800 && code <= 0xdfff) {
+    } else if ((code >= 0xd800 && code <= 0xdfff) || code > 0x10ffff) {
+      // Lone surrogates and out-of-range code points decode to
+      // U+FFFD (a raw \U escape can exceed the Unicode range).
       out += "\u{FFFD}";
       i += 1;
     } else {
@@ -144,17 +191,26 @@ function decodeUnits(units: number[]): string {
 }
 
 /** Adjacent literal text — including two adjacent string literals
- * each carrying half of a UTF-16 surrogate pair — concatenates. */
+ * each carrying half of a UTF-16 surrogate pair — concatenates: the
+ * run's units accumulate raw and decode once, so {"\uD83D"}{"\uDE02"}
+ * is the astral emoji. */
 function mergeAdjacentText(elements: RawElement[]): Element[] {
   const merged: Element[] = [];
-  let run: string[] = [];
+  let units: number[] | null = null;
   const flush = (): void => {
-    if (run.length) { merged.push({ tag: "text", value: run.join("") }); run = []; }
+    if (units) { merged.push({ tag: "text", value: decodeUnits(units) }); units = null; }
   };
   for (const element of elements) {
-    if (element.tag === "text") run.push(element.value ?? "");
-    else if (element.tag === "units") run.push(decodeUnits(element.units));
-    else { flush(); merged.push(element); }
+    if (element.tag === "text") {
+      units ??= [];
+      for (const ch of element.value) units.push(ch.codePointAt(0)!);
+    } else if (element.tag === "units") {
+      units ??= [];
+      for (const unit of element.units) units.push(unit);
+    } else {
+      flush();
+      merged.push(element);
+    }
   }
   flush();
   return merged;
@@ -176,10 +232,8 @@ function parseElements(c: Cursor, stop: "arm" | null): Element[] {
     const char = c.raw[c.pos];
     if (char === "{") {
       if (buffer) { elements.push({ tag: "text", value: buffer }); buffer = ""; }
-      elements.push(parsePlaceable({ raw: c.raw, pos: c.pos + 1 }, stop, c));
-    } else if (char === "\\" && c.pos + 1 < c.raw.length && "{}\\".includes(c.raw[c.pos + 1])) {
-      buffer += c.raw[c.pos + 1];
-      c.pos += 2;
+      c.pos += 1;
+      elements.push(parsePlaceable(c, stop));
     } else {
       buffer += char;
       c.pos += 1;
@@ -189,19 +243,38 @@ function parseElements(c: Cursor, stop: "arm" | null): Element[] {
   return mergeAdjacentText(elements);
 }
 
-function parsePlaceable(cursor: Cursor, stop: "arm" | null, outer: Cursor): RawElement {
-  const c: Cursor = { ...cursor };
+/** Placeable := "{" Expression "}" */
+function parsePlaceable(c: Cursor, stop: "arm" | null): RawElement {
   skipPlaceableSpaces(c);
+  if (c.raw[c.pos] === "{") {
+    c.pos += 1;
+    const inner = parsePlaceable(c, stop);
+    skipPlaceableSpaces(c);
+    expect(c, "}");
+    return inner;
+  }
   if (c.raw[c.pos] === '"') {
-    const literal = parseStringLiteral(c);
-    outer.pos = c.pos;
-    return literal;
+    const element = parseStringLiteral(c, true);
+    skipPlaceableSpaces(c);
+    if (c.raw.slice(c.pos, c.pos + 2) === "->") {
+      c.pos += 2;
+      return parseSelect(c, element, stop);
+    }
+    expect(c, "}");
+    return element;
   }
   if (c.raw[c.pos] && /[0-9-]/.test(c.raw[c.pos])) {
-    const m = NUMBER.exec(c.raw.slice(c.pos));
+    const m = ARG_NUMBER.exec(c.raw.slice(c.pos));
     if (m) {
-      outer.pos = c.pos + m[0].length;
-      return { tag: "text", value: m[1] };
+      c.pos += m[0].length;
+      const element: RawElement = { tag: "text", value: m[0] };
+      skipPlaceableSpaces(c);
+      if (c.raw.slice(c.pos, c.pos + 2) === "->") {
+        c.pos += 2;
+        return parseSelect(c, element, stop);
+      }
+      expect(c, "}");
+      return element;
     }
   }
   if (c.raw[c.pos] === "$") {
@@ -209,35 +282,143 @@ function parsePlaceable(cursor: Cursor, stop: "arm" | null, outer: Cursor): RawE
     const name = ident(c);
     skipPlaceableSpaces(c);
     if (c.raw.slice(c.pos, c.pos + 2) === "->") {
-      const parsed = parseSelect({ raw: c.raw, pos: c.pos + 2 });
-      outer.pos = parsed.pos;
-      return { tag: "select", value: name, variants: parsed.variants, fallback: parsed.fallback };
+      c.pos += 2;
+      return parseSelect(c, { tag: "var", value: name }, stop);
     }
-    if (c.raw[c.pos] !== "}") throw new ParseError(`expected } near ${JSON.stringify(c.raw.slice(c.pos, c.pos + 12))}`);
-    outer.pos = c.pos + 1;
+    expect(c, "}");
     return { tag: "var", value: name };
   }
-  if (c.raw[c.pos] && /[A-Za-z-]/.test(c.raw[c.pos])) {
-    const name = ident(c);
-    skipPlaceableSpaces(c);
-    if (c.raw[c.pos] !== "}") throw new ParseError(`expected } near ${JSON.stringify(c.raw.slice(c.pos, c.pos + 12))}`);
-    outer.pos = c.pos + 1;
-    return { tag: "ref", value: name };
+  const m = REF_NAME.exec(c.raw.slice(c.pos));
+  if (m) {
+    c.pos += m[0].length;
+    return parseReference(c, m[0], stop);
   }
-  throw new ParseError(`unsupported placeable near ${JSON.stringify(c.raw.slice(c.pos, c.pos + 12))}`);
+  throw new ParseError(`unsupported placeable near ${context(c)}`);
 }
 
-function parseSelect(c: Cursor): { variants: [string, Element[]][]; fallback: Element[]; pos: number } {
+/** Reference expressions: message `{ id }`, member `{ id.attr }`,
+ * term `{ -term }` / `{ -term.attr }` (attributes only as
+ * selectors), functions `{ UPPERCASE(...) }` (uppercase callee,
+ * parentheses required; a lowercase callee with arguments is Junk
+ * per the grammar), with optional call arguments on terms and
+ * functions. */
+function parseReference(c: Cursor, name: string, stop: "arm" | null): RawElement {
+  let attribute: string | null = null;
+  if (c.raw[c.pos] === ".") {
+    c.pos += 1;
+    attribute = ident(c);
+  }
+  skipPlaceableSpaces(c);
+  const hasCall = c.raw[c.pos] === "(";
+  if (name.startsWith("-")) {
+    // Term attributes may carry call arguments (upstream:
+    // {-ship.gender(style: "chicago") -> ...}); term values may not
+    // be selectors.
+    const args = hasCall ? parseCallArguments(c) : null;
+    skipPlaceableSpaces(c);
+    if (c.raw.slice(c.pos, c.pos + 2) === "->") {
+      if (!attribute) throw new ParseError("term value may not be a selector");
+      c.pos += 2;
+      return parseSelect(c, { tag: "term-attr", id: name, attr: attribute, args }, stop);
+    }
+    expect(c, "}");
+    return attribute
+      ? { tag: "term-attr", id: name, attr: attribute, args }
+      : { tag: "term-ref", id: name, args };
+  }
+  if (UPPERCASE.test(name)) {
+    if (!hasCall) throw new ParseError("function reference requires call arguments");
+    const args = parseCallArguments(c);
+    skipPlaceableSpaces(c);
+    if (c.raw.slice(c.pos, c.pos + 2) === "->") {
+      c.pos += 2;
+      return parseSelect(c, { tag: "func-ref", name, args }, stop);
+    }
+    expect(c, "}");
+    return { tag: "func-ref", name, args };
+  }
+  // Message callees are Junk per the grammar.
+  if (hasCall) throw new ParseError("message is not callable");
+  skipPlaceableSpaces(c);
+  if (c.raw.slice(c.pos, c.pos + 2) === "->") {
+    c.pos += 2;
+    return parseSelect(
+      c,
+      attribute ? { tag: "message-attr", id: name, attr: attribute } : { tag: "message-ref", id: name },
+      stop,
+    );
+  }
+  expect(c, "}");
+  return attribute ? { tag: "message-attr", id: name, attr: attribute } : { tag: "message-ref", id: name };
+}
+
+/** CallArguments := "(" (positional | named)* ")"
+ * Returns { named, positional }. */
+function parseCallArguments(c: Cursor): CallArguments {
+  expect(c, "(");
+  const named: Record<string, RawElement> = {};
+  const positional: RawElement[] = [];
+  for (;;) {
+    skipPlaceableSpaces(c);
+    if (c.raw[c.pos] === ")") break;
+    const m = NAMED_ARG.exec(c.raw.slice(c.pos));
+    if (m) {
+      c.pos += m[0].length;
+      named[m[1]] = parseArgExpression(c);
+    } else {
+      positional.push(parseArgExpression(c));
+    }
+    skipPlaceableSpaces(c);
+    if (c.raw[c.pos] === ",") {
+      c.pos += 1;
+    } else if (c.raw[c.pos] !== ")") {
+      throw new ParseError(`expected , or ) in call arguments near ${context(c)}`);
+    }
+  }
+  expect(c, ")");
+  return { named, positional };
+}
+
+/** Argument values: string/number literals, variables and
+ * references — parsed to the same element shape as placeables. */
+function parseArgExpression(c: Cursor): RawElement {
+  skipPlaceableSpaces(c);
+  if (c.raw[c.pos] === '"') {
+    return parseStringLiteral(c, true);
+  }
+  if (c.raw[c.pos] && /[0-9-]/.test(c.raw[c.pos])) {
+    const m = ARG_NUMBER.exec(c.raw.slice(c.pos));
+    if (m) {
+      c.pos += m[0].length;
+      return { tag: "text", value: m[0] };
+    }
+  }
+  if (c.raw[c.pos] === "$") {
+    c.pos += 1;
+    return { tag: "var", value: ident(c) };
+  }
+  const m = REF_NAME.exec(c.raw.slice(c.pos));
+  if (m) {
+    c.pos += m[0].length;
+    return { tag: "message-ref", id: m[0] };
+  }
+  throw new ParseError(`unsupported argument near ${context(c)}`);
+}
+
+/** SelectExpression := expression "->" variants; the default arm is
+ * mandatory. Variant keys are matched as raw strings. */
+function parseSelect(c: Cursor, selector: Element, stop: "arm" | null): RawElement {
   const variants: [string, Element[]][] = [];
   let fallback: Element[] | null = null;
   for (;;) {
     skipPlaceableSpaces(c);
     const defaultArm = c.raw[c.pos] === "*";
     if (defaultArm) c.pos += 1;
-    if (c.raw[c.pos] !== "[") throw new ParseError(`selector arm expected near ${JSON.stringify(c.raw.slice(c.pos, c.pos + 12))}`);
-    const close = c.raw.indexOf("]", c.pos + 1);
+    if (c.raw[c.pos] !== "[") throw new ParseError(`selector arm expected near ${context(c)}`);
+    c.pos += 1;
+    const close = c.raw.indexOf("]", c.pos);
     if (close < 0) throw new ParseError("unclosed arm key");
-    const key = c.raw.slice(c.pos + 1, close).trim();
+    const key = rubyStrip(c.raw.slice(c.pos, close));
     c.pos = close + 1;
     skipPlaceableSpaces(c);
     const elements = parseElements(c, "arm");
@@ -247,15 +428,17 @@ function parseSelect(c: Cursor): { variants: [string, Element[]][]; fallback: El
     if (c.raw[c.pos] === "}") { c.pos += 1; break; }
   }
   if (fallback === null) throw new ParseError("selector without default arm");
-  return { variants, fallback, pos: c.pos };
+  return { tag: "select", selector, variants, fallback };
 }
 
-/** Brace balance of the block so far, ignoring brace characters
- * inside string literals. */
-function unbalanced(head: string, lines: string[]): boolean {
+/** Brace balance of the block so far (value + attribute sections),
+ * ignoring brace characters inside string literals. */
+function unbalanced(block: Block): boolean {
+  const parts = [...block.value];
+  for (const key of Object.keys(block.attrs)) parts.push(...block.attrs[key]);
   let open = 0;
   let inString = false;
-  for (const ch of [head, ...lines].join("\n")) {
+  for (const ch of parts.join("\n")) {
     if (inString) {
       if (ch === '"') inString = false;
     } else if (ch === '"') inString = true;
@@ -267,23 +450,37 @@ function unbalanced(head: string, lines: string[]): boolean {
 
 interface Block {
   id: string;
-  head: string;
-  lines: string[];
+  value: string[];
+  attrs: Record<string, string[]>;
+  current: string;
 }
 
-/** A block closes into a Message when its joined pattern parses; a
- * pattern that fails to parse is Junk — the entry is dropped. */
-function buildBlock(id: string, head: string, body: string[]): Message | null {
-  const lines = [head, ...body];
+function currentSection(block: Block): string[] {
+  return block.current === "value" ? block.value : block.attrs[block.current];
+}
+
+/** One pattern section: strip the common indent, drop leading blank
+ * lines, join with "\n", parse. */
+function parseSection(lines: string[]): Element[] {
   const indents = lines
     .filter((l) => l !== "")
-    .map((l) => { const m = /^[ \t]+/.exec(l); return m ? m[0].length : 0; });
+    .map((l) => { const m = INDENT.exec(l); return m ? m[0].length : 0; });
   const prefix = indents.length ? Math.min(...indents) : 0;
   const stripped = lines.map((l) => l.slice(prefix));
   while (stripped.length > 1 && isBlank(stripped[0])) stripped.shift();
-  const joined = stripped.join("\n");
+  return parseElements({ raw: stripped.join("\n"), pos: 0 }, null);
+}
+
+/** A block closes into a Message when its joined patterns parse; a
+ * pattern that fails to parse is Junk — the entry is dropped. An
+ * attributes-only message has no value (upstream NoValue). */
+function build(block: Block): Message | null {
   try {
-    return { id, pattern: parseElements({ raw: joined, pos: 0 }, null) };
+    let pattern: Element[] | null = parseSection(block.value);
+    if (block.value.every((l) => rubyStrip(l) === "")) pattern = null;
+    const attributes: Record<string, Element[]> = {};
+    for (const key of Object.keys(block.attrs)) attributes[key] = parseSection(block.attrs[key]);
+    return { id: block.id, pattern, attributes };
   } catch (err) {
     if (err instanceof FluentError) return null;
     throw err;
@@ -297,7 +494,7 @@ export function parse(source: string): Message[] {
   let block: Block | null = null;
   const close = (): void => {
     if (!block) return;
-    const built = buildBlock(block.id, block.head, block.lines);
+    const built = build(block);
     if (built) messages.push(built);
     block = null;
   };
@@ -306,7 +503,7 @@ export function parse(source: string): Message[] {
     const match = ID_LINE.exec(line);
     if (match) {
       close();
-      block = { id: match[1], head: match[2], lines: [] };
+      block = { id: match[1], value: [match[2]], attrs: {}, current: "value" };
     } else if (COMMENT.test(line) || (isBlank(line) && !block)) {
       close();
     } else if (isBlank(line)) {
@@ -317,15 +514,25 @@ export function parse(source: string): Message[] {
       let j = i + 1;
       while (j < lines.length && isBlank(lines[j])) j += 1;
       const nxt = j < lines.length ? lines[j] : null;
-      if (nxt !== null && (/^[ \t]/.test(nxt) || unbalanced(block.head, block.lines))) {
-        block.lines.push("");
+      if (nxt !== null && (/^[ \t]/.test(nxt) || unbalanced(block))) {
+        currentSection(block).push("");
       } else {
         close();
       }
-    } else if (block && (/^[ \t]/.test(line) || unbalanced(block.head, block.lines))) {
-      // Continuation: indented lines, and — while the pattern has
-      // unbalanced braces — unindented lines too.
-      block.lines.push(line);
+    } else if (block && /^[ \t]/.test(line)) {
+      const attr = ATTR_LINE.exec(rubyStrip(line));
+      if (attr) {
+        // An indented `.attr = value` line opens an attribute
+        // section of the current message.
+        block.attrs[attr[1]] = [attr[2]];
+        block.current = attr[1];
+      } else {
+        // Continuation: indented lines, and — while the pattern has
+        // unbalanced braces — unindented lines too.
+        currentSection(block).push(line);
+      }
+    } else if (block && unbalanced(block)) {
+      currentSection(block).push(line);
     } else if (block) {
       // An unindented, brace-balanced line ends the block; the line
       // itself is junk outside any message.
@@ -345,37 +552,211 @@ export class Bundle {
     return this;
   }
 
-  format(id: string, variables: Record<string, unknown> = {}): string {
+  format(id: string, variables: Record<string, unknown> = {}, attribute?: string): string {
     const message = this.messages.get(id);
     if (!message) throw new ResolutionError(`unknown message ${JSON.stringify(id)}`);
-    return formatPattern(this.messages, message.pattern, variables, 0);
+    const pattern = attribute
+      ? message.attributes[attribute]
+      : message.pattern;
+    if (attribute && !pattern) {
+      throw new ResolutionError(
+        `unknown attribute ${JSON.stringify(attribute)} on ${JSON.stringify(id)}`);
+    }
+    if (pattern === null || pattern === undefined) {
+      throw new ResolutionError(`message ${JSON.stringify(id)} has no value`);
+    }
+    return formatPattern(this.messages, pattern, variables ?? {}, [id], new Budget());
+  }
+}
+
+/** Formats a raw pattern string directly: parses it as a Fluent
+ * pattern and resolves it against the variable bag. The entry point
+ * for hosts whose catalogs live outside FTL resources (e.g. label
+ * vocabularies carrying message values). */
+export function format(
+  pattern: string,
+  variables: Record<string, unknown> = {},
+  catalog: Record<string, string> = {},
+): string {
+  const messages = new Map<string, Message>();
+  for (const [id, value] of Object.entries(catalog)) {
+    messages.set(id, { id, pattern: parseElements({ raw: value, pos: 0 }, null), attributes: {} });
+  }
+  return formatPattern(messages, parseElements({ raw: pattern, pos: 0 }, null), variables ?? {}, [], new Budget());
+}
+
+/** Budget bounds the number of placeable resolutions per top-level
+ * format — the fluent-rs TooManyPlaceables defense (bomb.yaml). */
+export class Budget {
+  static readonly LIMIT = 1000;
+
+  private spent = 0;
+
+  spend(): void {
+    this.spent += 1;
+    if (this.spent > Budget.LIMIT) throw new ResolutionError("too many placeables");
   }
 }
 
 function formatPattern(
   messages: Map<string, Message>,
-  elements: Element[],
+  elements: readonly RawElement[],
   variables: Record<string, unknown>,
-  depth: number,
+  stack: string[],
+  budget: Budget,
 ): string {
-  if (depth > MAX_DEPTH) throw new ResolutionError("message nesting too deep");
   const out: string[] = [];
   for (const element of elements) {
-    if (element.tag === "text") out.push(element.value ?? "");
-    else if (element.tag === "var") {
-      const value = variables[element.value!];
-      out.push(value === undefined || value === null ? `{${element.value}}` : String(value));
-    } else if (element.tag === "ref") {
-      const message = messages.get(element.value!);
-      if (!message) throw new ResolutionError(`reference to unknown message ${JSON.stringify(element.value)}`);
-      out.push(formatPattern(messages, message.pattern, variables, depth + 1));
-    } else {
-      const value = variables[element.value!];
-      const selector = value === undefined || value === null ? `{${element.value}}` : String(value);
-      const arm = element.variants!.find(([key]) => key === selector);
-      out.push(formatPattern(messages, arm ? arm[1] : element.fallback!, variables, depth + 1));
+    switch (element.tag) {
+      case "text": out.push(element.value); break;
+      case "units": out.push(decodeUnits(element.units)); break;
+      case "var": out.push(formatVar(variables, element.value, budget)); break;
+      case "message-ref": out.push(formatRef(messages, variables, element.id, stack, budget)); break;
+      case "message-attr":
+        out.push(formatAttrRef(messages, variables, element.id, element.attr, stack, budget));
+        break;
+      case "term-ref":
+        out.push(formatTerm(messages, variables, element.id, element.args, stack, budget));
+        break;
+      case "term-attr":
+        out.push(formatTermAttr(messages, variables, element.id, element.attr, element.args, stack, budget));
+        break;
+      case "func-ref": out.push(formatFunction(element.name)); break;
+      case "select": out.push(formatSelect(messages, variables, element, stack, budget)); break;
     }
   }
   return out.join("");
 }
 
+function formatVar(variables: Record<string, unknown>, name: string, budget: Budget): string {
+  budget.spend();
+  const value = variables[name];
+  return value === undefined || value === null ? `{$${name}}` : String(value);
+}
+
+function formatRef(
+  messages: Map<string, Message>,
+  variables: Record<string, unknown>,
+  id: string,
+  stack: string[],
+  budget: Budget,
+): string {
+  budget.spend();
+  const entry = messages.get(id);
+  if (!entry) return `{${id}}`;
+  if (stack.includes(id)) return `{${id}}`;
+  if (entry.pattern === null) return `{${id}}`;
+  return formatPattern(messages, entry.pattern, variables, [...stack, id], budget);
+}
+
+function formatAttrRef(
+  messages: Map<string, Message>,
+  variables: Record<string, unknown>,
+  id: string,
+  attr: string,
+  stack: string[],
+  budget: Budget,
+): string {
+  budget.spend();
+  const entry = messages.get(id);
+  if (!entry) return `{${id}.${attr}}`;
+
+  const cycleKey = `${id}.${attr}`;
+  if (stack.includes(cycleKey)) return `{${cycleKey}}`;
+
+  const elements = entry.attributes[attr];
+  if (!elements) return `{${cycleKey}}`;
+
+  return formatPattern(messages, elements, variables, [...stack, cycleKey], budget);
+}
+
+/** Term parameters bind WITHOUT the outer variables: upstream
+ * semantics — externals are not inherited into term resolution, only
+ * the call arguments are visible inside. The arguments themselves
+ * render in the caller's variable context. */
+function formatTerm(
+  messages: Map<string, Message>,
+  variables: Record<string, unknown>,
+  id: string,
+  args: CallArguments | null,
+  stack: string[],
+  budget: Budget,
+): string {
+  budget.spend();
+  const entry = messages.get(id);
+  if (!entry) return `{${id}}`;
+  if (stack.includes(id)) return `{${id}}`;
+  if (entry.pattern === null) return `{${id}}`;
+  const named = args ? args.named : {};
+  const bound: Record<string, unknown> = {};
+  for (const key of Object.keys(named)) {
+    bound[key] = renderArg(messages, variables, named[key], stack, budget);
+  }
+  return formatPattern(messages, entry.pattern, bound, [...stack, id], budget);
+}
+
+/** Term-attribute parameters bind without outer variables, like term
+ * references (upstream: {-ship.gender(style: "chicago")}). */
+function formatTermAttr(
+  messages: Map<string, Message>,
+  variables: Record<string, unknown>,
+  id: string,
+  attr: string,
+  args: CallArguments | null,
+  stack: string[],
+  budget: Budget,
+): string {
+  budget.spend();
+  const entry = messages.get(id);
+  if (!entry) return `{${id}.${attr}}`;
+  const elements = entry.attributes[attr];
+  const cycleKey = `${id}.${attr}`;
+  if (!elements) return `{${cycleKey}}`;
+  if (stack.includes(cycleKey)) return `{${cycleKey}}`;
+
+  const named = args ? args.named : {};
+  const bound: Record<string, unknown> = {};
+  for (const key of Object.keys(named)) {
+    bound[key] = renderArg(messages, variables, named[key], stack, budget);
+  }
+  return formatPattern(messages, elements, bound, [...stack, cycleKey], budget);
+}
+
+/** A minimal engine registers no builtins: an unknown function
+ * renders its name and empty parentheses, per the upstream fallback
+ * shape ({MISSING()}), arguments not shown. */
+function formatFunction(name: string): string {
+  return `{${name}()}`;
+}
+
+function formatSelect(
+  messages: Map<string, Message>,
+  variables: Record<string, unknown>,
+  element: Extract<Element, { tag: "select" }>,
+  stack: string[],
+  budget: Budget,
+): string {
+  const value = renderArg(messages, variables, element.selector, stack, budget);
+  const arm = element.variants.find(([key]) => key === value);
+  return formatPattern(messages, arm ? arm[1] : element.fallback, variables, stack, budget);
+}
+
+function renderArg(
+  messages: Map<string, Message>,
+  variables: Record<string, unknown>,
+  element: RawElement,
+  stack: string[],
+  budget: Budget,
+): string {
+  switch (element.tag) {
+    case "var": return formatVar(variables, element.value, budget);
+    case "text": return element.value;
+    case "message-ref": {
+      const entry = messages.get(element.id);
+      return entry
+        ? formatPattern(messages, entry.pattern, variables, [...stack, element.id], budget)
+        : `{${element.id}}`;
+    }
+    default: return formatPattern(messages, [element], variables, stack, budget);
+  }
+}
