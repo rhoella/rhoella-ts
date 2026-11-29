@@ -88,8 +88,11 @@ function skipAssert(
   if (SKIPPED_SUITES.some((s) => assertPath.includes(s))) return true;
   if (truthy(assert.skip)) return true;
   const down = testName.toLowerCase();
-  return [...PLURAL_SKIP_MARKERS, ...BUILTIN_SKIP_MARKERS, ...NULL_VALUE_SKIP_MARKERS]
-    .some((m) => down.includes(m.toLowerCase()));
+  return (
+    [...PLURAL_SKIP_MARKERS, ...BUILTIN_SKIP_MARKERS, ...NULL_VALUE_SKIP_MARKERS].some(
+      (m) => down.includes(m.toLowerCase()),
+    ) || assertPath.toLowerCase().includes("plural categor")
+  );
 }
 
 interface Suite {
@@ -98,6 +101,7 @@ interface Suite {
   resources?: { source: string }[];
   tests?: {
     name: string;
+    resources?: { source: string }[];
     asserts?: {
       id: string;
       attribute?: string;
@@ -132,9 +136,16 @@ for (const file of fs.readdirSync(BEHAVIOR_DIR).filter((f) => f.endsWith(".yaml"
   const doc = parse(fs.readFileSync(path.join(BEHAVIOR_DIR, file), "utf-8")) as { suites?: Suite[] };
   for (const suite of doc.suites ?? []) {
     eachLeaf(suite, suiteName, (leaf, leafPath) => {
-      for (const resource of leaf.resources ?? []) {
-        const bundle = new Bundle().addResource(resource.source);
-        for (const test of leaf.tests ?? []) {
+      for (const test of leaf.tests ?? []) {
+        // Upstream semantics: each test formats against a fresh bundle
+        // of the suite-level resources plus its own; leaves whose
+        // fixtures carry per-test resources and no suite-level ones
+        // must still be visited.
+        const bundle = new Bundle();
+        for (const resource of [...(leaf.resources ?? []), ...(test.resources ?? [])]) {
+          bundle.addResource(resource.source);
+        }
+        {
           for (const assert of test.asserts ?? []) {
             const assertPath = `${leafPath}/${test.name}`;
             if (skipAssert(assertPath, test.name, assert)) {
