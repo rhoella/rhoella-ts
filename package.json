@@ -7,11 +7,11 @@
   "type": "commonjs",
   "main": "src/index.ts",
   "scripts": {
-    "test": "node --experimental-strip-types --import tsx test_parity.ts"
+    "test": "node --experimental-strip-types --import tsx test_parity.ts && node --experimental-strip-types --import tsx test_behavior.ts"
   },
-  "dependencies": {},
   "devDependencies": {
     "@types/node": "^22",
-    "tsx": "^4"
+    "tsx": "^4",
+    "yaml": "^2.9.1"
   }
 }

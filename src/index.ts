@@ -565,7 +565,11 @@ export class Bundle {
     if (pattern === null || pattern === undefined) {
       throw new ResolutionError(`message ${JSON.stringify(id)} has no value`);
     }
-    return formatPattern(this.messages, pattern, variables ?? {}, [id], new Budget());
+    // The cycle stack starts empty for direct attribute formats (the
+    // reference: stack = attribute ? [] : [id]): a self-referencing
+    // attribute ({qux} inside qux.attr) resolves the message's value
+    // fresh, not as a cycle.
+    return formatPattern(this.messages, pattern, variables ?? {}, attribute ? [] : [id], new Budget());
   }
 }
 
