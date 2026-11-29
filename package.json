@@ -1,9 +1,9 @@
 {
-  "name": "@metanorma/rhoella",
+  "name": "rhoella",
   "version": "0.1.0",
-  "description": "Rhoella — a minimal Fluent (FTL) engine for Metanorma (from the Greek rhoia: the flow)",
-  "license": "Apache-2.0",
-  "repository": "github:rhoella/rhoella",
+  "description": "Rhoella \u2014 a minimal Fluent (FTL) engine for Metanorma (from the Greek rhoia: the flow)",
+  "license": "BSD-2-Clause",
+  "repository": "github:rhoella/rhoella-ts",
   "type": "commonjs",
   "main": "src/index.ts",
   "scripts": {
@@ -13,5 +13,10 @@
     "@types/node": "^22",
     "tsx": "^4",
     "yaml": "^2.9.1"
-  }
+  },
+  "types": "src/index.ts",
+  "files": [
+    "src"
+  ],
+  "homepage": "https://www.rhoella.org"
 }
