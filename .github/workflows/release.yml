@@ -21,4 +21,7 @@ jobs:
         with:
           node-version: "24"
           registry-url: "https://registry.npmjs.org/"
+      # The prepack hook builds the dual output; devDependencies
+      # (tsc, tsx) must be installed before publish.
+      - run: npm ci
       - run: npm publish
