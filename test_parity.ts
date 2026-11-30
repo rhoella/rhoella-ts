@@ -4,9 +4,9 @@
  */
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { Bundle, FluentError } from "./src/index";
+import { Bundle, FluentError } from "./src/index.js";
 
-const ROOT = path.resolve(__dirname);
+const ROOT = path.resolve(import.meta.dirname ?? ".");
 
 const DEFAULT_RESOURCE = "testsuite/semantics/resources/core.ftl";
 

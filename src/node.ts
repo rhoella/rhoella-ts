@@ -4,7 +4,7 @@
  * wasm and browser runtimes.
  */
 import * as fs from "node:fs";
-import { Bundle } from "./index";
+import { Bundle } from "./index.js";
 
 export function loadResource(path: string): Bundle {
   return new Bundle().addResource(fs.readFileSync(path, "utf-8"));

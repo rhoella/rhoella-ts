@@ -18,9 +18,9 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { parse } from "yaml";
-import { Bundle, FluentError } from "./src/index";
+import { Bundle, FluentError } from "./src/index.js";
 
-const ROOT = path.resolve(__dirname);
+const ROOT = path.resolve(import.meta.dirname ?? ".");
 const BEHAVIOR_DIR = path.join(ROOT, "testsuite", "upstream", "behavior");
 
 // Suites (or suite paths) deliberately outside the minimal subset:
