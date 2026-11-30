@@ -5,7 +5,11 @@
 # before any publish.
 set -eu
 cd "$(dirname "$0")/.."
-tgz=$(npm pack --silent | tail -n 1)
+# Build visibly (the finalize step's output belongs in the log), then
+# pack with the prepack build skipped — the tarball is exactly what
+# this tree just produced.
+npm run build
+tgz=$(npm pack --ignore-scripts --silent | tail -n 1)
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 cp "$tgz" scripts/smoke-cjs.cjs scripts/smoke-esm.mjs "$scratch/"
