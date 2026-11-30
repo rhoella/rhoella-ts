@@ -23,5 +23,7 @@ jobs:
           registry-url: "https://registry.npmjs.org/"
       # The prepack hook builds the dual output; devDependencies
       # (tsc, tsx) must be installed before publish.
-      - run: npm ci
+      # No package-lock.json is committed in this repo (gitignored),
+      # so npm ci is unavailable — plain install brings the devDeps in.
+      - run: npm install --no-audit --no-fund
       - run: npm publish
