@@ -1,7 +1,7 @@
 {
   "name": "rhoella",
-  "version": "0.1.0",
-  "description": "Rhoella — a minimal Fluent (FTL) engine for Metanorma (from the Greek rhoia: the flow)",
+  "version": "0.1.1",
+  "description": "Rhoella \u2014 a minimal Fluent (FTL) engine for Metanorma (from the Greek rhoia: the flow)",
   "license": "BSD-2-Clause",
   "repository": {
     "type": "git",
