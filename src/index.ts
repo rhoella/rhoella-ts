@@ -40,6 +40,11 @@
  * pattern and resolves it against the variable bag. The entry point
  * for hosts whose catalogs live outside FTL resources (e.g. label
  * vocabularies carrying message values).
+ *
+ * Public introspection: references() (also on every Message) lists
+ * the message and term ids a pattern references — the static analysis
+ * strict hosts walk against their catalog; parseWithJunk() returns
+ * the messages alongside the junk entries the line machine dropped.
  */
 
 export class FluentError extends Error {}
@@ -75,6 +80,49 @@ export interface Message {
   id: string;
   pattern: Element[] | null;
   attributes: Record<string, Element[]>;
+  /** Static analysis: the message and term ids the value pattern
+   * references (attributes excluded) — see references(). */
+  references(): string[];
+}
+
+/** Static analysis: the message and term ids this pattern references
+ * (message ids bare, term ids with their leading dash, member
+ * attributes stripped), including selectors. Strict hosts walk this
+ * against their catalog to fail loudly on unknown references — the
+ * engine itself renders unknown references softly, per the upstream
+ * fallback fixtures. Variables and function names are not references;
+ * duplicates collapse, first appearance wins. */
+export function references(pattern: Element[] | null): string[] {
+  const refs: string[] = [];
+  const walk = (elements: readonly RawElement[]): void => {
+    for (const element of elements) {
+      switch (element.tag) {
+        case "message-ref":
+        case "message-attr":
+        case "term-ref":
+        case "term-attr":
+          if (!refs.includes(element.id)) refs.push(element.id);
+          break;
+        case "select":
+          walk([element.selector]);
+          for (const [, arm] of element.variants) walk(arm);
+          walk(element.fallback);
+          break;
+      }
+    }
+  };
+  walk(pattern ?? []);
+  return refs;
+}
+
+/** A block closes into a Message with its static-analysis accessors
+ * attached (the reference's Message struct plus Parser#references). */
+function message(
+  id: string,
+  pattern: Element[] | null,
+  attributes: Record<string, Element[]>,
+): Message {
+  return { id, pattern, attributes, references: () => references(pattern) };
 }
 
 const ID_LINE = /^(-?[A-Za-z][A-Za-z0-9_-]*)[ \t]*=[ \t]?(.*)$/;
@@ -551,6 +599,7 @@ function unbalanced(block: Block): boolean {
 
 interface Block {
   id: string;
+  line: string;
   value: string[];
   attrs: Record<string, string[]>;
   current: string;
@@ -599,7 +648,7 @@ function build(block: Block): Message | null {
     if (block.value.every((l) => isBlank(l))) pattern = null;
     const attributes: Record<string, Element[]> = {};
     for (const key of Object.keys(block.attrs)) attributes[key] = parseSection(block.attrs[key]);
-    return { id: block.id, pattern, attributes };
+    return message(block.id, pattern, attributes);
   } catch (err) {
     if (err instanceof FluentError) return null;
     throw err;
@@ -608,15 +657,53 @@ function build(block: Block): Message | null {
   }
 }
 
-export function parse(source: string): Message[] {
+/** The block's raw source: the id line, the continuation lines, then
+ * the attribute lines — the joined order the parser reads. */
+function blockSource(block: Block): string {
+  const lines = [block.line, ...block.value.slice(1)];
+  for (const key of Object.keys(block.attrs)) lines.push(...block.attrs[key]);
+  return lines.join("\n");
+}
+
+export interface JunkEntry {
+  /** The dropped message block's id, or null for junk consumed
+   * outside any message. */
+  id: string | null;
+  /** The junk entry's raw source lines, newline-joined. */
+  source: string;
+}
+
+export interface ParseResult {
+  messages: Message[];
+  /** Junk entries in source order: blocks whose joined pattern failed
+   * to parse (id and raw source) and junk consumed outside any
+   * message (id null). The reference drops junk silently; this is the
+   * port-side introspection of that classification. */
+  junk: JunkEntry[];
+}
+
+/** Parse with junk-entry metadata: the same messages as parse(), plus
+ * every entry the line machine classified as junk. */
+export function parseWithJunk(source: string): ParseResult {
   const lines = splitLines(source);
   if (lines.length > 1 && lines[lines.length - 1] === "") lines.pop();
   const messages: Message[] = [];
+  const junk: JunkEntry[] = [];
   let block: Block | null = null;
+  // Junk runs consumed outside any message: consecutive junk lines
+  // form one entry; blank lines and comments end the run.
+  let junkRun: string[] | null = null;
+  const flushJunk = (): void => {
+    if (junkRun) {
+      junk.push({ id: null, source: junkRun.join("\n") });
+      junkRun = null;
+    }
+  };
   const close = (): void => {
     if (!block) return;
     const built = build(block);
     if (built) messages.push(built);
+    else junk.push({ id: block.id, source: blockSource(block) });
     block = null;
   };
   const indented = (line: string): boolean => {
@@ -628,11 +715,14 @@ export function parse(source: string): Message[] {
     const match = ID_LINE.exec(line);
     const blank = match === null && isBlank(line);
     if (match) {
+      flushJunk();
       close();
-      block = { id: match[1], value: [match[2]], attrs: {}, current: "value" };
+      block = { id: match[1], line, value: [match[2]], attrs: {}, current: "value" };
     } else if (COMMENT.test(line) || (blank && !block)) {
+      flushJunk();
       close();
     } else if (blank) {
+      flushJunk();
       if (!block) continue;
       // Lookahead: the blank line is interior to the block when a
       // later line continues it (indented, or the pattern is still
@@ -663,11 +753,19 @@ export function parse(source: string): Message[] {
       // An unindented, brace-balanced line ends the block; the line
       // itself is junk outside any message.
       close();
+      (junkRun ??= []).push(line);
+    } else {
+      // Junk outside any message: consumed, parsing continues.
+      (junkRun ??= []).push(line);
     }
-    // else: junk outside any message — consumed, parsing continues.
   }
   close();
-  return messages;
+  flushJunk();
+  return { messages, junk };
+}
+
+export function parse(source: string): Message[] {
+  return parseWithJunk(source).messages;
 }
 
 export class Bundle {
@@ -710,7 +808,7 @@ export function format(
 ): string {
   const messages = new Map<string, Message>();
   for (const [id, value] of Object.entries(catalog)) {
-    messages.set(id, { id, pattern: parseElements({ raw: value, pos: 0 }, null), attributes: {} });
+    messages.set(id, message(id, parseElements({ raw: value, pos: 0 }, null), {}));
   }
   return formatPattern(messages, parseElements({ raw: pattern, pos: 0 }, null), variables ?? {}, [], new Budget());
 }
