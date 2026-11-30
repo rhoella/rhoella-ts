@@ -266,12 +266,14 @@ function mergeAdjacentText(elements: RawElement[]): Element[] {
         text = text === null ? element.value : text + element.value;
       } else {
         if (text !== null) { merged.push({ tag: "text", value: text }); text = null; }
-        merged.push(element);
+        // No "units" element reaches this run: the scan above diverts
+        // any units-bearing pattern to the decode path, so the element
+        // is an Element despite the RawElement parameter type.
+        merged.push(element as Element);
       }
     }
     if (text !== null) merged.push({ tag: "text", value: text });
-    // No adjacent text pair: the list passes through as-is.
-    return merged.length === elements.length ? elements : merged;
+    return merged;
   }
   const merged: Element[] = [];
   let units: number[] | null = null;
