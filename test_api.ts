@@ -44,6 +44,9 @@ for (const [raw, expected] of Object.entries(REFERENCE_REFERENCES)) {
 }
 
 // Attributes are not walked; a NoValue message references nothing.
+// The null value ruling: a direct format of the no-value message
+// returns null (fluent.js/fluent-rs semantics) — a reference to it
+// still renders the source form, and unknown attributes still raise.
 const noValue = new Bundle().addResource("nv =\n  .attr = {x}\nmain = M");
 const nv = noValue.messages.get("nv")!;
 assert.strictEqual(nv.pattern, null);
@@ -51,7 +54,9 @@ assert.deepStrictEqual(nv.references(), []);
 assert.deepStrictEqual(Object.keys(nv.attributes), ["attr"]);
 assert.deepStrictEqual(nv.attributes["attr"], [{ tag: "message-ref", id: "x" }]);
 assert.deepStrictEqual(noValue.messages.get("main")!.references(), []);
-assert.throws(() => noValue.format("nv"), ResolutionError);
+assert.strictEqual(noValue.format("nv"), null);
+assert.strictEqual(noValue.format("nv", {}, "attr"), "{x}");
+assert.throws(() => noValue.format("nv", {}, "nonesuch"), ResolutionError);
 checks += 4;
 
 // CallArguments introspection: named and positional arguments on

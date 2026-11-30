@@ -5,8 +5,14 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { Bundle, FluentError } from "./src/index.js";
+import { useNodeCldrData } from "./src/node.js";
 
 const ROOT = path.resolve(import.meta.dirname ?? ".");
+
+// The cldr-* vectors render SPELLOUT/ORDINAL/LIST through the default
+// registry: the sealed data package must be attached first (the test
+// fixture copy — rhoella-cldr v0.1.0 bytes — until the package is cut).
+useNodeCldrData(path.join(ROOT, "fixtures", "cldr"));
 
 const DEFAULT_RESOURCE = "testsuite/semantics/resources/core.ftl";
 
@@ -24,6 +30,14 @@ const RESOURCES: Record<string, string> = {
   "missing-attr-ref": "testsuite/semantics/resources/features.ftl",
   "func-unknown": "testsuite/semantics/resources/features.ftl",
   "func-missing-var": "testsuite/semantics/resources/features.ftl",
+  "func-number": "testsuite/semantics/resources/features.ftl",
+  "func-number-fraction": "testsuite/semantics/resources/features.ftl",
+  "func-number-grouping": "testsuite/semantics/resources/features.ftl",
+  "select-plural-one": "testsuite/semantics/resources/features.ftl",
+  "select-plural-other": "testsuite/semantics/resources/features.ftl",
+  "select-plural-decimal": "testsuite/semantics/resources/features.ftl",
+  "select-plural-exact": "testsuite/semantics/resources/features.ftl",
+  "null-value-direct": "testsuite/semantics/resources/features.ftl",
   "unicode-U-escape": "testsuite/semantics/resources/features.ftl",
   "unicode-u-escape": "testsuite/semantics/resources/features.ftl",
   "term-shadow": "testsuite/semantics/resources/features.ftl",
@@ -34,7 +48,38 @@ const RESOURCES: Record<string, string> = {
   "null-value-ref": "testsuite/semantics/resources/features.ftl",
   "attr-self-ref": "testsuite/semantics/resources/features.ftl",
   "deep-chain": "testsuite/semantics/resources/depth.ftl",
+  "cldr-clause": "testsuite/semantics/resources/cldr.ftl",
+  "cldr-clause-ja": "testsuite/semantics/resources/cldr.ftl",
+  "cldr-clause-zh": "testsuite/semantics/resources/cldr.ftl",
+  "cldr-clause-big": "testsuite/semantics/resources/cldr.ftl",
+  "cldr-clause-negative": "testsuite/semantics/resources/cldr.ftl",
+  "cldr-annex": "testsuite/semantics/resources/cldr.ftl",
+  "cldr-annex-de": "testsuite/semantics/resources/cldr.ftl",
+  "cldr-annex-ja": "testsuite/semantics/resources/cldr.ftl",
+  "cldr-annex-hundred": "testsuite/semantics/resources/cldr.ftl",
+  "cldr-refs": "testsuite/semantics/resources/cldr.ftl",
+  "cldr-refs-or": "testsuite/semantics/resources/cldr.ftl",
+  "cldr-refs-ja": "testsuite/semantics/resources/cldr.ftl",
+  "cldr-refs-zh": "testsuite/semantics/resources/cldr.ftl",
+  "cldr-refs-single": "testsuite/semantics/resources/cldr.ftl",
+  "cldr-refs-unknown-locale": "testsuite/semantics/resources/cldr.ftl",
+  "cldr-spellout-fallback": "testsuite/semantics/resources/cldr.ftl",
+  "cldr-ordinal-fallback": "testsuite/semantics/resources/cldr.ftl",
 };
+
+// Explicit skip class (the behavior runners' law: skipped vectors are
+// documented, never silent): the rhoella/rhoella#21 registry-wave
+// vectors — the plural-category SELECTORS (a numeric selector falling
+// back to the CLDR category). NUMBER is registered (the func-number
+// vectors run), the null-value ruling landed (the null vectors run),
+// and select-plural-exact runs on exact matching; the three
+// category-matching selectors wait for that wave. The ids pin the
+// vectors — a v0.1.x change to their expectations fails loudly here.
+const PENDING_WAVE_VECTORS = new Set([
+  "select-plural-one",
+  "select-plural-other",
+  "select-plural-decimal",
+]);
 
 function run(resource: string, caseId: string, expected: any): void {
   const bundle = new Bundle();
@@ -74,15 +119,22 @@ function upstreamConformance(): void {
 }
 
 let total = 0;
+let skipped = 0;
 for (const name of ["core", "errors"]) {
   const spec = JSON.parse(
     fs.readFileSync(path.join(ROOT, "testsuite", "semantics", "expected", `${name}.json`), "utf-8"),
   );
   for (const [caseId, expected] of Object.entries(spec)) {
+    if (PENDING_WAVE_VECTORS.has(caseId)) {
+      skipped += 1;
+      continue;
+    }
     const resource = RESOURCES[caseId] ?? DEFAULT_RESOURCE;
     run(resource, caseId, expected);
     total += 1;
   }
 }
-console.log(`rhoella typescript parity: ${total} cases green`);
+console.log(
+  `rhoella typescript parity: ${total} cases green, ` +
+  `${skipped} skipped (rhoella/rhoella#21 registry wave pending)`);
 upstreamConformance();

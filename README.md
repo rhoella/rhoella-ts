@@ -10,3 +10,36 @@ snapshot against the testsuite repo and runs the parity, conformance
 and API-accessor suites.
 
     npm test
+
+## The CLDR surface (optional data package)
+
+rhoella carries the CLDR code — the sealed-package loader (lazy,
+checksum-verified against the manifest sha256 seals), the RBNF
+evaluator, the SPELLOUT/ORDINAL/LIST/NUMBER default registry and the
+engine API:
+
+    import { spellout, ordinal, list, pluralCategory, calendarSymbols } from "rhoella";
+
+    spellout(42, { locale: "ja" });        // 四十二
+    ordinal(1);                            // first
+    list(["ISO", "IEC", "ITU"]);           // ISO, IEC, and ITU
+    pluralCategory(1, "en-US");            // one
+    calendarSymbols("en");                 // months / days / dayPeriods
+
+The DATA is not bundled: it lives in the optional
+[rhoella-cldr](https://github.com/rhoella/rhoella-cldr) package. Attach
+it in one of three ways (checked in this order):
+
+1. an explicit directory — `useNodeCldrData("<dir>")` from
+   `rhoella/node` (the rhoella-cldr layout: manifest.json +
+   artifacts);
+2. the `RHOELLA_CLDR_DATA` environment variable pointing at such a
+   directory;
+3. the installed `rhoella-cldr` npm package (discovered through node
+   package resolution).
+
+Without data the locale functions raise the named `CldrError`
+(`npm install rhoella-cldr`); the core Fluent functions are
+unaffected. Every load verifies the artifact seals; a corrupted copy
+fails loudly with a checksum mismatch instead of serving wrong locale
+data.

@@ -47,9 +47,32 @@
  * the messages alongside the junk entries the line machine dropped.
  */
 
-export class FluentError extends Error {}
-export class ParseError extends FluentError {}
-export class ResolutionError extends FluentError {}
+export {
+  FluentError,
+  ParseError,
+  ResolutionError,
+  FunctionError,
+} from "./errors.js";
+import { FluentError, FunctionError, ParseError, ResolutionError } from "./errors.js";
+import {
+  Cldr,
+  CldrError,
+  useCldrData,
+  clearCldrData,
+  cldrDataAvailable,
+  LIST_TYPES,
+} from "./cldr.js";
+import type { CldrReader } from "./cldr.js";
+import {
+  UnsupportedRuleError,
+  Rule,
+  RuleSet,
+  Group,
+  tokenize,
+  stripName,
+} from "./rbnf.js";
+import type { RbnfNode } from "./rbnf.js";
+import { PluralRules } from "./plural-rules.js";
 
 export type Element =
   | { tag: "text"; value: string }
@@ -65,6 +88,140 @@ export interface CallArguments {
   named: Record<string, RawElement>;
   positional: RawElement[];
 }
+
+/** A registered function callable (the reference:
+ * `callable.call(*positional, **named)` — rendered positional arguments
+ * and named options as strings in, rendered string out). Argument
+ * errors raise FunctionError (rendered as the `FN()` fallback); the
+ * registry is per-bundle. */
+export type RhoellaFunction =
+  (positional: string[], named: Record<string, string>) => string;
+
+// ---------------------------------------------------------------------------
+// The default function registry a Bundle starts with: the ISO-style set
+// the fleet needs first (the reference's Rhoella::Functions). Registration
+// is explicit — a Bundle's registry is the ONLY source of function
+// behavior (the resolver has no hard-coded builtins), and an unregistered
+// name keeps the `{FN()}` fallback.
+// ---------------------------------------------------------------------------
+
+/** Ruby Integer on a decimal option string, or null when it is not one. */
+function digits(option: unknown): number | null {
+  const text = String(option);
+  return /^-?\d+$/.test(text) ? parseInt(text, 10) : null;
+}
+
+function isNumberString(value: unknown): boolean {
+  return /^-?\d+(\.\d+)?$/.test(String(value).trim());
+}
+
+function integerOf(value: unknown): number {
+  const text = String(value).trim();
+  if (!/^-?\d+$/.test(text)) {
+    throw new FunctionError(`expects an integer, got ${JSON.stringify(String(value))}`);
+  }
+  return parseInt(text, 10);
+}
+
+/** NUMBER: fluent NUMBER semantics for the default en-US locale —
+ * group separators every three integer digits, half-up rounding to
+ * `maximumFractionDigits` (default 3, the Intl default), zero-padded
+ * to `minimumFractionDigits` (default 0) and `minimumIntegerDigits`
+ * (default 1). `useGrouping: false` disables the separators; unknown
+ * options are ignored. The value is decimal-string math — no Float
+ * precision artifacts. */
+export const NUMBER: RhoellaFunction = (value, named) => {
+  const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(String(value).trim());
+  if (!m) {
+    throw new FunctionError(`NUMBER expects a number, got ${JSON.stringify(String(value))}`);
+  }
+  const sign = m[1];
+  const int = m[2];
+  const frac = m[3] ?? "";
+  let maxFrac = Math.max(digits(named["maximumFractionDigits"]) ?? 3, 0);
+  let minFrac = Math.max(digits(named["minimumFractionDigits"]) ?? 0, 0);
+  if (maxFrac < minFrac) maxFrac = minFrac;
+
+  // Round the magnitude half-up at maxFrac fraction digits: keep
+  // int+frac padded to exactly int.length + maxFrac digits, look at
+  // the first dropped digit. BigInt arithmetic — exact, no float
+  // artifacts (the reference's decimal-string math).
+  const all = int + frac.padEnd(maxFrac, "0");
+  const keep = int.length + maxFrac;
+  const dropped = all.length > keep ? Number(all[keep]) : NaN;
+  let scaled = BigInt(all.slice(0, keep).replace(/^0+(?=\d)/, "") || "0");
+  if (!Number.isNaN(dropped) && dropped >= 5) scaled += 1n;
+  const scale = 10n ** BigInt(maxFrac);
+  let fracStr = maxFrac > 0
+    ? (scaled % scale).toString().padStart(maxFrac, "0")
+    : "";
+  let intStr = (scaled / scale).toString();
+
+  fracStr = fracStr.replace(/0+$/, "");
+  if (fracStr.length < minFrac) fracStr = fracStr.padEnd(minFrac, "0");
+  const minInt = Math.max(digits(named["minimumIntegerDigits"]) ?? 1, 0);
+  intStr = intStr.padStart(minInt, "0");
+  if (String(named["useGrouping"] ?? "").toLowerCase() !== "false") {
+    intStr = intStr.replace(/(\d)(?=(\d{3})+$)/g, "$1,");
+  }
+  return `${sign}${intStr}${fracStr === "" ? "" : `.${fracStr}`}`;
+};
+
+/** SPELLOUT: RBNF-backed number spelling over the sealed CLDR
+ * package — `SPELLOUT($n, locale: "ja", ruleset: "spellout-cardinal")`.
+ * The ruleset defaults to the locale's citation cardinal (the
+ * artifact's role: spellout-cardinal, or the CLDR-marked citation
+ * form — masculine/sinokorean where the locale genders them); any
+ * other baked ruleset name is addressable. Invalid number arguments
+ * raise FunctionError (the `SPELLOUT()` fallback, like NUMBER); a
+ * locale or ruleset the package lacks, or rule syntax the evaluator
+ * does not implement, raises CldrError — loud, never silently wrong. */
+export const SPELLOUT: RhoellaFunction = (value, named) => {
+  if (!isNumberString(value)) {
+    throw new FunctionError(`SPELLOUT expects a number, got ${JSON.stringify(String(value))}`);
+  }
+  return Cldr.spellout(integerOf(value), {
+    locale: named["locale"] ?? "en-US",
+    ruleset: named["ruleset"] ?? "spellout-cardinal",
+  });
+};
+
+/** ORDINAL: the spellout-ordinal surface ("1st"→"first", ja "第…"),
+ * defaulting to the locale's citation ordinal role; per-label key
+ * overrides flow from catalogs as term attributes. */
+export const ORDINAL: RhoellaFunction = (value, named) => {
+  if (!isNumberString(value)) {
+    throw new FunctionError(`ORDINAL expects a number, got ${JSON.stringify(String(value))}`);
+  }
+  return Cldr.ordinal(integerOf(value), {
+    locale: named["locale"] ?? "en-US",
+    ruleset: named["ruleset"] ?? "spellout-ordinal",
+  });
+};
+
+/** LIST: fluent's list-conjunction builtin over the baked CLDR
+ * listPatterns — `LIST($items, conj: "and"/"or"/"unit")` joins
+ * already-localized items with the locale's start/middle/end/"2"
+ * pairs (the host localizes; rhoella only joins). Items arrive as a
+ * Fluent list variable (rendered ", "-joined — see the formatter) or
+ * a literal string of the same shape; locales the package lacks fall
+ * back to the bare ", " join (the plurals fallback law). */
+export const LIST: RhoellaFunction = (value, named) => {
+  const items = String(value).split(", ");
+  return Cldr.list(items, {
+    locale: named["locale"] ?? "en-US",
+    conj: named["conj"] ?? "and",
+    style: named["style"] ?? "standard",
+  });
+};
+
+/** The default registry hash a Bundle starts with. */
+export const DEFAULT_FUNCTIONS: Record<string, RhoellaFunction> = {
+  NUMBER,
+  SPELLOUT,
+  ORDINAL,
+  LIST,
+};
 
 /** Internal: a string literal keeps its UTF-16 code units until
  * adjacent-text merge, so a surrogate pair may straddle two adjacent
@@ -770,13 +927,32 @@ export function parse(source: string): Message[] {
 
 export class Bundle {
   messages = new Map<string, Message>();
+  /** The function registry: the ONLY source of function behavior — an
+   * unregistered name keeps the `{FN()}` fallback. Starts as a copy of
+   * DEFAULT_FUNCTIONS; hosts add their own with register(). */
+  readonly functions: Record<string, RhoellaFunction>;
+
+  constructor(options: { functions?: Record<string, RhoellaFunction> } = {}) {
+    this.functions = options.functions ?? { ...DEFAULT_FUNCTIONS };
+  }
+
+  /** Register a function callable. Registered functions participate in
+   * call expressions `{ FN($x, opt: "v") }`. */
+  register(name: string, callable: RhoellaFunction): this {
+    this.functions[name] = callable;
+    return this;
+  }
 
   addResource(source: string): this {
     for (const message of parse(source)) this.messages.set(message.id, message);
     return this;
   }
 
-  format(id: string, variables: Record<string, unknown> = {}, attribute?: string): string {
+  /** Formats a message. The null value ruling: a direct format of a
+   * message with no value (attributes-only, upstream NoValue) returns
+   * null — fluent.js and fluent-rs semantics. Unknown messages,
+   * unknown attributes and resolution errors still raise. */
+  format(id: string, variables: Record<string, unknown> = {}, attribute?: string): string | null {
     const message = this.messages.get(id);
     if (!message) throw new ResolutionError(`unknown message ${JSON.stringify(id)}`);
     const pattern = attribute
@@ -786,14 +962,12 @@ export class Bundle {
       throw new ResolutionError(
         `unknown attribute ${JSON.stringify(attribute)} on ${JSON.stringify(id)}`);
     }
-    if (pattern === null || pattern === undefined) {
-      throw new ResolutionError(`message ${JSON.stringify(id)} has no value`);
-    }
+    if (pattern === null || pattern === undefined) return null;
     // The cycle stack starts empty for direct attribute formats (the
     // reference: stack = attribute ? [] : [id]): a self-referencing
     // attribute ({qux} inside qux.attr) resolves the message's value
     // fresh, not as a cycle.
-    return formatPattern(this.messages, pattern, variables ?? {}, attribute ? [] : [id], new Budget());
+    return formatPattern(this.messages, pattern, variables ?? {}, attribute ? [] : [id], new Budget(), this.functions);
   }
 }
 
@@ -810,7 +984,9 @@ export function format(
   for (const [id, value] of Object.entries(catalog)) {
     messages.set(id, message(id, parseElements({ raw: value, pos: 0 }, null), {}));
   }
-  return formatPattern(messages, parseElements({ raw: pattern, pos: 0 }, null), variables ?? {}, [], new Budget());
+  return formatPattern(
+    messages, parseElements({ raw: pattern, pos: 0 }, null), variables ?? {}, [], new Budget(),
+    { ...DEFAULT_FUNCTIONS });
 }
 
 /** Budget bounds the number of placeable resolutions per top-level
@@ -826,12 +1002,15 @@ export class Budget {
   }
 }
 
+type Functions = Record<string, RhoellaFunction>;
+
 function formatPattern(
   messages: Map<string, Message>,
   elements: readonly RawElement[],
   variables: Record<string, unknown>,
   stack: string[],
   budget: Budget,
+  functions: Functions,
 ): string {
   const out: string[] = [];
   for (const element of elements) {
@@ -839,27 +1018,38 @@ function formatPattern(
       case "text": out.push(element.value); break;
       case "units": out.push(decodeUnits(element.units)); break;
       case "var": out.push(formatVar(variables, element.value, budget)); break;
-      case "message-ref": out.push(formatRef(messages, variables, element.id, stack, budget)); break;
+      case "message-ref":
+        out.push(formatRef(messages, variables, element.id, stack, budget, functions));
+        break;
       case "message-attr":
-        out.push(formatAttrRef(messages, variables, element.id, element.attr, stack, budget));
+        out.push(formatAttrRef(messages, variables, element.id, element.attr, stack, budget, functions));
         break;
       case "term-ref":
-        out.push(formatTerm(messages, variables, element.id, element.args, stack, budget));
+        out.push(formatTerm(messages, variables, element.id, element.args, stack, budget, functions));
         break;
       case "term-attr":
-        out.push(formatTermAttr(messages, variables, element.id, element.attr, element.args, stack, budget));
+        out.push(formatTermAttr(messages, variables, element.id, element.attr, element.args, stack, budget, functions));
         break;
-      case "func-ref": out.push(formatFunction(element.name)); break;
-      case "select": out.push(formatSelect(messages, variables, element, stack, budget)); break;
+      case "func-ref":
+        out.push(formatFunction(messages, variables, element.name, element.args, stack, budget, functions));
+        break;
+      case "select":
+        out.push(formatSelect(messages, variables, element, stack, budget, functions));
+        break;
     }
   }
   return out.join("");
 }
 
+/** The value a variable renders as: missing variables render as their
+ * own literal {$name}; a Fluent list variable (an array external
+ * argument) renders as its elements joined with ", " (fluent.js
+ * semantics) — the join convention the LIST builtin consumes. */
 function formatVar(variables: Record<string, unknown>, name: string, budget: Budget): string {
   budget.spend();
   const value = variables[name];
-  return value === undefined || value === null ? `{$${name}}` : String(value);
+  if (value === undefined || value === null) return `{$${name}}`;
+  return Array.isArray(value) ? value.map(String).join(", ") : String(value);
 }
 
 function formatRef(
@@ -868,13 +1058,14 @@ function formatRef(
   id: string,
   stack: string[],
   budget: Budget,
+  functions: Functions,
 ): string {
   budget.spend();
   const entry = messages.get(id);
   if (!entry) return `{${id}}`;
   if (stack.includes(id)) return `{${id}}`;
   if (entry.pattern === null) return `{${id}}`;
-  return formatPattern(messages, entry.pattern, variables, [...stack, id], budget);
+  return formatPattern(messages, entry.pattern, variables, [...stack, id], budget, functions);
 }
 
 function formatAttrRef(
@@ -884,6 +1075,7 @@ function formatAttrRef(
   attr: string,
   stack: string[],
   budget: Budget,
+  functions: Functions,
 ): string {
   budget.spend();
   const entry = messages.get(id);
@@ -895,7 +1087,7 @@ function formatAttrRef(
   const elements = entry.attributes[attr];
   if (!elements) return `{${cycleKey}}`;
 
-  return formatPattern(messages, elements, variables, [...stack, cycleKey], budget);
+  return formatPattern(messages, elements, variables, [...stack, cycleKey], budget, functions);
 }
 
 /** Term parameters bind WITHOUT the outer variables: upstream
@@ -909,6 +1101,7 @@ function formatTerm(
   args: CallArguments | null,
   stack: string[],
   budget: Budget,
+  functions: Functions,
 ): string {
   budget.spend();
   const entry = messages.get(id);
@@ -918,9 +1111,9 @@ function formatTerm(
   const named = args ? args.named : {};
   const bound: Record<string, unknown> = {};
   for (const key of Object.keys(named)) {
-    bound[key] = renderArg(messages, variables, named[key], stack, budget);
+    bound[key] = renderArg(messages, variables, named[key], stack, budget, functions);
   }
-  return formatPattern(messages, entry.pattern, bound, [...stack, id], budget);
+  return formatPattern(messages, entry.pattern, bound, [...stack, id], budget, functions);
 }
 
 /** Term-attribute parameters bind without outer variables, like term
@@ -933,6 +1126,7 @@ function formatTermAttr(
   args: CallArguments | null,
   stack: string[],
   budget: Budget,
+  functions: Functions,
 ): string {
   budget.spend();
   const entry = messages.get(id);
@@ -945,16 +1139,40 @@ function formatTermAttr(
   const named = args ? args.named : {};
   const bound: Record<string, unknown> = {};
   for (const key of Object.keys(named)) {
-    bound[key] = renderArg(messages, variables, named[key], stack, budget);
+    bound[key] = renderArg(messages, variables, named[key], stack, budget, functions);
   }
-  return formatPattern(messages, elements, bound, [...stack, cycleKey], budget);
+  return formatPattern(messages, elements, bound, [...stack, cycleKey], budget, functions);
 }
 
-/** A minimal engine registers no builtins: an unknown function
- * renders its name and empty parentheses, per the upstream fallback
- * shape ({MISSING()}), arguments not shown. */
-function formatFunction(name: string): string {
-  return `{${name}()}`;
+/** A function call resolves through the bundle's registry: an
+ * unregistered name renders the unknown-function fallback `{FN()}`
+ * (name only, per upstream); a registered callable receives the
+ * rendered positional arguments and named options, and a
+ * FunctionError renders the argument-error fallback `FN()` (no
+ * braces, per upstream's arity fixture). */
+function formatFunction(
+  messages: Map<string, Message>,
+  variables: Record<string, unknown>,
+  name: string,
+  args: CallArguments,
+  stack: string[],
+  budget: Budget,
+  functions: Functions,
+): string {
+  const callable = functions[name];
+  if (!callable) return `{${name}()}`;
+  const positional = args.positional.map(
+    (element) => renderArg(messages, variables, element, stack, budget, functions));
+  const named: Record<string, string> = {};
+  for (const key of Object.keys(args.named)) {
+    named[key] = renderArg(messages, variables, args.named[key], stack, budget, functions);
+  }
+  try {
+    return callable(positional, named);
+  } catch (err) {
+    if (err instanceof FunctionError) return `${name}()`;
+    throw err;
+  }
 }
 
 function formatSelect(
@@ -963,10 +1181,11 @@ function formatSelect(
   element: Extract<Element, { tag: "select" }>,
   stack: string[],
   budget: Budget,
+  functions: Functions,
 ): string {
-  const value = renderArg(messages, variables, element.selector, stack, budget);
+  const value = renderArg(messages, variables, element.selector, stack, budget, functions);
   const arm = element.variants.find(([key]) => key === value);
-  return formatPattern(messages, arm ? arm[1] : element.fallback, variables, stack, budget);
+  return formatPattern(messages, arm ? arm[1] : element.fallback, variables, stack, budget, functions);
 }
 
 function renderArg(
@@ -975,6 +1194,7 @@ function renderArg(
   element: RawElement,
   stack: string[],
   budget: Budget,
+  functions: Functions,
 ): string {
   switch (element.tag) {
     case "var": return formatVar(variables, element.value, budget);
@@ -982,9 +1202,90 @@ function renderArg(
     case "message-ref": {
       const entry = messages.get(element.id);
       return entry && entry.pattern
-        ? formatPattern(messages, entry.pattern, variables, [...stack, element.id], budget)
+        ? formatPattern(messages, entry.pattern, variables, [...stack, element.id], budget, functions)
         : `{${element.id}}`;
     }
-    default: return formatPattern(messages, [element], variables, stack, budget);
+    default: return formatPattern(messages, [element], variables, stack, budget, functions);
   }
 }
+
+// ---------------------------------------------------------------------------
+// The CLDR engine API (Kaleidl-style module functions): the audited
+// surface every consumer of the twitter_cldr replacement calls. The
+// data lives in the optional rhoella-cldr package (or any directory
+// the host supplies); without it these raise CldrError naming the
+// install — loud, never silently wrong.
+// ---------------------------------------------------------------------------
+
+/** RBNF-backed number spelling: spellout(42, { locale: "ja" }) →
+ * "四十二". `ruleset` selects a baked ruleset ("spellout-cardinal" is
+ * the locale's citation cardinal; "spellout-ordinal" and friends are
+ * addressable). Raises CldrError for locales or rulesets the package
+ * lacks and for rule syntax beyond the evaluator's documented subset
+ * — never silently wrong. */
+export function spellout(
+  number: number,
+  options: { locale?: string; ruleset?: string } = {},
+): string {
+  return Cldr.spellout(number, options);
+}
+
+/** The ordinal surface: ordinal(1) → "first"; ja/zh ordinate forms
+ * come from their baked roles. `ruleset` selects a baked ruleset
+ * (default "spellout-ordinal", the citation ordinal). */
+export function ordinal(
+  number: number,
+  options: { locale?: string; ruleset?: string } = {},
+): string {
+  return Cldr.ordinal(number, options);
+}
+
+/** The gregorian calendar symbol tables for a locale: months, days,
+ * dayPeriods — wide/abbreviated contexts under their CLDR keys. */
+export function calendarSymbols(locale: string): Record<string, unknown> | null {
+  return Cldr.calendarSymbols(locale);
+}
+
+/** The CLDR plural category for a number in a locale (delegates to
+ * the package-fed evaluator behind the plural selectors). `type`
+ * selects the CLDR table: "cardinal" (default) or "ordinal". */
+export function pluralCategory(
+  number: string | number,
+  locale = "en-US",
+  type: "cardinal" | "ordinal" = "cardinal",
+): string {
+  return PluralRules.category(number, locale, type);
+}
+
+/** Join already-localized items with the locale's baked listPattern
+ * (the host localizes; rhoella only joins). */
+export function list(
+  items: unknown[],
+  options: { locale?: string; conj?: string; style?: string } = {},
+): string {
+  return Cldr.list(items, options);
+}
+
+// The sealed-package loader and the evaluator namespaces.
+export { Cldr, CldrError, useCldrData, clearCldrData, cldrDataAvailable, LIST_TYPES };
+export type { CldrReader };
+export { PluralRules, RULES as PLURAL_RULES_OVERRIDE } from "./plural-rules.js";
+export {
+  UnsupportedRuleError,
+  Rule as RbnfRule,
+  RuleSet as RbnfRuleSet,
+  Group as RbnfGroup,
+  tokenize as rbnfTokenize,
+  stripName as rbnfStripName,
+} from "./rbnf.js";
+export type { RbnfNode };
+
+/** The RBNF evaluator namespace (the reference: Rhoella::Rbnf). */
+export const Rbnf = {
+  UnsupportedRuleError,
+  Rule,
+  RuleSet,
+  Group,
+  tokenize,
+  stripName,
+} as const;
