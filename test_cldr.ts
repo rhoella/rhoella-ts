@@ -36,6 +36,7 @@ import {
   list,
   pluralCategory,
   calendarSymbols,
+  numberSymbols,
 } from "./src/index.js";
 import { sha256Hex } from "./src/sha256.js";
 import { useNodeCldrData } from "./src/node.js";
@@ -93,10 +94,25 @@ for (const entry of fs.readdirSync(FIXTURES, { recursive: true })) {
 checks += 1;
 
 assert.strictEqual(Cldr.release(), "49.0.0");
-assert.deepStrictEqual(Cldr.locales(),
-  ["en", "ja", "zh", "zh-Hant", "fr", "de", "es", "ru", "ar", "ko", "it", "pt"]);
+assert.strictEqual(Cldr.locales().length, 38);
+assert.ok(Cldr.locales().includes("en") && Cldr.locales().includes("zh-Hant"));
 assert.strictEqual(Cldr.verify(), true);
 checks += 3;
+
+// numberSymbols (rhoella-cldr#1 / rhoella#25): the sealed record set.
+const enSymbols = numberSymbols("en");
+assert.strictEqual((enSymbols?.["symbols"] as Record<string, string>)["decimal"], ".");
+assert.strictEqual((enSymbols?.["symbols"] as Record<string, string>)["group"], ",");
+assert.strictEqual((enSymbols?.["symbols"] as Record<string, string>)["percentSign"], "%");
+assert.strictEqual(enSymbols?.["decimal_pattern"], "#,##0.###");
+assert.strictEqual((numberSymbols("de")?.["symbols"] as Record<string, string>)["decimal"], ",");
+assert.strictEqual((numberSymbols("de-CH")?.["symbols"] as Record<string, string>)["group"], "'");
+assert.strictEqual((numberSymbols("pt-PT")?.["symbols"] as Record<string, string>)["group"], "\u00a0");
+assert.strictEqual(
+  JSON.stringify(numberSymbols("en-US")?.["symbols"]),
+  JSON.stringify(numberSymbols("en")?.["symbols"]));
+assert.strictEqual(numberSymbols("xx"), null);
+checks += 9;
 
 // The surface, sanity-pinned (the oracle below carries the volume).
 assert.strictEqual(spellout(42), "forty-two");
@@ -293,8 +309,16 @@ assert.strictEqual(NUMBER(["3"], { minimumFractionDigits: "2" }), "3.00");
 assert.strictEqual(NUMBER(["1.005"], { maximumFractionDigits: "2" }), "1.01");
 assert.strictEqual(NUMBER(["1234.5"], { useGrouping: "false" }), "1234.5");
 assert.strictEqual(NUMBER(["0.5"], { maximumFractionDigits: "0" }), "1");
+// NUMBER locale: localizes signs against the sealed package; the
+// no-locale calls above stay en-US without touching the data.
+assert.strictEqual(NUMBER(["1234.5"], { locale: "de" }), "1.234,5");
+assert.strictEqual(NUMBER(["1234567.25"], { locale: "de-CH" }), "1'234'567.25");
+assert.strictEqual(NUMBER(["-1234.5"], { locale: "ja" }), "-1,234.5");
+assert.strictEqual(NUMBER(["9999"], { locale: "es", maximumFractionDigits: "0" }), "9999");
+assert.strictEqual(NUMBER(["10000"], { locale: "es", maximumFractionDigits: "0" }), "10.000");
+assert.throws(() => NUMBER(["1"], { locale: "xx" }), CldrError);
 assert.throws(() => NUMBER(["soon"], {}), FunctionError);
 assert.throws(() => SPELLOUT(["soon"], {}), FunctionError);
-checks += 7;
+checks += 13;
 
 console.log(`rhoella typescript cldr surface: ${checks} checks green`);

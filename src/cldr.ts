@@ -131,6 +131,19 @@ export const Cldr = {
     })["locales"];
   },
 
+  /** The number-symbol record for a locale (rhoella-cldr#1): the
+   * decimal/group/plus/minus/percent signs, minimumGroupingDigits and
+   * the decimal pattern — the per-locale symbol set number formatting
+   * needs (the plurimath surface). null for locales the package
+   * lacks (the fallback law, like plurals). */
+  numberSymbols(locale: string): Record<string, unknown> | null {
+    const table = (loadArtifact("number-symbols.json") as {
+      locales: Record<string, Record<string, unknown>>;
+    })["locales"];
+    const key = resolve(locale, Object.keys(table));
+    return key !== null ? table[key] ?? null : null;
+  },
+
   /** Join already-localized items with the locale's listPattern
    * (start/middle/end/"2" composition). Locales or types the package
    * lacks fall back to the bare ", " join — the same fallback law as

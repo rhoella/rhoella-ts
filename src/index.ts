@@ -129,15 +129,36 @@ function integerOf(value: unknown): number {
  * to `minimumFractionDigits` (default 0) and `minimumIntegerDigits`
  * (default 1). `useGrouping: false` disables the separators; unknown
  * options are ignored. The value is decimal-string math — no Float
- * precision artifacts. */
+ * precision artifacts. `locale:` localizes the decimal and group signs
+ * against the sealed CLDR package's number-symbols record
+ * (rhoella-cldr#1) — grouping honors the record's minimumGroupingDigits
+ * and the pattern's group size, and the minus sign comes from the
+ * record; a locale the package lacks raises CldrError (loud, never
+ * silently en-US). Without the option the package is never touched. */
 export const NUMBER: RhoellaFunction = (value, named) => {
   const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(String(value).trim());
   if (!m) {
     throw new FunctionError(`NUMBER expects a number, got ${JSON.stringify(String(value))}`);
   }
-  const sign = m[1];
+  const symbols = named["locale"] !== undefined
+    ? Cldr.numberSymbols(String(named["locale"]))
+    : null;
+  if (named["locale"] !== undefined && !symbols) {
+    throw new CldrError(noNumberSymbolsMessage(String(named["locale"])));
+  }
+  const symbolSet = symbols
+    ? symbols["symbols"] as Record<string, string>
+    : { decimal: ".", group: ",", minusSign: "-" };
+  const decimal = symbolSet["decimal"];
+  const group = symbolSet["group"];
+  const width = symbols ? groupWidth(symbols) : 3;
+  const minGroupDigits = symbols
+    ? Number(symbols["minimum_grouping_digits"] ?? 1)
+    : 1;
+  let sign = m[1];
   const int = m[2];
   const frac = m[3] ?? "";
+  if (sign === "-" && symbols) sign = symbolSet["minusSign"];
   let maxFrac = Math.max(digits(named["maximumFractionDigits"]) ?? 3, 0);
   let minFrac = Math.max(digits(named["minimumFractionDigits"]) ?? 0, 0);
   if (maxFrac < minFrac) maxFrac = minFrac;
@@ -162,10 +183,30 @@ export const NUMBER: RhoellaFunction = (value, named) => {
   const minInt = Math.max(digits(named["minimumIntegerDigits"]) ?? 1, 0);
   intStr = intStr.padStart(minInt, "0");
   if (String(named["useGrouping"] ?? "").toLowerCase() !== "false") {
-    intStr = intStr.replace(/(\d)(?=(\d{3})+$)/g, "$1,");
+    if (intStr.length >= width + minGroupDigits) {
+      intStr = intStr.replace(
+        new RegExp(`(\\d)(?=(\\d{${width}})+$)`, "g"),
+        `$1${group}`,
+      );
+    }
   }
-  return `${sign}${intStr}${fracStr === "" ? "" : `.${fracStr}`}`;
+  return `${sign}${intStr}${fracStr === "" ? "" : `${decimal}${fracStr}`}`;
 };
+
+/** The decimal pattern's primary group size ("#,##0.###" → 3; no
+ * separator → 0, never grouped). */
+function groupWidth(symbols: Record<string, unknown>): number {
+  const pattern = String(symbols["decimal_pattern"]);
+  const intPart = pattern.split(".")[0];
+  return intPart.split(",").pop()!.length;
+}
+
+function noNumberSymbolsMessage(locale: string): string {
+  return (
+    `no baked number symbols for locale ${JSON.stringify(locale)} ` +
+    `(package carries: ${Cldr.locales().join(", ")})`
+  );
+}
 
 /** SPELLOUT: RBNF-backed number spelling over the sealed CLDR
  * package — `SPELLOUT($n, locale: "ja", ruleset: "spellout-cardinal")`.
@@ -1244,6 +1285,15 @@ export function ordinal(
  * dayPeriods — wide/abbreviated contexts under their CLDR keys. */
 export function calendarSymbols(locale: string): Record<string, unknown> | null {
   return Cldr.calendarSymbols(locale);
+}
+
+/** The number-symbol record for a locale (rhoella#25): decimal/group/
+ * plus/minus/percent signs, minimumGroupingDigits and the decimal
+ * pattern — the per-locale symbol set number formatting needs (the
+ * plurimath surface). null for locales the package lacks; CldrError
+ * when no package is installed. */
+export function numberSymbols(locale: string): Record<string, unknown> | null {
+  return Cldr.numberSymbols(locale);
 }
 
 /** The CLDR plural category for a number in a locale (delegates to
