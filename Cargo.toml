@@ -1,0 +1,17 @@
+[package]
+name = "rhoella-napi"
+version = "0.1.0"
+edition = "2021"
+build = "crates/napi/build.rs"
+
+[lib]
+path = "crates/napi/src/lib.rs"
+crate-type = ["cdylib"]
+
+[build-dependencies]
+napi-build = "2"
+
+[dependencies]
+napi = { version = "2", default-features = false, features = ["napi4"] }
+napi-derive = "2"
+rhoella = "0.1.5"

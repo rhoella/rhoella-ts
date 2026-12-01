@@ -31,14 +31,16 @@
   "scripts": {
     "build": "tsc -p tsconfig.esm.json && tsc -p tsconfig.cjs.json && node scripts/finalize-cjs.mjs",
     "prepack": "npm run build",
-    "test": "node --experimental-strip-types --import tsx test_parity.ts && node --experimental-strip-types --import tsx test_behavior.ts && node --experimental-strip-types --import tsx test_api.ts && node --experimental-strip-types --import tsx test_cldr.ts",
-    "pack-smoke": "bash scripts/pack-smoke.sh"
+    "test": "node --experimental-strip-types --import tsx test_parity.ts && node --experimental-strip-types --import tsx test_behavior.ts && node --experimental-strip-types --import tsx test_api.ts && node --experimental-strip-types --import tsx test_cldr.ts && node --experimental-strip-types --import tsx test_profiles.ts",
+    "pack-smoke": "bash scripts/pack-smoke.sh",
+    "build:napi": "napi build --platform --release -p rhoella-napi napi"
   },
   "devDependencies": {
     "@types/node": "^22",
     "tsx": "^4",
     "typescript": "^5",
-    "yaml": "^2.9.1"
+    "yaml": "^2.9.1",
+    "@napi-rs/cli": "^2"
   },
   "homepage": "https://www.rhoella.org"
 }
