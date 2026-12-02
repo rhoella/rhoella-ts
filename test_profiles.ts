@@ -6,7 +6,7 @@
 import assert from "node:assert";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { renderNumber, setProfilesDataDir } from "./src/number_profiles.js";
+import { renderNumber, renderNumberDelta, setProfilesDataDir } from "./src/number_profiles.js";
 
 const ROOT = path.resolve(import.meta.dirname ?? ".");
 setProfilesDataDir(path.join(ROOT, "fixtures", "profiles"));
@@ -91,6 +91,19 @@ for (const [v, want] of [["255", "0xff"], ["256", "0x100"], ["15", "0xf"], ["16"
 assert.throws(() => renderNumber("1", { profile: "xx" }), /ProfileError/);
 assert.throws(() => renderNumber("1", { format: "lab/xx" }), /ProfileError/);
 assert.throws(() => renderNumber("1", { lang: "xx" }), /ProfileError/);
+checks += 3;
+
+// the inline format delta (plurimath#652): does exactly what the
+// equivalent named format does — byte-identical to the Ruby/Rust goldens
+eq("delta grouping off",
+   renderNumberDelta("60007.12345", { profile: "iso-80000-1", delta: { grouping: null } }),
+   "60007,12345");
+eq("delta decimal+threes",
+   renderNumberDelta("60007.12345", { profile: "plain", delta: { decimal: ",", grouping: { integer: { separator: " ", size: 3 } } } }),
+   "60 007,12345");
+eq("delta precision",
+   renderNumberDelta("9.80616", { profile: "plain", delta: { precision: { policy: "fractional", count: 2 } } }),
+   "9.81");
 checks += 3;
 
 console.log(`rhoella typescript native profiles: ${checks} checks green (Rust core)`);

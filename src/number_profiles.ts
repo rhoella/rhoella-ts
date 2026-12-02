@@ -15,6 +15,13 @@ interface NativeCore {
     format: string | null,
     lang: string,
   ): string;
+  renderNumberDelta(
+    value: string,
+    profile: string,
+    format: string | null,
+    lang: string | null,
+    deltaYaml: string,
+  ): string;
   setProfilesDataDir(path: string): void;
 }
 
@@ -23,13 +30,55 @@ let native: NativeCore | null = null;
 function loadNative(): NativeCore {
   if (native) return native;
   const loaded = loadNapiAddon() as unknown as NativeCore;
-  if (typeof loaded.renderNumber !== "function") {
+  if (typeof loaded.renderNumberDelta !== "function") {
     throw new Error(
       "the rhoella napi addon predates the number profile surface — rebuild with `npm run build:napi`",
     );
   }
   native = loaded;
   return native;
+}
+
+/**
+ * Render a number under a profile with an INLINE format delta (a plain
+ * object) merged over the resolved chain — the runtime-caller seam
+ * (plurimath#652). The delta serializes to YAML for the core.
+ */
+export function renderNumberDelta(
+  value: string,
+  options: RenderNumberOptions & { delta: Record<string, unknown> },
+): string {
+  const { delta, ...rest } = options;
+  return loadNative().renderNumberDelta(
+    value,
+    rest.profile ?? "base",
+    rest.format ?? null,
+    rest.lang ?? "en",
+    toYaml(delta),
+  );
+}
+
+/**
+ * A minimal YAML emitter for the delta shape (nested maps of
+ * string / number / boolean / null) — no dependency; JSON quoting keeps
+ * glyph values intact.
+ */
+function toYaml(value: unknown, indent = ""): string {
+  if (value === null) return "null";
+  if (typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>);
+    if (entries.length === 0) return "{}";
+    return entries
+      .map(([k, v]) => {
+        if (v !== null && typeof v === "object" && Object.keys(v).length > 0) {
+          return `${indent}${k}:\n${toYaml(v, `${indent}  `)}`;
+        }
+        return `${indent}${k}: ${toYaml(v)}`;
+      })
+      .join("\n");
+  }
+  if (typeof value === "string") return JSON.stringify(value);
+  return String(value);
 }
 
 /** Point the core's profile loader at a profile directory. */

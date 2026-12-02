@@ -21,6 +21,26 @@ pub fn render_number(
   .map_err(|e| napi::Error::from_reason(format!("{}: {}", e.kind(), e)))
 }
 
+/// Render a number under a profile with an INLINE format delta (YAML
+/// text, a mapping) merged over the resolved chain (plurimath#652).
+#[napi]
+pub fn render_number_delta(
+  value: String,
+  profile: String,
+  format: Option<String>,
+  lang: Option<String>,
+  delta_yaml: String,
+) -> napi::Result<String> {
+  rhoella::render_number_delta(
+    &value,
+    &profile,
+    format.as_deref(),
+    &lang.unwrap_or_else(|| "en".to_string()),
+    &delta_yaml,
+  )
+  .map_err(|e| napi::Error::from_reason(format!("{}: {}", e.kind(), e)))
+}
+
 /// Point the core's profile loader at a profile directory.
 #[napi]
 pub fn set_profiles_data_dir(path: String) -> () {
