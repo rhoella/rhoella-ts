@@ -1339,3 +1339,4 @@ export const Rbnf = {
   tokenize,
   stripName,
 } as const;
+export * from "./collation.js";

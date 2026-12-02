@@ -26,3 +26,30 @@ pub fn render_number(
 pub fn set_profiles_data_dir(path: String) -> () {
   rhoella::set_profiles_data_dir(std::path::Path::new(&path));
 }
+
+/// The UCA sort key bytes for one string (the root collation).
+#[napi]
+pub fn collation_sort_key(input: String) -> napi::Result<napi::bindgen_prelude::Buffer> {
+  rhoella::cldr_data::collation_sort_key(&input)
+    .map(napi::bindgen_prelude::Buffer::from)
+    .map_err(|e| napi::Error::from_reason(format!("{}: {}", e.kind(), e)))
+}
+
+/// Byte-level collation of two strings: -1 / 0 / 1 per the root table.
+#[napi]
+pub fn collation_compare(a: String, b: String) -> napi::Result<i8> {
+  use std::cmp::Ordering;
+  rhoella::cldr_data::collation_compare(&a, &b)
+    .map(|order| match order {
+      Ordering::Less => -1,
+      Ordering::Equal => 0,
+      Ordering::Greater => 1,
+    })
+    .map_err(|e| napi::Error::from_reason(format!("{}: {}", e.kind(), e)))
+}
+
+/// Point the core's CLDR loader at a sealed package directory.
+#[napi]
+pub fn set_cldr_data_dir(path: String) -> () {
+  rhoella::cldr_data::set_data_dir(Some(std::path::PathBuf::from(path)));
+}
