@@ -1,7 +1,7 @@
 {
   "name": "rhoella",
   "version": "0.1.2",
-  "description": "Rhoella \u2014 a minimal Fluent (FTL) engine for Metanorma (from the Greek rhoia: the flow)",
+  "description": "Rhoella \u2014 the localization engine for normative publishing: Fluent + sealed locale data + number profiles (the Rust core via napi; rhoella#31)",
   "license": "BSD-2-Clause",
   "repository": {
     "type": "git",
