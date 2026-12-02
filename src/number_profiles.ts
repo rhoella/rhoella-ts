@@ -2,11 +2,11 @@
  * The number profile surface (docs/number-profiles/SPEC.md) — the
  * Rust core via napi (rhoella#31: one engine, four bindings). No
  * pure-TS implementation exists or will: the core IS the engine, so
- * byte-identity holds by construction. The addon loads from napi/
- * (built by `npm run build:napi`); without it the surface fails LOUD
+ * byte-identity holds by construction. The addon loads through the
+ * token-free loader in ./native.js; without it the surface fails LOUD
  * naming the build.
  */
-import { createRequire } from "node:module";
+import { loadNapiAddon } from "./native.js";
 
 interface NativeCore {
   renderNumber(
@@ -22,17 +22,13 @@ let native: NativeCore | null = null;
 
 function loadNative(): NativeCore {
   if (native) return native;
-  try {
-    const req = createRequire(import.meta.url);
-    // the napi build's generated loader (napi/index.js) picks the
-    // platform binary
-    const mod = req("../napi/index.js");
-    native = (mod.default ?? mod) as NativeCore;
-  } catch {
+  const loaded = loadNapiAddon() as unknown as NativeCore;
+  if (typeof loaded.renderNumber !== "function") {
     throw new Error(
-      "the rhoella native core is not built — run `npm run build:napi`",
+      "the rhoella napi addon predates the number profile surface — rebuild with `npm run build:napi`",
     );
   }
+  native = loaded;
   return native;
 }
 

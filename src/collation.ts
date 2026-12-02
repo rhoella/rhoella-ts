@@ -1,10 +1,10 @@
 /**
  * The UCA collation surface (rhoella#27) — the Rust core via napi
- * (rhoella#31: one engine, four bindings). The addon loads from napi/
- * (built by `npm run build:napi`); without it the surface fails LOUD
- * naming the build.
+ * (rhoella#31: one engine, four bindings). The addon loads through
+ * the token-free loader in ./native.js; without the addon the surface
+ * fails LOUD naming the build.
  */
-import { createRequire } from "node:module";
+import { loadNapiAddon } from "./native.js";
 
 interface NativeCollation {
   collationSortKey(input: string): Buffer;
@@ -16,16 +16,14 @@ let native: NativeCollation | null = null;
 
 function loadNative(): NativeCollation {
   if (native) return native;
-  const require = createRequire(import.meta.url);
-  try {
-    native = require("../napi/index.js") as NativeCollation;
-    return native;
-  } catch (error) {
+  const loaded = loadNapiAddon() as unknown as NativeCollation;
+  if (typeof loaded.collationCompare !== "function") {
     throw new Error(
-      "the rhoella collation surface needs the napi addon — build it with `npm run build:napi` " +
-        `(load failed: ${error instanceof Error ? error.message : String(error)})`,
+      "the rhoella napi addon predates the collation surface — rebuild with `npm run build:napi`",
     );
   }
+  native = loaded;
+  return native;
 }
 
 /** Point the core's CLDR loader at a sealed rhoella-cldr package directory. */
