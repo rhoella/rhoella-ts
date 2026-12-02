@@ -1,6 +1,6 @@
 {
   "name": "rhoella",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Rhoella \u2014 the localization engine for normative publishing: Fluent + sealed locale data + number profiles (the Rust core via napi; rhoella#31)",
   "license": "BSD-2-Clause",
   "repository": {
