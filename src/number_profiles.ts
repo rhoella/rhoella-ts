@@ -26,8 +26,6 @@ function loadNative(): NativeCore {
     const req = createRequire(import.meta.url);
     // the napi build's generated loader (napi/index.js) picks the
     // platform binary
-    native = req("../napi/index.js").default ?? req("../napi/index.js");
-    if (!native.renderNumber && native.renderNumber) native = native;
     const mod = req("../napi/index.js");
     native = (mod.default ?? mod) as NativeCore;
   } catch {
