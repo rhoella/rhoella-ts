@@ -5,8 +5,19 @@
  * byte-identity holds by construction. The addon loads through the
  * token-free loader in ./native.js; without it the surface fails LOUD
  * naming the build.
+ *
+ * DEPRECATED (rhoella#36): number rendering lives in plurimath; rhoella
+ * keeps the CLDR number config (numberFormat). Removed in a later release.
  */
 import { loadNapiAddon } from "./native.js";
+
+const DEPRECATION_NOTICE =
+  "rhoella: %s is deprecated (rhoella#36) — numbers render in plurimath; " +
+  "rhoella keeps the CLDR number config (numberFormat). It will be removed in a later release.";
+
+function warnDeprecated(surface: string): void {
+  console.warn(DEPRECATION_NOTICE.replace("%s", surface));
+}
 
 interface NativeCore {
   renderNumber(
@@ -48,6 +59,7 @@ export function renderNumberDelta(
   value: string,
   options: RenderNumberOptions & { delta: Record<string, unknown> },
 ): string {
+  warnDeprecated("renderNumberDelta");
   const { delta, ...rest } = options;
   return loadNative().renderNumberDelta(
     value,
@@ -81,8 +93,9 @@ function toYaml(value: unknown, indent = ""): string {
   return String(value);
 }
 
-/** Point the core's profile loader at a profile directory. */
+/** Point the core's profile loader at a profile directory. Deprecated (rhoella#36). */
 export function setProfilesDataDir(path: string): void {
+  warnDeprecated("setProfilesDataDir");
   loadNative().setProfilesDataDir(path);
 }
 
@@ -93,8 +106,9 @@ export interface RenderNumberOptions {
 }
 
 /** Render a number under a profile: the audited metanorma vocabulary
- * (rhoella#30), computed by the Rust core. */
+ * (rhoella#30), computed by the Rust core. Deprecated (rhoella#36). */
 export function renderNumber(value: string, opts: RenderNumberOptions = {}): string {
+  warnDeprecated("renderNumber");
   const n = loadNative();
   return n.renderNumber(
     value,

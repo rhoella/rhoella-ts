@@ -1,7 +1,7 @@
 {
   "name": "rhoella",
   "version": "0.2.0",
-  "description": "Rhoella \u2014 the localization engine for normative publishing: Fluent + sealed locale data + number profiles (the Rust core via napi; rhoella#31)",
+  "description": "Rhoella \u2014 the localization engine for normative publishing: Fluent + sealed locale data + the CLDR number config (the Rust core via napi)",
   "license": "BSD-2-Clause",
   "repository": {
     "type": "git",

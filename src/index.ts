@@ -1296,6 +1296,15 @@ export function numberSymbols(locale: string): Record<string, unknown> | null {
   return Cldr.numberSymbols(locale);
 }
 
+/** The number config for a locale (rhoella#35): the symbol record plus
+ * "patterns" (the decimal pattern) and "grouping" (primary / secondary
+ * sizes read off it) with minimumGroupingDigits as a number — the l10n
+ * config the number renderer (plurimath) consumes. null for locales the
+ * package lacks; CldrError when no package is installed. */
+export function numberFormat(locale: string): Record<string, unknown> | null {
+  return Cldr.numberFormat(locale);
+}
+
 /** The CLDR plural category for a number in a locale (delegates to
  * the package-fed evaluator behind the plural selectors). `type`
  * selects the CLDR table: "cardinal" (default) or "ordinal". */

@@ -36,6 +36,7 @@ import {
   list,
   pluralCategory,
   calendarSymbols,
+  numberFormat,
   numberSymbols,
 } from "./src/index.js";
 import { sha256Hex } from "./src/sha256.js";
@@ -113,6 +114,27 @@ assert.strictEqual(
   JSON.stringify(numberSymbols("en")?.["symbols"]));
 assert.strictEqual(numberSymbols("xx"), null);
 checks += 9;
+
+// numberFormat (rhoella#35): the config with the grouping read off the
+// pattern — the same shape the Ruby reference serves.
+assert.deepStrictEqual(numberFormat("en"), {
+  cldr_release: "49.0.0",
+  locale: "en",
+  default_numbering_system: "latn",
+  symbols: {
+    decimal: ".", group: ",", plusSign: "+", minusSign: "-", percentSign: "%",
+  },
+  minimum_grouping_digits: 1,
+  patterns: { decimal: "#,##0.###" },
+  grouping: { primary: 3, secondary: null },
+});
+assert.deepStrictEqual(numberFormat("hi")?.["grouping"], { primary: 3, secondary: 2 });
+assert.deepStrictEqual(numberFormat("en-IN")?.["grouping"], { primary: 3, secondary: 2 });
+assert.deepStrictEqual(numberFormat("es")?.["grouping"], { primary: 3, secondary: null });
+assert.strictEqual(numberFormat("es")?.["minimum_grouping_digits"], 2);
+assert.deepStrictEqual(numberFormat("en-US")?.["grouping"], numberFormat("en")?.["grouping"]);
+assert.strictEqual(numberFormat("xx"), null);
+checks += 7;
 
 // The surface, sanity-pinned (the oracle below carries the volume).
 assert.strictEqual(spellout(42), "forty-two");

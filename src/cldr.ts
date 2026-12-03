@@ -144,6 +144,26 @@ export const Cldr = {
     return key !== null ? table[key] ?? null : null;
   },
 
+  /** The number config for a locale (rhoella#35 — the one number surface
+   * the engine keeps; numbers render in plurimath): the record above with
+   * the decimal pattern under "patterns" and the grouping sizes read off
+   * it — primary is the rightmost group, secondary the one before it when
+   * it is a fixed size ("#,##,##0.###" → 3 / 2; "#,##0.###" → 3 / null) —
+   * and minimumGroupingDigits as a number. null for locales the package
+   * lacks. */
+  numberFormat(locale: string): Record<string, unknown> | null {
+    const record = this.numberSymbols(locale);
+    if (record === null) return null;
+    const pattern = (record["decimal_pattern"] ?? null) as string | null;
+    const { decimal_pattern: _pattern, ...rest } = record;
+    return {
+      ...rest,
+      minimum_grouping_digits: Number(record["minimum_grouping_digits"] ?? 0),
+      patterns: { decimal: pattern },
+      grouping: groupingSizes(pattern ?? ""),
+    };
+  },
+
   /** Join already-localized items with the locale's listPattern
    * (start/middle/end/"2" composition). Locales or types the package
    * lacks fall back to the bare ", " join — the same fallback law as
@@ -308,6 +328,17 @@ function resolve(locale: string, available: string[]): string | null {
     parts.pop();
   }
   return null;
+}
+
+/** The grouping sizes read off a CLDR decimal pattern (rhoella#35): the
+ * digit runs separated by commas in the integer part, counted from the
+ * right — the last run is the primary size, the one before it the
+ * secondary size when it is a fixed size (a lone "#" is "the rest"). */
+function groupingSizes(pattern: string): { primary: number | null; secondary: number | null } {
+  const runs = (pattern.split(".")[0] ?? "").split(",")
+    .map((run) => run.replace(/[^#0]/g, "").length);
+  const secondary = runs.length > 1 && runs[runs.length - 2] > 1 ? runs[runs.length - 2] : null;
+  return { primary: runs.length > 0 ? runs[runs.length - 1] : null, secondary };
 }
 
 /** RBNF rendering through the baked rules: the surface names map to
