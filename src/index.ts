@@ -1317,6 +1317,17 @@ export function calendarSymbols(locale: string): Record<string, unknown> | null 
   return Cldr.calendarSymbols(locale);
 }
 
+/** The display name for a code (language, script or territory) in a
+ * locale (rhoella#39): displayName("de", "fr") → "allemand". Null for a
+ * code or locale the package lacks — the locale-function fallback law. */
+export function displayName(
+  code: string,
+  locale = "en-US",
+  kind: "language" | "script" | "territory" = "language",
+): string | null {
+  return Cldr.displayName(code, locale, kind);
+}
+
 /** The number-symbol record for a locale (rhoella#25): decimal/group/
  * plus/minus/percent signs, minimumGroupingDigits and the decimal
  * pattern — the per-locale symbol set number formatting needs (the

@@ -56,6 +56,7 @@ let reader: CldrReader | null = null;
 let manifest: Manifest | null = null;
 const artifacts = new Map<string, unknown>();
 let calendarLocales: string[] | null = null;
+let displayNamesLocales: string[] | null = null;
 let listLocales: string[] | null = null;
 let rbnfLocales: string[] | null = null;
 const groups = new Map<string, Group>();
@@ -68,6 +69,7 @@ export function useCldrData(read: CldrReader | null): void {
   manifest = null;
   artifacts.clear();
   calendarLocales = null;
+  displayNamesLocales = null;
   listLocales = null;
   rbnfLocales = null;
   groups.clear();
@@ -121,6 +123,27 @@ export const Cldr = {
     if (!key) return null;
     return (loadArtifact(`calendars/${key}.json`) as
       Record<string, Record<string, unknown>>)["gregorian"];
+  },
+
+  /** The display name for a code (language, script or territory) in a
+   * locale (rhoella#39), or null for a code/locale the package lacks —
+   * the locale-function fallback law. */
+  displayName(
+    code: string,
+    locale: string,
+    kind: "language" | "script" | "territory" | "languages" | "scripts" | "territories" = "language",
+  ): string | null {
+    const table = {
+      language: "languages", languages: "languages",
+      script: "scripts", scripts: "scripts",
+      territory: "territories", territories: "territories",
+    }[kind];
+    if (!table) throw new CldrError(`unknown display-name kind ${JSON.stringify(kind)}`);
+    const key = resolve(locale, Cldr.displayNameLocales());
+    if (!key) return null;
+    const entries = (loadArtifact(`display-names/${key}.json`) as
+      Record<string, Record<string, string> | undefined>)[table];
+    return entries?.[code] ?? null;
   },
 
   /** The baked listPattern tables ({locale => {"types" => …}}) —
@@ -241,6 +264,14 @@ export const Cldr = {
       calendarLocales = artifactLocaleKeys(/^calendars\/(.+)\.json$/);
     }
     return calendarLocales;
+  },
+
+  displayNameLocales(): string[] {
+    if (displayNamesLocales === null) {
+      displayNamesLocales = artifactLocaleKeys(/^display-names\/(.+)\.json$/)
+        .filter((key) => key !== "manifest");
+    }
+    return displayNamesLocales;
   },
 
   listLocales(): string[] {
