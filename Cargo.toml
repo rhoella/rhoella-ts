@@ -14,4 +14,4 @@ napi-build = "2"
 [dependencies]
 napi = { version = "2", default-features = false, features = ["napi4"] }
 napi-derive = "2"
-rhoella = "0.2.1"
+rhoella = "0.2.3"
