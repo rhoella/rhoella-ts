@@ -972,9 +972,16 @@ export class Bundle {
    * unregistered name keeps the `{FN()}` fallback. Starts as a copy of
    * DEFAULT_FUNCTIONS; hosts add their own with register(). */
   readonly functions: Record<string, RhoellaFunction>;
+  /** The bundle locale: the CLDR plural category source for the
+   * numeric SELECT arm (the reference's `locales.first`). */
+  readonly locale: string;
 
-  constructor(options: { functions?: Record<string, RhoellaFunction> } = {}) {
+  constructor(options: {
+    functions?: Record<string, RhoellaFunction>;
+    locale?: string;
+  } = {}) {
     this.functions = options.functions ?? { ...DEFAULT_FUNCTIONS };
+    this.locale = options.locale ?? "en-US";
   }
 
   /** Register a function callable. Registered functions participate in
@@ -1008,7 +1015,7 @@ export class Bundle {
     // reference: stack = attribute ? [] : [id]): a self-referencing
     // attribute ({qux} inside qux.attr) resolves the message's value
     // fresh, not as a cycle.
-    return formatPattern(this.messages, pattern, variables ?? {}, attribute ? [] : [id], new Budget(), this.functions);
+    return formatPattern(this.messages, pattern, variables ?? {}, attribute ? [] : [id], new Budget(), this.functions, this.locale);
   }
 }
 
@@ -1052,6 +1059,7 @@ function formatPattern(
   stack: string[],
   budget: Budget,
   functions: Functions,
+  locale = "en-US",
 ): string {
   const out: string[] = [];
   for (const element of elements) {
@@ -1060,22 +1068,22 @@ function formatPattern(
       case "units": out.push(decodeUnits(element.units)); break;
       case "var": out.push(formatVar(variables, element.value, budget)); break;
       case "message-ref":
-        out.push(formatRef(messages, variables, element.id, stack, budget, functions));
+        out.push(formatRef(messages, variables, element.id, stack, budget, functions, locale));
         break;
       case "message-attr":
-        out.push(formatAttrRef(messages, variables, element.id, element.attr, stack, budget, functions));
+        out.push(formatAttrRef(messages, variables, element.id, element.attr, stack, budget, functions, locale));
         break;
       case "term-ref":
-        out.push(formatTerm(messages, variables, element.id, element.args, stack, budget, functions));
+        out.push(formatTerm(messages, variables, element.id, element.args, stack, budget, functions, locale));
         break;
       case "term-attr":
-        out.push(formatTermAttr(messages, variables, element.id, element.attr, element.args, stack, budget, functions));
+        out.push(formatTermAttr(messages, variables, element.id, element.attr, element.args, stack, budget, functions, locale));
         break;
       case "func-ref":
-        out.push(formatFunction(messages, variables, element.name, element.args, stack, budget, functions));
+        out.push(formatFunction(messages, variables, element.name, element.args, stack, budget, functions, locale));
         break;
       case "select":
-        out.push(formatSelect(messages, variables, element, stack, budget, functions));
+        out.push(formatSelect(messages, variables, element, stack, budget, functions, locale));
         break;
     }
   }
@@ -1100,6 +1108,7 @@ function formatRef(
   stack: string[],
   budget: Budget,
   functions: Functions,
+  locale = "en-US",
 ): string {
   budget.spend();
   const entry = messages.get(id);
@@ -1117,6 +1126,7 @@ function formatAttrRef(
   stack: string[],
   budget: Budget,
   functions: Functions,
+  locale = "en-US",
 ): string {
   budget.spend();
   const entry = messages.get(id);
@@ -1143,6 +1153,7 @@ function formatTerm(
   stack: string[],
   budget: Budget,
   functions: Functions,
+  locale = "en-US",
 ): string {
   budget.spend();
   const entry = messages.get(id);
@@ -1152,7 +1163,7 @@ function formatTerm(
   const named = args ? args.named : {};
   const bound: Record<string, unknown> = {};
   for (const key of Object.keys(named)) {
-    bound[key] = renderArg(messages, variables, named[key], stack, budget, functions);
+    bound[key] = renderArg(messages, variables, named[key], stack, budget, functions, locale);
   }
   return formatPattern(messages, entry.pattern, bound, [...stack, id], budget, functions);
 }
@@ -1168,6 +1179,7 @@ function formatTermAttr(
   stack: string[],
   budget: Budget,
   functions: Functions,
+  locale = "en-US",
 ): string {
   budget.spend();
   const entry = messages.get(id);
@@ -1180,7 +1192,7 @@ function formatTermAttr(
   const named = args ? args.named : {};
   const bound: Record<string, unknown> = {};
   for (const key of Object.keys(named)) {
-    bound[key] = renderArg(messages, variables, named[key], stack, budget, functions);
+    bound[key] = renderArg(messages, variables, named[key], stack, budget, functions, locale);
   }
   return formatPattern(messages, elements, bound, [...stack, cycleKey], budget, functions);
 }
@@ -1199,14 +1211,15 @@ function formatFunction(
   stack: string[],
   budget: Budget,
   functions: Functions,
+  locale = "en-US",
 ): string {
   const callable = functions[name];
   if (!callable) return `{${name}()}`;
   const positional = args.positional.map(
-    (element) => renderArg(messages, variables, element, stack, budget, functions));
+    (element) => renderArg(messages, variables, element, stack, budget, functions, locale));
   const named: Record<string, string> = {};
   for (const key of Object.keys(args.named)) {
-    named[key] = renderArg(messages, variables, args.named[key], stack, budget, functions);
+    named[key] = renderArg(messages, variables, args.named[key], stack, budget, functions, locale);
   }
   try {
     return callable(positional, named);
@@ -1223,10 +1236,26 @@ function formatSelect(
   stack: string[],
   budget: Budget,
   functions: Functions,
+  locale = "en-US",
 ): string {
-  const value = renderArg(messages, variables, element.selector, stack, budget, functions);
-  const arm = element.variants.find(([key]) => key === value);
-  return formatPattern(messages, arm ? arm[1] : element.fallback, variables, stack, budget, functions);
+  const value = renderArg(messages, variables, element.selector, stack, budget, functions, locale);
+  // Select matching mirrors the reference: exact string equality first;
+  // then a numeric selector value falls back to the CLDR plural
+  // category for the bundle locale ([one]/[other]-style keys); the
+  // default arm is mandatory and matches last.
+  const exact = element.variants.find(([key]) => key === value);
+  const category = exact ? null : pluralCategoryFor(value, locale);
+  const arm = exact ?? (category !== null
+    ? element.variants.find(([key]) => key === category)
+    : undefined);
+  return formatPattern(messages, arm ? arm[1] : element.fallback, variables, stack, budget, functions, locale);
+}
+
+/** The CLDR plural category for a numeric selector value (an integer or
+ * decimal string); null for anything else — a non-numeric selector goes
+ * straight to the default arm. */
+function pluralCategoryFor(value: string, locale: string): string | null {
+  return /^-?\d+(?:\.\d+)?$/.test(value) ? PluralRules.category(value, locale) : null;
 }
 
 function renderArg(
@@ -1236,6 +1265,7 @@ function renderArg(
   stack: string[],
   budget: Budget,
   functions: Functions,
+  locale = "en-US",
 ): string {
   switch (element.tag) {
     case "var": return formatVar(variables, element.value, budget);
@@ -1246,7 +1276,7 @@ function renderArg(
         ? formatPattern(messages, entry.pattern, variables, [...stack, element.id], budget, functions)
         : `{${element.id}}`;
     }
-    default: return formatPattern(messages, [element], variables, stack, budget, functions);
+    default: return formatPattern(messages, [element], variables, stack, budget, functions, locale);
   }
 }
 
