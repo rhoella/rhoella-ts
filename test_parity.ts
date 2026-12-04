@@ -67,20 +67,6 @@ const RESOURCES: Record<string, string> = {
   "cldr-ordinal-fallback": "testsuite/semantics/resources/cldr.ftl",
 };
 
-// Explicit skip class (the behavior runners' law: skipped vectors are
-// documented, never silent): the rhoella/rhoella#21 registry-wave
-// vectors — the plural-category SELECTORS (a numeric selector falling
-// back to the CLDR category). NUMBER is registered (the func-number
-// vectors run), the null-value ruling landed (the null vectors run),
-// and select-plural-exact runs on exact matching; the three
-// category-matching selectors wait for that wave. The ids pin the
-// vectors — a v0.1.x change to their expectations fails loudly here.
-const PENDING_WAVE_VECTORS = new Set([
-  "select-plural-one",
-  "select-plural-other",
-  "select-plural-decimal",
-]);
-
 function run(resource: string, caseId: string, expected: any): void {
   const bundle = new Bundle();
   let got: any;
@@ -119,22 +105,15 @@ function upstreamConformance(): void {
 }
 
 let total = 0;
-let skipped = 0;
 for (const name of ["core", "errors"]) {
   const spec = JSON.parse(
     fs.readFileSync(path.join(ROOT, "testsuite", "semantics", "expected", `${name}.json`), "utf-8"),
   );
   for (const [caseId, expected] of Object.entries(spec)) {
-    if (PENDING_WAVE_VECTORS.has(caseId)) {
-      skipped += 1;
-      continue;
-    }
     const resource = RESOURCES[caseId] ?? DEFAULT_RESOURCE;
     run(resource, caseId, expected);
     total += 1;
   }
 }
-console.log(
-  `rhoella typescript parity: ${total} cases green, ` +
-  `${skipped} skipped (rhoella/rhoella#21 registry wave pending)`);
+console.log(`rhoella typescript parity: ${total} cases green`);
 upstreamConformance();
