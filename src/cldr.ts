@@ -18,7 +18,6 @@
 import { FluentError } from "./errors.js";
 import { sha256Hex } from "./sha256.js";
 import { Group } from "./rbnf.js";
-import { PluralRules } from "./plural-rules.js";
 
 /** Raised by the sealed CLDR package when it cannot serve a request
  * (no data installed, a locale or ruleset the package does not carry,
@@ -58,7 +57,6 @@ let manifest: Manifest | null = null;
 const artifacts = new Map<string, unknown>();
 let calendarLocales: string[] | null = null;
 let displayNamesLocales: string[] | null = null;
-let unitsLocales: string[] | null = null;
 let listLocales: string[] | null = null;
 let rbnfLocales: string[] | null = null;
 const groups = new Map<string, Group>();
@@ -72,7 +70,6 @@ export function useCldrData(read: CldrReader | null): void {
   artifacts.clear();
   calendarLocales = null;
   displayNamesLocales = null;
-  unitsLocales = null;
   listLocales = null;
   rbnfLocales = null;
   groups.clear();
@@ -147,76 +144,6 @@ export const Cldr = {
     const entries = (loadArtifact(`display-names/${key}.json`) as
       Record<string, Record<string, string> | undefined>)[table];
     return entries?.[code] ?? null;
-  },
-
-  /** The unit display name for a CLDR unit id in a locale and form
-   * (rhoella#40): unitName("length-kilometer", "fr") → "kilomètres".
-   * form is "long" (default) / "short" / "narrow". A unit missing its
-   * display name raises CldrError — never an English fallback; null
-   * for locales the package lacks. */
-  unitName(
-    unit: string,
-    locale = "en-US",
-    form: "long" | "short" | "narrow" = "long",
-  ): string | null {
-    const record = unitRecord(unit, locale, form);
-    if (record === null) return null;
-    const name = record["displayName"];
-    if (typeof name !== "string") {
-      throw new CldrError(
-        `no display name for unit ${JSON.stringify(unit)} (form ${JSON.stringify(form)})`,
-      );
-    }
-    return name;
-  },
-
-  /** The pluralized unit pattern for a count (rhoella#40): the pattern
-   * with the {0} placeholder, keyed by the count's CLDR plural
-   * category. A unit the package does not carry raises CldrError —
-   * never an English fallback; null for locales the package lacks. */
-  unitPattern(
-    unit: string,
-    count: string | number,
-    locale = "en-US",
-    form: "long" | "short" | "narrow" = "long",
-  ): string | null {
-    const record = unitRecord(unit, locale, form);
-    if (record === null) return null;
-    const patterns = (record["patterns"] ?? {}) as Record<string, string>;
-    const category = PluralRules.category(count, locale, "cardinal");
-    const pattern = patterns[category] ?? patterns["other"];
-    if (typeof pattern !== "string") {
-      throw new CldrError(
-        `no unit pattern for unit ${JSON.stringify(unit)} ` +
-        `(category ${JSON.stringify(category)}, form ${JSON.stringify(form)})`,
-      );
-    }
-    return pattern;
-  },
-
-  /** The compound unit pattern for a form (rhoella#40): kind is "per",
-   * "times", "power2" or "power3". A kind the form lacks raises
-   * CldrError; null for locales the package lacks. */
-  unitCompoundPattern(
-    kind: string,
-    locale = "en-US",
-    form: "long" | "short" | "narrow" = "long",
-  ): string | null {
-    const formKey = unitForm(form);
-    const key = resolve(locale, Cldr.unitLocales());
-    if (key === null) return null;
-    const artifact = loadArtifact(`units/${key}.json`) as {
-      compound?: Record<string, Record<string, unknown>>;
-    };
-    const table = artifact.compound?.[formKey] ?? {};
-    const pattern = table[kind];
-    if (typeof pattern !== "string") {
-      throw new CldrError(
-        `no compound unit pattern ${JSON.stringify(kind)} ` +
-        `(available: ${Object.keys(table).join(", ")})`,
-      );
-    }
-    return pattern;
   },
 
   /** The baked listPattern tables ({locale => {"types" => …}}) —
@@ -347,14 +274,6 @@ export const Cldr = {
     return displayNamesLocales;
   },
 
-  unitLocales(): string[] {
-    if (unitsLocales === null) {
-      unitsLocales = artifactLocaleKeys(/^units\/(.+)\.json$/)
-        .filter((key) => key !== "manifest");
-    }
-    return unitsLocales;
-  },
-
   listLocales(): string[] {
     if (listLocales === null) listLocales = Object.keys(Cldr.listPatterns());
     return listLocales;
@@ -440,34 +359,6 @@ function resolve(locale: string, available: string[]): string | null {
     parts.pop();
   }
   return null;
-}
-
-function unitForm(form: string): "long" | "short" | "narrow" {
-  if (form === "long" || form === "short" || form === "narrow") return form;
-  throw new CldrError(`unknown unit form ${JSON.stringify(form)}`);
-}
-
-/** The unit record for a locale and form; null for an unknown locale,
- * loud CldrError for a unit the package does not carry. */
-function unitRecord(
-  unit: string,
-  locale: string,
-  form: string,
-): Record<string, unknown> | null {
-  const formKey = unitForm(form);
-  const key = resolve(locale, Cldr.unitLocales());
-  if (key === null) return null;
-  const artifact = loadArtifact(`units/${key}.json`) as {
-    forms?: Record<string, Record<string, Record<string, unknown>>>;
-  };
-  const record = artifact.forms?.[formKey]?.[unit];
-  if (record === undefined) {
-    throw new CldrError(
-      `the package carries no unit ${JSON.stringify(unit)} ` +
-      `(form ${JSON.stringify(formKey)}, locale ${JSON.stringify(key)})`,
-    );
-  }
-  return record;
 }
 
 /** The grouping sizes read off a CLDR decimal pattern (rhoella#35): the
