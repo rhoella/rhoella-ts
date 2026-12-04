@@ -7,8 +7,8 @@
 import { loadNapiAddon } from "./native.js";
 
 interface NativeCollation {
-  collationSortKey(input: string): Buffer;
-  collationCompare(a: string, b: string): number;
+  collationSortKey(input: string, locale?: string | null): Buffer;
+  collationCompare(a: string, b: string, locale?: string | null): number;
   setCldrDataDir(path: string): void;
 }
 
@@ -31,12 +31,15 @@ export function setCldrDataDir(path: string): void {
   loadNative().setCldrDataDir(path);
 }
 
-/** The UCA sort key bytes for one string (the root collation). */
-export function collationSortKey(input: string): Buffer {
-  return loadNative().collationSortKey(input);
+/** The UCA sort key bytes for one string under the locale's collation
+ * (root when `locale` is omitted) — the sealed tailoring resolved
+ * through the subtag ladder (rhoella#38). */
+export function collationSortKey(input: string, locale?: string): Buffer {
+  return loadNative().collationSortKey(input, locale ?? null);
 }
 
-/** Byte-level collation of two strings: -1 / 0 / 1 per the root table. */
-export function collationCompare(a: string, b: string): number {
-  return loadNative().collationCompare(a, b);
+/** Byte-level collation of two strings: -1 / 0 / 1 under the locale's
+ * collation (root when `locale` is omitted). */
+export function collationCompare(a: string, b: string, locale?: string): number {
+  return loadNative().collationCompare(a, b, locale ?? null);
 }
