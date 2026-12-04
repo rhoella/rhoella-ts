@@ -1328,44 +1328,6 @@ export function displayName(
   return Cldr.displayName(code, locale, kind);
 }
 
-/** The unit display name for a CLDR unit id in a locale and form
- * (rhoella#40): unitName("length-kilometer", "fr") → "kilomètres".
- * form is "long" (default) / "short" / "narrow". A unit missing its
- * display name raises CldrError — never an English fallback; null for
- * locales the package lacks. */
-export function unitName(
-  unit: string,
-  locale = "en-US",
-  form: "long" | "short" | "narrow" = "long",
-): string | null {
-  return Cldr.unitName(unit, locale, form);
-}
-
-/** The pluralized unit pattern for a count (rhoella#40): the pattern
- * with the {0} placeholder, keyed by the count's CLDR plural
- * category — the recipe plurimath composes with its rendered number.
- * A unit the package does not carry raises CldrError — never an
- * English fallback; null for locales the package lacks. */
-export function unitPattern(
-  unit: string,
-  count: string | number,
-  locale = "en-US",
-  form: "long" | "short" | "narrow" = "long",
-): string | null {
-  return Cldr.unitPattern(unit, count, locale, form);
-}
-
-/** The compound unit pattern for a form (rhoella#40): kind is "per",
- * "times", "power2" or "power3". A kind the form lacks raises
- * CldrError; null for locales the package lacks. */
-export function unitCompoundPattern(
-  kind: string,
-  locale = "en-US",
-  form: "long" | "short" | "narrow" = "long",
-): string | null {
-  return Cldr.unitCompoundPattern(kind, locale, form);
-}
-
 /** The number-symbol record for a locale (rhoella#25): decimal/group/
  * plus/minus/percent signs, minimumGroupingDigits and the decimal
  * pattern — the per-locale symbol set number formatting needs (the
