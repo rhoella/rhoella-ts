@@ -157,3 +157,19 @@ pub fn format_with_locale(
   let messages = parse_messages(messages_json)?;
   rhoella::format_with_locale(&pattern, &vars, &messages, &locale).map_err(cldr_error)
 }
+
+/// Raw-pattern Fluent formatting with the host locale and isolation.
+#[napi]
+pub fn format_with_options(
+  pattern: String,
+  vars_json: String,
+  messages_json: String,
+  locale: String,
+  use_isolating: bool,
+) -> napi::Result<String> {
+  let vars: std::collections::HashMap<String, String> = serde_json::from_str(&vars_json)
+    .map_err(|e| napi::Error::from_reason(format!("ParseError: {e}")))?;
+  let messages = parse_messages(messages_json)?;
+  rhoella::format_with_options(&pattern, &vars, &messages, &locale, use_isolating)
+    .map_err(cldr_error)
+}
