@@ -1288,6 +1288,41 @@ function renderArg(
 // install — loud, never silently wrong.
 // ---------------------------------------------------------------------------
 
+import { loadNapiAddon } from "./native.js";
+
+let nativeCldrReady = false;
+
+/** Point the Rust core at a sealed package directory and route the CLDR
+ * surface through it (the pure readers stay the fallback). */
+export function useNativeCldrData(dir: string | null): void {
+  if (dir == null) {
+    nativeCldrReady = false;
+    return;
+  }
+  const addon = loadNapiAddon() as Record<string, (...args: unknown[]) => unknown>;
+  (addon.setCldrDataDir as (path: string) => void)(dir);
+  nativeCldrReady = true;
+}
+
+function nativeCldrCall<T>(fn: (...args: unknown[]) => T, ...args: unknown[]): T {
+  try {
+    return fn(...args);
+  } catch (error) {
+    const message = error instanceof Error ? error.message.replace(/^CldrError: /, "") : String(error);
+    throw new CldrError(message);
+  }
+}
+
+function nativeCldr(): Record<string, (...args: unknown[]) => unknown> | null {
+  return nativeCldrReady
+    ? (loadNapiAddon() as Record<string, (...args: unknown[]) => unknown>)
+    : null;
+}
+
+function nativeJson(value: string | null | undefined): unknown {
+  return value == null ? null : JSON.parse(value);
+}
+
 /** RBNF-backed number spelling: spellout(42, { locale: "ja" }) →
  * "四十二". `ruleset` selects a baked ruleset ("spellout-cardinal" is
  * the locale's citation cardinal; "spellout-ordinal" and friends are
@@ -1298,6 +1333,10 @@ export function spellout(
   number: number,
   options: { locale?: string; ruleset?: string } = {},
 ): string {
+  const native = nativeCldr();
+  if (native) {
+    return nativeCldrCall(native.spellout, number, options.locale ?? "en-US", options.ruleset ?? "spellout-cardinal") as string;
+  }
   return Cldr.spellout(number, options);
 }
 
@@ -1308,12 +1347,18 @@ export function ordinal(
   number: number,
   options: { locale?: string; ruleset?: string } = {},
 ): string {
+  const native = nativeCldr();
+  if (native) {
+    return nativeCldrCall(native.ordinal, number, options.locale ?? "en-US", options.ruleset ?? "spellout-ordinal") as string;
+  }
   return Cldr.ordinal(number, options);
 }
 
 /** The gregorian calendar symbol tables for a locale: months, days,
  * dayPeriods — wide/abbreviated contexts under their CLDR keys. */
 export function calendarSymbols(locale: string): Record<string, unknown> | null {
+  const native = nativeCldr();
+  if (native) return nativeJson(nativeCldrCall(native.calendarSymbols, locale) as string | null) as Record<string, unknown> | null;
   return Cldr.calendarSymbols(locale);
 }
 
@@ -1325,6 +1370,8 @@ export function displayName(
   locale = "en-US",
   kind: "language" | "script" | "territory" = "language",
 ): string | null {
+  const native = nativeCldr();
+  if (native) return nativeCldrCall(native.displayName, code, locale, kind) as string | null;
   return Cldr.displayName(code, locale, kind);
 }
 
@@ -1334,6 +1381,8 @@ export function displayName(
  * plurimath surface). null for locales the package lacks; CldrError
  * when no package is installed. */
 export function numberSymbols(locale: string): Record<string, unknown> | null {
+  const native = nativeCldr();
+  if (native) return nativeJson(nativeCldrCall(native.numberSymbols, locale) as string | null) as Record<string, unknown> | null;
   return Cldr.numberSymbols(locale);
 }
 
@@ -1343,6 +1392,8 @@ export function numberSymbols(locale: string): Record<string, unknown> | null {
  * config the number renderer (plurimath) consumes. null for locales the
  * package lacks; CldrError when no package is installed. */
 export function numberFormat(locale: string): Record<string, unknown> | null {
+  const native = nativeCldr();
+  if (native) return nativeJson(nativeCldrCall(native.numberFormat, locale) as string | null) as Record<string, unknown> | null;
   return Cldr.numberFormat(locale);
 }
 
@@ -1354,6 +1405,8 @@ export function pluralCategory(
   locale = "en-US",
   type: "cardinal" | "ordinal" = "cardinal",
 ): string {
+  const native = nativeCldr();
+  if (native) return nativeCldrCall(native.pluralCategory, String(number), locale, type) as string;
   return PluralRules.category(number, locale, type);
 }
 
@@ -1363,6 +1416,16 @@ export function list(
   items: unknown[],
   options: { locale?: string; conj?: string; style?: string } = {},
 ): string {
+  const native = nativeCldr();
+  if (native) {
+    return nativeCldrCall(
+      native.list,
+      JSON.stringify(items),
+      options.locale ?? "en-US",
+      options.conj ?? "and",
+      options.style ?? "standard",
+    ) as string;
+  }
   return Cldr.list(items, options);
 }
 
