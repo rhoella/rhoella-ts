@@ -5,7 +5,7 @@
  */
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { Bundle, useCldrData } from "./index.js";
+import { Bundle, useCldrData, useNativeCldrData } from "./index.js";
 
 export function loadResource(path: string): Bundle {
   return new Bundle().addResource(fs.readFileSync(path, "utf-8"));
@@ -31,10 +31,16 @@ export function useNodeCldrData(dir?: string): void {
     // No source anywhere: detach, so the loader serves the named
     // CldrError instead of a confusing read failure.
     useCldrData(null);
+    useNativeCldrData(null);
     return;
   }
   useCldrData((artifact) =>
     fs.readFileSync(path.join(resolved, artifact), "utf-8"));
+  try {
+    useNativeCldrData(resolved);
+  } catch {
+    // The addon is optional: the pure readers keep serving.
+  }
 }
 
 /** The installed rhoella-cldr package's data directory, or null: the

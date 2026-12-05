@@ -6,8 +6,8 @@
 import assert from "node:assert";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { loadNapiAddon } from "./src/native.ts";
-import * as Rhoella from "./src/index.ts";
+import { loadNapiAddon } from "./src/native.js";
+import * as Rhoella from "./src/index.js";
 
 let addon: Record<string, (...args: unknown[]) => unknown>;
 try {
