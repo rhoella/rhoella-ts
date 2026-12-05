@@ -6,8 +6,9 @@
 import assert from "node:assert";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { loadNapiAddon } from "./src/native.ts";
-import { Bundle, useCldrData } from "./src/index.ts";
+import { loadNapiAddon } from "./src/native.js";
+import { Bundle } from "./src/index.js";
+import { useNodeCldrData } from "./src/node.js";
 
 let addon: Record<string, unknown>;
 try {
@@ -19,7 +20,7 @@ try {
 
 const dir = path.join(process.cwd(), "fixtures/cldr");
 (addon.setCldrDataDir as (p: string) => void)(dir);
-useCldrData((artifact) => fs.readFileSync(path.join(dir, artifact), "utf8"));
+useNodeCldrData(dir);
 
 const source = [
   "hello = Hello, { $name }!",
@@ -42,4 +43,8 @@ assert.equal(native.format("hello", JSON.stringify({ name: "X" }), null),
 assert.equal(native.format("count", JSON.stringify({ n: "1" }), null),
              pure.format("count", { n: "1" }));
 assert.equal(native.format("foo", null, "bar"), pure.format("foo", {}, "bar"));
+const routed = new Bundle().addResource(source);
+assert.equal(routed.format("hello", { name: "X" }), pure.format("hello", { name: "X" }));
+assert.equal(routed.format("count", { n: "1" }), pure.format("count", { n: "1" }));
+assert.equal(routed.format("foo", {}, "bar"), pure.format("foo", {}, "bar"));
 console.log("native Bundle parity OK");
