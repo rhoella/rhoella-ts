@@ -966,6 +966,32 @@ export function parse(source: string): Message[] {
   return parseWithJunk(source).messages;
 }
 
+interface NativeBundleLike {
+  addResource(source: string): void;
+  format(id: string, varsJson: string | null, attribute: string | null): string | null;
+}
+
+function nativeBundle(): NativeBundleLike | null {
+  if (!nativeCldrReady) return null;
+  try {
+    const addon = loadNapiAddon() as Record<string, unknown>;
+    const ctor = addon.NativeBundle as (new () => NativeBundleLike) | undefined;
+    return ctor ? new ctor() : null;
+  } catch {
+    return null;
+  }
+}
+
+function nativeVars(variables: Record<string, unknown>): Record<string, string> | null {
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(variables ?? {})) {
+    if (typeof value === "string") out[key] = value;
+    else if (typeof value === "number" || typeof value === "boolean") out[key] = String(value);
+    else return null;
+  }
+  return out;
+}
+
 export class Bundle {
   messages = new Map<string, Message>();
   /** The function registry: the ONLY source of function behavior — an
@@ -975,6 +1001,9 @@ export class Bundle {
   /** The bundle locale: the CLDR plural category source for the
    * numeric SELECT arm (the reference's `locales.first`). */
   readonly locale: string;
+  private native: NativeBundleLike | null = null;
+  private nativeDisabled: boolean;
+  private readonly nativeEligible: boolean;
 
   constructor(options: {
     functions?: Record<string, RhoellaFunction>;
@@ -982,17 +1011,26 @@ export class Bundle {
   } = {}) {
     this.functions = options.functions ?? { ...DEFAULT_FUNCTIONS };
     this.locale = options.locale ?? "en-US";
+    this.nativeEligible = options.functions === undefined && this.locale === "en-US";
+    this.nativeDisabled = !this.nativeEligible;
   }
 
   /** Register a function callable. Registered functions participate in
    * call expressions `{ FN($x, opt: "v") }`. */
   register(name: string, callable: RhoellaFunction): this {
     this.functions[name] = callable;
+    // Host callables cannot cross the FFI boundary: the pure engine runs.
+    this.nativeDisabled = true;
+    this.native = null;
     return this;
   }
 
   addResource(source: string): this {
     for (const message of parse(source)) this.messages.set(message.id, message);
+    if (!this.nativeDisabled) {
+      this.native ??= nativeBundle();
+      this.native?.addResource(source);
+    }
     return this;
   }
 
@@ -1001,6 +1039,17 @@ export class Bundle {
    * null — fluent.js and fluent-rs semantics. Unknown messages,
    * unknown attributes and resolution errors still raise. */
   format(id: string, variables: Record<string, unknown> = {}, attribute?: string): string | null {
+    if (!this.nativeDisabled && this.native) {
+      const vars = nativeVars(variables);
+      if (vars !== null) {
+        try {
+          return this.native.format(id, JSON.stringify(vars), attribute ?? null);
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          throw new ResolutionError(message.replace(/^ResolutionError: /, ""));
+        }
+      }
+    }
     const message = this.messages.get(id);
     if (!message) throw new ResolutionError(`unknown message ${JSON.stringify(id)}`);
     const pattern = attribute
