@@ -126,3 +126,34 @@ pub fn spellout(number: i64, locale: String, ruleset: String) -> napi::Result<St
 pub fn ordinal(number: i64, locale: String, ruleset: String) -> napi::Result<String> {
   rhoella::ordinal(number as i128, &locale, &ruleset).map_err(cldr_error)
 }
+
+fn parse_messages(messages_json: String) -> napi::Result<std::collections::HashMap<String, rhoella::Message>> {
+  let raw: std::collections::HashMap<String, String> = serde_json::from_str(&messages_json)
+    .map_err(|e| napi::Error::from_reason(format!("ParseError: {e}")))?;
+  let mut resource = String::new();
+  for (id, value) in &raw {
+    resource.push_str(id);
+    resource.push_str(" = ");
+    let indented = value.lines().enumerate()
+      .map(|(index, line)| if index == 0 { line.to_string() } else { format!("    {line}") })
+      .collect::<Vec<_>>().join("\n");
+    resource.push_str(&indented);
+    resource.push('\n');
+  }
+  let parsed = rhoella::parse(&resource).map_err(cldr_error)?;
+  Ok(parsed.into_iter().map(|message| (message.id.clone(), message)).collect())
+}
+
+/// Raw-pattern Fluent formatting with the host locale (rhoella 0.3.1).
+#[napi]
+pub fn format_with_locale(
+  pattern: String,
+  vars_json: String,
+  messages_json: String,
+  locale: String,
+) -> napi::Result<String> {
+  let vars: std::collections::HashMap<String, String> = serde_json::from_str(&vars_json)
+    .map_err(|e| napi::Error::from_reason(format!("ParseError: {e}")))?;
+  let messages = parse_messages(messages_json)?;
+  rhoella::format_with_locale(&pattern, &vars, &messages, &locale).map_err(cldr_error)
+}
