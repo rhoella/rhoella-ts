@@ -35,3 +35,94 @@ pub fn collation_compare(a: String, b: String, locale: Option<String>) -> napi::
 pub fn set_cldr_data_dir(path: String) -> () {
   rhoella::cldr_data::set_data_dir(Some(std::path::PathBuf::from(path)));
 }
+
+fn cldr_error(error: rhoella::FluentError) -> napi::Error {
+  napi::Error::from_reason(format!("{}: {}", error.kind(), error))
+}
+
+fn json_option(value: Option<serde_json::Value>) -> Option<String> {
+  value.map(|v| v.to_string())
+}
+
+#[napi]
+pub fn cldr_release() -> napi::Result<String> {
+  rhoella::cldr_data::release().map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_locales() -> napi::Result<String> {
+  rhoella::cldr_data::locales()
+    .map(|l| serde_json::Value::Array(l.into_iter().map(serde_json::Value::String).collect()).to_string())
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_verify() -> napi::Result<bool> {
+  rhoella::cldr_data::verify().map_err(cldr_error)
+}
+
+#[napi]
+pub fn plural_rules(locale: String, plural_type: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::plural_rules(&locale, &plural_type)
+    .map(|pairs| pairs.map(|pairs| {
+      let mut map = serde_json::Map::new();
+      for (key, value) in pairs {
+        map.insert(key, serde_json::Value::String(value));
+      }
+      serde_json::Value::Object(map).to_string()
+    }))
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn plural_category(number: String, locale: String, plural_type: String) -> napi::Result<String> {
+  rhoella::plural_category(&number, &locale, &plural_type).map_err(cldr_error)
+}
+
+#[napi]
+pub fn calendar_symbols(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::calendar_symbols(&locale).map(json_option).map_err(cldr_error)
+}
+
+#[napi]
+pub fn list_patterns() -> napi::Result<String> {
+  rhoella::cldr_data::list_patterns().map(|v| v.to_string()).map_err(cldr_error)
+}
+
+#[napi]
+pub fn list(items: String, locale: String, conj: String, style: String) -> napi::Result<String> {
+  let items: Vec<String> = serde_json::from_str(&items)
+    .map_err(|e| napi::Error::from_reason(format!("ParseError: {e}")))?;
+  let refs: Vec<&str> = items.iter().map(String::as_str).collect();
+  rhoella::cldr_data::list(&refs, &locale, &conj, &style).map_err(cldr_error)
+}
+
+#[napi]
+pub fn number_symbols(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::number_symbols(&locale).map(json_option).map_err(cldr_error)
+}
+
+#[napi]
+pub fn number_format(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::number_format(&locale).map(json_option).map_err(cldr_error)
+}
+
+#[napi]
+pub fn rbnf(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::rbnf(&locale).map(json_option).map_err(cldr_error)
+}
+
+#[napi]
+pub fn display_name(code: String, locale: String, kind: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::display_name(&code, &locale, &kind).map_err(cldr_error)
+}
+
+#[napi]
+pub fn spellout(number: i64, locale: String, ruleset: String) -> napi::Result<String> {
+  rhoella::spellout(number as i128, &locale, &ruleset).map_err(cldr_error)
+}
+
+#[napi]
+pub fn ordinal(number: i64, locale: String, ruleset: String) -> napi::Result<String> {
+  rhoella::ordinal(number as i128, &locale, &ruleset).map_err(cldr_error)
+}
