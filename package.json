@@ -31,7 +31,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.esm.json && tsc -p tsconfig.cjs.json && node scripts/finalize-cjs.mjs",
     "prepack": "npm run build",
-    "test": "node --experimental-strip-types --import tsx test_parity.ts && node --experimental-strip-types --import tsx test_behavior.ts && node --experimental-strip-types --import tsx test_api.ts && node --experimental-strip-types --import tsx test_cldr.ts && node --experimental-strip-types --import tsx test_collation.ts && node --experimental-strip-types --import tsx test_native_cldr.ts && node --experimental-strip-types --import tsx test_display_names.ts",
+    "test": "node --experimental-strip-types --import tsx test_parity.ts && node --experimental-strip-types --import tsx test_behavior.ts && node --experimental-strip-types --import tsx test_api.ts && node --experimental-strip-types --import tsx test_cldr.ts && node --experimental-strip-types --import tsx test_collation.ts && node --experimental-strip-types --import tsx test_native_cldr.ts && node --experimental-strip-types --import tsx test_native_bundle.ts && node --experimental-strip-types --import tsx test_display_names.ts",
     "pack-smoke": "bash scripts/pack-smoke.sh",
     "build:napi": "napi build --platform --release -p rhoella-napi napi"
   },

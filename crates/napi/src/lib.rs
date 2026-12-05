@@ -173,3 +173,54 @@ pub fn format_with_options(
   rhoella::format_with_options(&pattern, &vars, &messages, &locale, use_isolating)
     .map_err(cldr_error)
 }
+
+/// A stateful Fluent bundle over the Rust core (default function
+/// registry). The host adds resources and formats by id.
+#[napi]
+pub struct NativeBundle {
+  inner: std::cell::RefCell<rhoella::Bundle>,
+}
+
+#[napi]
+impl NativeBundle {
+  #[napi(constructor)]
+  pub fn new() -> Self {
+    Self {
+      inner: std::cell::RefCell::new(rhoella::Bundle::new()),
+    }
+  }
+
+  #[napi]
+  pub fn add_resource(&self, source: String) -> napi::Result<()> {
+    self
+      .inner
+      .borrow_mut()
+      .add_resource(&source)
+      .map(|_| ())
+      .map_err(cldr_error)
+  }
+
+  #[napi]
+  pub fn format(
+    &self,
+    id: String,
+    vars_json: Option<String>,
+    attribute: Option<String>,
+  ) -> napi::Result<Option<String>> {
+    let vars: std::collections::HashMap<String, String> = match vars_json {
+      Some(json) => serde_json::from_str(&json)
+        .map_err(|e| napi::Error::from_reason(format!("ParseError: {e}")))?,
+      None => std::collections::HashMap::new(),
+    };
+    self
+      .inner
+      .borrow()
+      .format(&id, &vars, attribute.as_deref())
+      .map_err(cldr_error)
+  }
+
+  #[napi]
+  pub fn set_locale(&self, locale: String) {
+    self.inner.borrow_mut().set_locale(locale);
+  }
+}
