@@ -20,6 +20,10 @@
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
     },
+    "./browser": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/browser/rhoella.js"
+    },
     "./node": {
       "types": "./dist/node.d.ts",
       "import": "./dist/node.js",
@@ -30,17 +34,19 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.esm.json && tsc -p tsconfig.cjs.json && node scripts/finalize-cjs.mjs",
-    "prepack": "npm run build",
+    "prepack": "npm run build && npm run build:browser",
     "test": "node --experimental-strip-types --import tsx test_parity.ts && node --experimental-strip-types --import tsx test_behavior.ts && node --experimental-strip-types --import tsx test_api.ts && node --experimental-strip-types --import tsx test_cldr.ts && node --experimental-strip-types --import tsx test_collation.ts && node --experimental-strip-types --import tsx test_native_cldr.ts && node --experimental-strip-types --import tsx test_native_bundle.ts && node --experimental-strip-types --import tsx test_display_names.ts",
     "pack-smoke": "bash scripts/pack-smoke.sh",
-    "build:napi": "napi build --platform --release -p rhoella-napi napi"
+    "build:napi": "napi build --platform --release -p rhoella-napi napi",
+    "build:browser": "node scripts/build-browser.mjs"
   },
   "devDependencies": {
     "@types/node": "^22",
     "tsx": "^4",
     "typescript": "^5",
     "yaml": "^2.9.1",
-    "@napi-rs/cli": "^2"
+    "@napi-rs/cli": "^2",
+    "esbuild": "^0.28.2"
   },
   "homepage": "https://www.rhoella.org"
 }
