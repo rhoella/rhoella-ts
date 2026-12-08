@@ -76,7 +76,7 @@ import type { RbnfNode } from "./rbnf.js";
 import { PluralRules } from "./plural-rules.js";
 
 export type Element =
-  | { tag: "text"; value: string }
+  | { tag: "text"; value: string; spans?: Array<[number, number, boolean]> }
   | { tag: "var"; value: string }
   | { tag: "message-ref"; id: string }
   | { tag: "message-attr"; id: string; attr: string }
@@ -467,6 +467,32 @@ function parseStringLiteral(c: Cursor, skipClose: boolean): UnitsElement {
   return { tag: "units", units };
 }
 
+function decodeUnitsWithMap(units: number[]): { text: string; map: number[] } {
+  let out = "";
+  const map: number[] = [];
+  let i = 0;
+  while (i < units.length) {
+    const code = units[i];
+    if (code >= 0xd800 && code <= 0xdbff && i + 1 < units.length &&
+        units[i + 1] >= 0xdc00 && units[i + 1] <= 0xdfff) {
+      out += String.fromCodePoint(0x10000 + ((code - 0xd800) << 10) + (units[i + 1] - 0xdc00));
+      map[i] = map[i + 1] = out.length - 1;
+      i += 2;
+    } else if ((code >= 0xd800 && code <= 0xdfff) || code > 0x10ffff) {
+      // Lone surrogates and out-of-range code points decode to
+      // U+FFFD (a raw \U escape can exceed the Unicode range).
+      out += "\u{FFFD}";
+      map[i] = out.length - 1;
+      i += 1;
+    } else {
+      out += String.fromCodePoint(code);
+      map[i] = out.length - 1;
+      i += 1;
+    }
+  }
+  return { text: out, map };
+}
+
 function decodeUnits(units: number[]): string {
   let out = "";
   let i = 0;
@@ -524,16 +550,47 @@ function mergeAdjacentText(elements: RawElement[]): Element[] {
   }
   const merged: Element[] = [];
   let units: number[] | null = null;
+  let spans: Array<[number, number, boolean]> | null = null;
   const flush = (): void => {
-    if (units) { merged.push({ tag: "text", value: decodeUnits(units) }); units = null; }
+    if (units) {
+      const { text, map } = decodeUnitsWithMap(units);
+      if (spans === null || (spans.length === 1 && !spans[0][2])) {
+        // Pure text: untagged.
+        merged.push({ tag: "text", value: text });
+      } else if (spans.length === 1 && spans[0][2]) {
+        // Pure literal: one span over the whole run.
+        merged.push({ tag: "text", value: text, spans: [[0, text.length, true]] });
+      } else {
+        // Mixed run: the spans map from unit space into decoded-char
+        // space (a surrogate pair straddling a text↔literal boundary
+        // belongs to the span it starts in).
+        merged.push({
+          tag: "text",
+          value: text,
+          spans: spans.map(([uStart, uLen, literal]) => {
+            const dStart = map[uStart];
+            const dEnd = map[uStart + uLen - 1] + 1;
+            return [dStart, dEnd - dStart, literal];
+          }),
+        });
+      }
+      units = null;
+      spans = null;
+    }
   };
   for (const element of elements) {
     if (element.tag === "text") {
       units ??= [];
+      spans ??= [];
+      const start = units.length;
       for (const ch of element.value) units.push(ch.codePointAt(0)!);
+      spans.push([start, units.length - start, false]);
     } else if (element.tag === "units") {
       units ??= [];
+      spans ??= [];
+      const start = units.length;
       for (const unit of element.units) units.push(unit);
+      spans.push([start, element.units.length, true]);
     } else {
       flush();
       merged.push(element);
@@ -1002,6 +1059,11 @@ export class Bundle {
   /** The bundle locale: the CLDR plural category source for the
    * numeric SELECT arm (the reference's `locales.first`). */
   readonly locale: string;
+  /** The bundle-level transform (fluent-rs's transform option): a
+   * callable applied to the pattern's TEXT elements at format time —
+   * never to string literals, number literals, variables, function
+   * results or variant keys. */
+  readonly transform: ((text: string) => string) | null;
   private native: NativeBundleLike | null = null;
   private nativeDisabled: boolean;
   private readonly nativeEligible: boolean;
@@ -1009,10 +1071,13 @@ export class Bundle {
   constructor(options: {
     functions?: Record<string, RhoellaFunction>;
     locale?: string;
+    transform?: (text: string) => string;
   } = {}) {
     this.functions = options.functions ?? { ...DEFAULT_FUNCTIONS };
     this.locale = options.locale ?? "en-US";
-    this.nativeEligible = options.functions === undefined && this.locale === "en-US";
+    this.transform = options.transform ?? null;
+    this.nativeEligible =
+      options.functions === undefined && this.locale === "en-US" && !options.transform;
     this.nativeDisabled = !this.nativeEligible;
   }
 
@@ -1065,7 +1130,7 @@ export class Bundle {
     // reference: stack = attribute ? [] : [id]): a self-referencing
     // attribute ({qux} inside qux.attr) resolves the message's value
     // fresh, not as a cycle.
-    return formatPattern(this.messages, pattern, variables ?? {}, attribute ? [] : [id], new Budget(), this.functions, this.locale);
+    return formatPattern(this.messages, pattern, variables ?? {}, attribute ? [] : [id], new Budget(), this.functions, this.locale, this.transform);
   }
 }
 
@@ -1085,6 +1150,29 @@ export function format(
   return formatPattern(
     messages, parseElements({ raw: pattern, pos: 0 }, null), variables ?? {}, [], new Budget(),
     { ...DEFAULT_FUNCTIONS });
+}
+
+/** The bundle transform over one text element: a merged run carrying
+ * string-literal segments transforms only its text spans (the spans
+ * are decoded-char space; a surrogate pair straddling a text↔literal
+ * boundary belongs to the span it starts in). */
+function applyTransform(
+  element: { value: string; spans?: Array<[number, number, boolean]> },
+  transform: ((text: string) => string) | null,
+): string {
+  if (!transform) return element.value;
+  const spans = element.spans;
+  if (!spans) return transform(element.value);
+  let out = "";
+  let pos = 0;
+  for (const [start, length, literal] of spans) {
+    if (start > pos) out += element.value.slice(pos, start);
+    const slice = element.value.slice(start, start + length);
+    out += literal ? slice : transform(slice);
+    pos = start + length;
+  }
+  if (pos < element.value.length) out += element.value.slice(pos);
+  return out;
 }
 
 /** Budget bounds the number of placeable resolutions per top-level
@@ -1110,30 +1198,33 @@ function formatPattern(
   budget: Budget,
   functions: Functions,
   locale = "en-US",
+  transform: ((text: string) => string) | null = null,
 ): string {
   const out: string[] = [];
   for (const element of elements) {
     switch (element.tag) {
-      case "text": out.push(element.value); break;
+      case "text":
+        out.push(applyTransform(element, transform));
+        break;
       case "units": out.push(decodeUnits(element.units)); break;
       case "var": out.push(formatVar(variables, element.value, budget)); break;
       case "message-ref":
-        out.push(formatRef(messages, variables, element.id, stack, budget, functions, locale));
+        out.push(formatRef(messages, variables, element.id, stack, budget, functions, locale, transform));
         break;
       case "message-attr":
-        out.push(formatAttrRef(messages, variables, element.id, element.attr, stack, budget, functions, locale));
+        out.push(formatAttrRef(messages, variables, element.id, element.attr, stack, budget, functions, locale, transform));
         break;
       case "term-ref":
-        out.push(formatTerm(messages, variables, element.id, element.args, stack, budget, functions, locale));
+        out.push(formatTerm(messages, variables, element.id, element.args, stack, budget, functions, locale, transform));
         break;
       case "term-attr":
-        out.push(formatTermAttr(messages, variables, element.id, element.attr, element.args, stack, budget, functions, locale));
+        out.push(formatTermAttr(messages, variables, element.id, element.attr, element.args, stack, budget, functions, locale, transform));
         break;
       case "func-ref":
         out.push(formatFunction(messages, variables, element.name, element.args, stack, budget, functions, locale));
         break;
       case "select":
-        out.push(formatSelect(messages, variables, element, stack, budget, functions, locale));
+        out.push(formatSelect(messages, variables, element, stack, budget, functions, locale, transform));
         break;
     }
   }
@@ -1159,13 +1250,14 @@ function formatRef(
   budget: Budget,
   functions: Functions,
   locale = "en-US",
+  transform: ((text: string) => string) | null = null,
 ): string {
   budget.spend();
   const entry = messages.get(id);
   if (!entry) return `{${id}}`;
   if (stack.includes(id)) return `{${id}}`;
   if (entry.pattern === null) return `{${id}}`;
-  return formatPattern(messages, entry.pattern, variables, [...stack, id], budget, functions);
+  return formatPattern(messages, entry.pattern, variables, [...stack, id], budget, functions, locale, transform);
 }
 
 function formatAttrRef(
@@ -1177,6 +1269,7 @@ function formatAttrRef(
   budget: Budget,
   functions: Functions,
   locale = "en-US",
+  transform: ((text: string) => string) | null = null,
 ): string {
   budget.spend();
   const entry = messages.get(id);
@@ -1188,7 +1281,7 @@ function formatAttrRef(
   const elements = entry.attributes[attr];
   if (!elements) return `{${cycleKey}}`;
 
-  return formatPattern(messages, elements, variables, [...stack, cycleKey], budget, functions);
+  return formatPattern(messages, elements, variables, [...stack, cycleKey], budget, functions, locale, transform);
 }
 
 /** Term parameters bind WITHOUT the outer variables: upstream
@@ -1204,6 +1297,7 @@ function formatTerm(
   budget: Budget,
   functions: Functions,
   locale = "en-US",
+  transform: ((text: string) => string) | null = null,
 ): string {
   budget.spend();
   const entry = messages.get(id);
@@ -1213,9 +1307,9 @@ function formatTerm(
   const named = args ? args.named : {};
   const bound: Record<string, unknown> = {};
   for (const key of Object.keys(named)) {
-    bound[key] = renderArg(messages, variables, named[key], stack, budget, functions, locale);
+    bound[key] = renderArg(messages, variables, named[key], stack, budget, functions, locale, transform);
   }
-  return formatPattern(messages, entry.pattern, bound, [...stack, id], budget, functions);
+  return formatPattern(messages, entry.pattern, bound, [...stack, id], budget, functions, locale, transform);
 }
 
 /** Term-attribute parameters bind without outer variables, like term
@@ -1230,6 +1324,7 @@ function formatTermAttr(
   budget: Budget,
   functions: Functions,
   locale = "en-US",
+  transform: ((text: string) => string) | null = null,
 ): string {
   budget.spend();
   const entry = messages.get(id);
@@ -1242,9 +1337,9 @@ function formatTermAttr(
   const named = args ? args.named : {};
   const bound: Record<string, unknown> = {};
   for (const key of Object.keys(named)) {
-    bound[key] = renderArg(messages, variables, named[key], stack, budget, functions, locale);
+    bound[key] = renderArg(messages, variables, named[key], stack, budget, functions, locale, transform);
   }
-  return formatPattern(messages, elements, bound, [...stack, cycleKey], budget, functions);
+  return formatPattern(messages, elements, bound, [...stack, cycleKey], budget, functions, locale, transform);
 }
 
 /** A function call resolves through the bundle's registry: an
@@ -1287,8 +1382,9 @@ function formatSelect(
   budget: Budget,
   functions: Functions,
   locale = "en-US",
+  transform: ((text: string) => string) | null = null,
 ): string {
-  const value = renderArg(messages, variables, element.selector, stack, budget, functions, locale);
+  const value = renderArg(messages, variables, element.selector, stack, budget, functions, locale, transform);
   // Select matching mirrors the reference: exact string equality first;
   // then a numeric selector value falls back to the CLDR plural
   // category for the bundle locale ([one]/[other]-style keys); the
@@ -1298,7 +1394,7 @@ function formatSelect(
   const arm = exact ?? (category !== null
     ? element.variants.find(([key]) => key === category)
     : undefined);
-  return formatPattern(messages, arm ? arm[1] : element.fallback, variables, stack, budget, functions, locale);
+  return formatPattern(messages, arm ? arm[1] : element.fallback, variables, stack, budget, functions, locale, transform);
 }
 
 /** The CLDR plural category for a numeric selector value (an integer or
@@ -1316,6 +1412,7 @@ function renderArg(
   budget: Budget,
   functions: Functions,
   locale = "en-US",
+  transform: ((text: string) => string) | null = null,
 ): string {
   switch (element.tag) {
     case "var": return formatVar(variables, element.value, budget);
@@ -1323,10 +1420,10 @@ function renderArg(
     case "message-ref": {
       const entry = messages.get(element.id);
       return entry && entry.pattern
-        ? formatPattern(messages, entry.pattern, variables, [...stack, element.id], budget, functions)
+        ? formatPattern(messages, entry.pattern, variables, [...stack, element.id], budget, functions, locale, transform)
         : `{${element.id}}`;
     }
-    default: return formatPattern(messages, [element], variables, stack, budget, functions, locale);
+    default: return formatPattern(messages, [element], variables, stack, budget, functions, locale, transform);
   }
 }
 
