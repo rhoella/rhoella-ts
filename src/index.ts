@@ -63,6 +63,7 @@ import {
   LIST_TYPES,
 } from "./cldr.js";
 import type { CldrReader } from "./cldr.js";
+import { punctuationProfile } from "./punctuation.js";
 import {
   UnsupportedRuleError,
   Rule,
@@ -1502,3 +1503,23 @@ export const Rbnf = {
   stripName,
 } as const;
 export * from "./collation.js";
+
+/** The punctuation profile for a locale (rhoella#90): the construct-typed
+ * l10n config — marks, terminator placement, nesting by content,
+ * boundary-class spacing. `variant` selects one of the locale's
+ * traditions; the default is the profile's own default variant. Raises
+ * PunctuationError for a locale or variant the profiles lack, naming what
+ * is available. Config only: the renderer realizes the text. */
+export function punctuation(locale: string, variant?: string): Record<string, unknown> {
+  return punctuationProfile(locale, variant);
+}
+
+export {
+  PunctuationError,
+  punctuationCanonicalJson,
+  punctuationLocales,
+  punctuationVariants,
+  punctuationProfile,
+  punctuationProfileDigest,
+  punctuationVerify,
+} from "./punctuation.js";
