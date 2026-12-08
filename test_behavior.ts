@@ -24,11 +24,19 @@ import { useNodeCldrData } from "./src/node.js";
 const ROOT = path.resolve(import.meta.dirname ?? ".");
 const BEHAVIOR_DIR = path.join(ROOT, "testsuite", "upstream", "behavior");
 
+// fluent-rs's test harness maps a bundle config's named transform to a
+// probe: the suite's "example" transform replaces every lowercase 'a'
+// with 'A'. The transform applies to text elements only — never to
+// string literals, number literals, variables, function results or
+// variant keys (the merged run's literal spans gate it).
+const TRANSFORM_PROBES: Record<string, (text: string) => string> = {
+  example: (text) => text.replaceAll("a", "A"),
+};
+
 // Suites (or suite paths) deliberately outside the minimal subset:
 // * functions_runtime — requires REGISTERED builtins (IDENTITY, NUMBER,
 //   CONCAT); rhoella registers none
 // * isolating — U+2068/U+2069 placeable isolation
-// * transform — case transform function
 // * bomb — partial render + TooManyPlaceables error shape (rhoella
 //   bounds placeables by raising)
 // * context — bundle API surface (hasMessage, Overriding errors)
@@ -40,7 +48,6 @@ const BEHAVIOR_DIR = path.join(ROOT, "testsuite", "upstream", "behavior");
 const SKIPPED_SUITES = [
   "functions_runtime",
   "isolating",
-  "transform",
   "bomb",
   "context",
   "values_format",
@@ -142,7 +149,10 @@ for (const file of fs.readdirSync(BEHAVIOR_DIR).filter((f) => f.endsWith(".yaml"
         // Upstream semantics: each test formats against a fresh bundle
         // of the suite-level resources plus its own; the fixture's
         // effective bundle config drives the plural-category locale.
-        const bundle = new Bundle({ locale: config.locales?.[0] ?? "en-US" });
+        const bundle = new Bundle({
+          locale: config.locales?.[0] ?? "en-US",
+          transform: TRANSFORM_PROBES[config.transform as string],
+        });
         for (const resource of [...(leaf.resources ?? []), ...(test.resources ?? [])]) {
           bundle.addResource(resource.source);
         }
