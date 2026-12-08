@@ -15,7 +15,13 @@ import {
   punctuationVariants,
   punctuationVerify,
 } from "./src/index.ts";
-import { JA_JSON, MANIFEST_JSON, ZH_CN_JSON } from "./src/punctuation-data.ts";
+import {
+  JA_JSON,
+  MANIFEST_JSON,
+  ZH_CN_JSON,
+  ZHO_HANT_HK_JSON,
+  ZHO_HANT_TW_JSON,
+} from "./src/punctuation-data.ts";
 
 const vectors = JSON.parse(
   readFileSync("testsuite/semantics/expected/punctuation.json", "utf8"),
@@ -68,6 +74,8 @@ for (const [file, embedded] of [
   ["manifest.json", MANIFEST_JSON],
   ["ja.json", JA_JSON],
   ["zh-CN.json", ZH_CN_JSON],
+  ["zho-Hant-TW.json", ZHO_HANT_TW_JSON],
+  ["zho-Hant-HK.json", ZHO_HANT_HK_JSON],
 ] as const) {
   const vendored = readFileSync(`testsuite/semantics/resources/punctuation/${file}`, "utf8");
   assert.equal(embedded, vendored, `${file}: the bundled family drifted from the suite snapshot`);

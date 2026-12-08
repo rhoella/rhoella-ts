@@ -18,7 +18,13 @@
 
 import { sha256Hex } from "./sha256.js";
 import { FluentError } from "./errors.js";
-import { JA_JSON, MANIFEST_JSON, ZH_CN_JSON } from "./punctuation-data.js";
+import {
+  JA_JSON,
+  MANIFEST_JSON,
+  ZH_CN_JSON,
+  ZHO_HANT_HK_JSON,
+  ZHO_HANT_TW_JSON,
+} from "./punctuation-data.js";
 
 /** Raised when the profiles cannot serve a request: a locale or variant
  * they lack (naming what is available), a broken or missing seal, a
@@ -61,6 +67,8 @@ const CONSTRUCTS = [
 const FILES = new Map<string, string>([
   ["ja", JA_JSON],
   ["zh-CN", ZH_CN_JSON],
+  ["zho-Hant-TW", ZHO_HANT_TW_JSON],
+  ["zho-Hant-HK", ZHO_HANT_HK_JSON],
 ]);
 
 interface ProfileData {
