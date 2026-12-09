@@ -16,9 +16,10 @@ import {
   punctuationVerify,
 } from "./src/index.ts";
 import {
-  JA_JSON,
+  ENG_LATN_JSON,
+  JPN_JPAN_JSON,
   MANIFEST_JSON,
-  ZH_CN_JSON,
+  ZHO_HANS_JSON,
   ZHO_HANT_HK_JSON,
   ZHO_HANT_TW_JSON,
 } from "./src/punctuation-data.ts";
@@ -72,8 +73,9 @@ assert.deepEqual(punctuationLocales(), Object.keys(vectors.profiles), "the profi
 // The bundled family is the vendored suite snapshot, byte for byte.
 for (const [file, embedded] of [
   ["manifest.json", MANIFEST_JSON],
-  ["ja.json", JA_JSON],
-  ["zh-CN.json", ZH_CN_JSON],
+  ["jpn-Jpan.json", JPN_JPAN_JSON],
+  ["zho-Hans.json", ZHO_HANS_JSON],
+  ["eng-Latn.json", ENG_LATN_JSON],
   ["zho-Hant-TW.json", ZHO_HANT_TW_JSON],
   ["zho-Hant-HK.json", ZHO_HANT_HK_JSON],
 ] as const) {

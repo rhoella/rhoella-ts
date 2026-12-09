@@ -19,9 +19,10 @@
 import { sha256Hex } from "./sha256.js";
 import { FluentError } from "./errors.js";
 import {
-  JA_JSON,
+  ENG_LATN_JSON,
+  JPN_JPAN_JSON,
   MANIFEST_JSON,
-  ZH_CN_JSON,
+  ZHO_HANS_JSON,
   ZHO_HANT_HK_JSON,
   ZHO_HANT_TW_JSON,
 } from "./punctuation-data.js";
@@ -65,10 +66,11 @@ const CONSTRUCTS = [
 ] as const;
 
 const FILES = new Map<string, string>([
-  ["ja", JA_JSON],
-  ["zh-CN", ZH_CN_JSON],
+  ["jpn-Jpan", JPN_JPAN_JSON],
+  ["zho-Hans", ZHO_HANS_JSON],
   ["zho-Hant-TW", ZHO_HANT_TW_JSON],
   ["zho-Hant-HK", ZHO_HANT_HK_JSON],
+  ["eng-Latn", ENG_LATN_JSON],
 ]);
 
 interface ProfileData {
@@ -113,8 +115,37 @@ function loadProfile(locale: string): ProfileData {
   }
   const data = JSON.parse(raw) as ProfileData;
   validate(data, locale);
+  materialize(data);
   loaded.set(locale, data);
   return data;
+}
+
+/** A construct that declares named alternatives (default_form + forms, the
+ * 甲式/乙式 shape) materializes its DEFAULT form onto the construct: every
+ * construct carries its active shape directly, `selected_form` records the
+ * choice for the override tier (rhoella#103), and the forms map survives
+ * beside it for the override validation. */
+function materialize(data: ProfileData): void {
+  for (const variant of Object.values((data.variants as Record<string, ProfileData>) ?? {})) {
+    const constructs = (variant.constructs as Record<string, Record<string, unknown>>) ?? {};
+    for (const [name, construct] of Object.entries(constructs)) {
+      const forms = construct.forms as Record<string, Record<string, unknown>> | undefined;
+      const fallback = construct.default_form as string | undefined;
+      if (!forms || !fallback) continue;
+      const selected = forms[fallback];
+      if (!selected) {
+        throw new PunctuationError(
+          `construct ${JSON.stringify(name)} names default form ${JSON.stringify(fallback)}, which its forms do not carry`,
+        );
+      }
+      constructs[name] = deepMerge(
+        Object.fromEntries(Object.entries(construct).filter(([k]) => k !== "forms")),
+        selected,
+      );
+      (constructs[name] as Record<string, unknown>).selected_form = fallback;
+      (constructs[name] as Record<string, unknown>).forms = forms;
+    }
+  }
 }
 
 /** A profile is read through fixed paths, so its shape is part of the
@@ -126,6 +157,19 @@ function validate(data: ProfileData, locale: string): void {
   }
   if (data.locale !== locale) {
     throw new PunctuationError(`profile ${JSON.stringify(locale)} does not name its own locale`);
+  }
+  const languageCode = data.languageCode as string | undefined;
+  const scriptCode = data.scriptCode as string | undefined;
+  if (!languageCode) {
+    throw new PunctuationError(`profile ${JSON.stringify(locale)} carries no languageCode`);
+  }
+  if (!scriptCode) {
+    throw new PunctuationError(`profile ${JSON.stringify(locale)} carries no scriptCode`);
+  }
+  if (!locale.startsWith(`${languageCode}-${scriptCode}`)) {
+    throw new PunctuationError(
+      `profile ${JSON.stringify(locale)} does not start with its own identity ${languageCode}-${scriptCode}`,
+    );
   }
   const variants = data.variants as Record<string, unknown> | undefined;
   if (!variants || Object.keys(variants).length === 0) {
@@ -150,6 +194,12 @@ function validate(data: ProfileData, locale: string): void {
   }
 }
 
+/** The seal's legacy map (rhoella#102): legacy tags convert WHOLE, with a
+ * loud warning — a Hant tag can never inherit the Simplified mapping. */
+function legacyMap(): Record<string, string> {
+  return (familyManifest() as unknown as { legacy?: Record<string, string> }).legacy ?? {};
+}
+
 function buildAliases(): Map<string, string> {
   const map = new Map<string, string>();
   for (const locale of familyManifest().profiles ? Object.keys(familyManifest().profiles) : []) {
@@ -160,17 +210,69 @@ function buildAliases(): Map<string, string> {
 }
 
 function resolve(locale: string): string | null {
-  const tags = locale.replace(/_/g, "-").split("-");
-  let aliases: Map<string, string> | null = null;
-  while (tags.length > 0) {
-    const candidate = tags.join("-");
-    if (FILES.has(candidate)) return candidate;
-    if (!aliases) aliases = buildAliases();
-    const hit = aliases.get(candidate);
-    if (hit) return hit;
-    tags.pop();
+  const key = locale.replace(/_/g, "-");
+  if (FILES.has(key)) return key;
+
+  const legacy = legacyMap()[key];
+  if (legacy) {
+    console.error(
+      `rhoella: the punctuation profile ${JSON.stringify(key)} is legacy — resolve ${JSON.stringify(legacy)} instead (the seal's legacy map)`,
+    );
+    return legacy;
   }
-  return null;
+
+  return structuredMatch(key);
+}
+
+/** The language-level alias: a BCP-47 primary tag (ja, zh, en) to the
+ * profile's ISO 639-2/3 languageCode, read off the verified profiles. */
+function buildLanguageAliases(): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const locale of FILES.keys()) {
+    const profile = loadProfile(locale);
+    const languageCode = (profile.languageCode as string) ?? locale;
+    for (const tag of (profile.aliases as string[] | undefined) ?? []) {
+      const primary = tag.replace(/_/g, "-").split("-")[0];
+      map.set(primary, map.get(primary) ?? languageCode);
+    }
+    const primary = locale.split("-")[0];
+    map.set(primary, map.get(primary) ?? languageCode);
+  }
+  return map;
+}
+
+/** The structured component match (rhoella#102): the language exactly or
+ * through a language-level alias, the script EXACTLY, the country refining
+ * first; a bare language or bare script alone is null; an unresolvable
+ * region ambiguity is null. */
+function structuredMatch(request: string): string | null {
+  const tags = request.split("-");
+  const language = tags.shift();
+  if (!language) return null;
+  const script = tags.find((t) => t.length === 4);
+  const country = tags.find((t) => t.length === 2 || /^\d{3}$/.test(t));
+
+  const wantedLanguage = buildLanguageAliases().get(language);
+  if (!wantedLanguage) return null;
+
+  let candidates = [...FILES.keys()].filter((key) => {
+    const profile = loadProfile(key);
+    return (profile.languageCode as string) === wantedLanguage;
+  });
+  if (script) candidates = candidates.filter((key) => (loadProfile(key).scriptCode as string) === script);
+  if (candidates.length === 0) return null;
+
+  if (country) {
+    const hit = candidates.find((key) => (loadProfile(key).countryCode as string) === country);
+    if (hit) return hit;
+  }
+
+  if (!script) {
+    const scripts = [...new Set(candidates.map((key) => loadProfile(key).scriptCode as string))];
+    if (scripts.length === 1 && candidates.length === 1) return candidates[0];
+  }
+
+  return null; // ambiguous: the script or the region is undecidable
 }
 
 function resolved(locale: string): string {
@@ -194,9 +296,15 @@ export function punctuationVariants(locale: string): string[] {
 }
 
 /** The profile for a locale and optional variant — the locale's default
- * variant by default. Config data only; the renderer realizes the text.
+ * variant by default. `overrides` (rhoella#103) is the document override
+ * tier: a String names a whole form from the construct's own forms map,
+ * an object merges structurally, and anything else is the loud miss.
  * The returned object is frozen, like the reference's deep-frozen hash. */
-export function punctuationProfile(locale: string, variant?: string): Record<string, unknown> {
+export function punctuationProfile(
+  locale: string,
+  variant?: string,
+  overrides?: Record<string, unknown>,
+): Record<string, unknown> {
   const data = loadProfile(resolved(locale));
   const variants = (data.variants as Record<string, Record<string, unknown>>) ?? {};
   const name = variant ?? (data.default_variant as string);
@@ -206,7 +314,74 @@ export function punctuationProfile(locale: string, variant?: string): Record<str
       `no punctuation variant ${JSON.stringify(name)} for ${JSON.stringify(resolved(locale))} (carries: ${Object.keys(variants).join(", ")})`,
     );
   }
-  return deepFreeze(structuredClone(found));
+  if (!overrides || Object.keys(overrides).length === 0) {
+    return deepFreeze(structuredClone(found));
+  }
+  const resolvedOverrides = resolveOverrides(found, overrides, resolved(locale), name);
+  return deepFreeze(
+    structuredClone(deepMerge(found, { constructs: resolvedOverrides })),
+  );
+}
+
+/** The override resolution (rhoella#103): a String selects a whole form
+ * from the construct's own forms map (selected_form records it); an
+ * object merges structurally; anything else is the loud miss. */
+function resolveOverrides(
+  variant: Record<string, unknown>,
+  overrides: Record<string, unknown>,
+  key: string,
+  name: string,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [construct, value] of Object.entries(overrides)) {
+    if (!(CONSTRUCTS as readonly string[]).includes(construct)) {
+      throw new PunctuationError(
+        `override ${JSON.stringify(construct)} for ${key}/${name} names no construct (the inventory carries: ${CONSTRUCTS.join(", ")})`,
+      );
+    }
+    const constructData = (variant.constructs as Record<string, unknown>)?.[construct] as
+      | Record<string, unknown>
+      | undefined;
+    const forms = constructData?.forms as Record<string, unknown> | undefined;
+    if (typeof value === "string") {
+      if (!forms || !forms[value]) {
+        throw new PunctuationError(
+          `override ${JSON.stringify(construct)} for ${key}/${name} names no form the profile carries (forms: ${forms ? Object.keys(forms).join(", ") : "none"})`,
+        );
+      }
+      const merged = deepMerge(
+        Object.fromEntries(Object.entries(constructData ?? {}).filter(([k]) => k !== "forms")),
+        forms[value] as Record<string, unknown>,
+      );
+      merged.selected_form = value;
+      merged.forms = forms;
+      out[construct] = merged;
+    } else if (value !== null && typeof value === "object") {
+      out[construct] = deepMerge(constructData ?? {}, value as Record<string, unknown>);
+    } else {
+      throw new PunctuationError(
+        `override ${JSON.stringify(construct)} for ${key}/${name} is ${JSON.stringify(value)} — name a form the profile carries or merge a structure; the profile does not accept prose`,
+      );
+    }
+  }
+  return out;
+}
+
+/** The structural deep-merge (the override tier's object case). */
+function deepMerge(
+  base: Record<string, unknown>,
+  override: Record<string, unknown>,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...base };
+  for (const [key, value] of Object.entries(override)) {
+    const existing = out[key];
+    out[key] =
+      existing !== null && typeof existing === "object" && !Array.isArray(existing) &&
+      value !== null && typeof value === "object" && !Array.isArray(value)
+        ? deepMerge(existing as Record<string, unknown>, value as Record<string, unknown>)
+        : value;
+  }
+  return out;
 }
 
 /** Verify every profile against the seal (the reference's `verify!`). */

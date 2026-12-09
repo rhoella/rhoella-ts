@@ -9,7 +9,7 @@ const dir = "testsuite/semantics/resources/punctuation";
 const names = {
   "manifest.json": "MANIFEST_JSON",
 };
-for (const locale of ["ja", "zh-CN", "zho-Hant-TW", "zho-Hant-HK"]) {
+for (const locale of ["jpn-Jpan", "zho-Hans", "zho-Hant-TW", "zho-Hant-HK", "eng-Latn"]) {
   names[`${locale}.json`] = locale.replace(/-/g, "_").toUpperCase() + "_JSON";
 }
 const files = Object.fromEntries(
