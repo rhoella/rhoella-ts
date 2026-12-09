@@ -36,6 +36,7 @@ import {
   list,
   pluralCategory,
   calendarSymbols,
+  delimiters,
   numberFormat,
   numberSymbols,
 } from "./src/index.js";
@@ -158,6 +159,13 @@ assert.strictEqual(pluralCategory("1.5", "ru"), "other");
 assert.strictEqual(pluralCategory(2, "ru"), "few");
 assert.strictEqual(pluralCategory("1.0", "en", "ordinal"), "one");
 checks += 5;
+
+const delims = delimiters("en") as Record<string, string>;
+assert.strictEqual(delims.quotation_start, "\u201C");
+assert.strictEqual(delims.quotation_end, "\u201D");
+assert.strictEqual(delims.alternate_quotation_start, "\u2018");
+assert.strictEqual(delims.alternate_quotation_end, "\u2019");
+assert.strictEqual(delimiters("xx-YY"), null, "the fallback law");
 
 const cal = calendarSymbols("en") as {
   months: { format: Record<string, Record<string, string>> };

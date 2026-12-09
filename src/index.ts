@@ -1509,6 +1509,18 @@ export function calendarSymbols(locale: string): Record<string, unknown> | null 
   return Cldr.calendarSymbols(locale);
 }
 
+/** The per-locale CLDR delimiters (rhoella-cldr >= 0.2.7, rhoella#93):
+ * quotation_start/end and alternate_quotation_start/end — the
+ * punctuation profiles' quotes basis. Null for locales the package
+ * lacks — the locale-function fallback law. */
+export function delimiters(locale: string): Record<string, unknown> | null {
+  const native = nativeCldr();
+  if (native) {
+    return nativeJson(nativeCldrCall(native.delimiters, locale) as string | null) as Record<string, unknown> | null;
+  }
+  return Cldr.delimiters(locale);
+}
+
 /** The display name for a code (language, script or territory) in a
  * locale (rhoella#39): displayName("de", "fr") → "allemand". Null for a
  * code or locale the package lacks — the locale-function fallback law. */

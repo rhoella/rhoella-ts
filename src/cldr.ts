@@ -56,6 +56,7 @@ let reader: CldrReader | null = null;
 let manifest: Manifest | null = null;
 const artifacts = new Map<string, unknown>();
 let calendarLocales: string[] | null = null;
+let delimiterLocales: string[] | null = null;
 let displayNamesLocales: string[] | null = null;
 let listLocales: string[] | null = null;
 let rbnfLocales: string[] | null = null;
@@ -69,6 +70,7 @@ export function useCldrData(read: CldrReader | null): void {
   manifest = null;
   artifacts.clear();
   calendarLocales = null;
+  delimiterLocales = null;
   displayNamesLocales = null;
   listLocales = null;
   rbnfLocales = null;
@@ -123,6 +125,17 @@ export const Cldr = {
     if (!key) return null;
     return (loadArtifact(`calendars/${key}.json`) as
       Record<string, Record<string, unknown>>)["gregorian"];
+  },
+
+  /** The per-locale CLDR delimiters (rhoella-cldr >= 0.2.7, rhoella#93):
+   * quotation_start/end and alternate_quotation_start/end — the
+   * punctuation profiles' quotes basis. Null for locales the package
+   * lacks (the fallback law, like plurals and number symbols). */
+  delimiters(locale: string): Record<string, unknown> | null {
+    const key = resolve(locale, Cldr.delimiterLocales());
+    if (!key) return null;
+    return (loadArtifact(`delimiters/${key}.json`) as
+      Record<string, Record<string, unknown>>).delimiters;
   },
 
   /** The display name for a code (language, script or territory) in a
@@ -257,6 +270,16 @@ export const Cldr = {
       manifest = JSON.parse(read("manifest.json")) as Manifest;
     }
     return manifest;
+  },
+
+  delimiterLocales(): string[] {
+    if (delimiterLocales === null) {
+      const m = manifest as Manifest;
+      delimiterLocales = Object.keys(m.artifacts)
+        .filter((path) => path.startsWith("delimiters/"))
+        .map((path) => path.slice("delimiters/".length, -".json".length));
+    }
+    return delimiterLocales;
   },
 
   calendarLocales(): string[] {
