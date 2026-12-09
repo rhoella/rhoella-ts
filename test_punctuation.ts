@@ -16,9 +16,10 @@ import {
   punctuationVerify,
 } from "./src/index.ts";
 import {
-  JA_JSON,
+  ENG_LATN_JSON,
+  JPN_JPAN_JSON,
   MANIFEST_JSON,
-  ZH_CN_JSON,
+  ZHO_HANS_JSON,
   ZHO_HANT_HK_JSON,
   ZHO_HANT_TW_JSON,
 } from "./src/punctuation-data.ts";
