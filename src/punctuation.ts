@@ -200,15 +200,6 @@ function legacyMap(): Record<string, string> {
   return (familyManifest() as unknown as { legacy?: Record<string, string> }).legacy ?? {};
 }
 
-function buildAliases(): Map<string, string> {
-  const map = new Map<string, string>();
-  for (const locale of familyManifest().profiles ? Object.keys(familyManifest().profiles) : []) {
-    const aliases = (loadProfile(locale).aliases as string[] | undefined) ?? [];
-    for (const tag of aliases) map.set(tag, locale);
-  }
-  return map;
-}
-
 function resolve(locale: string): string | null {
   const key = locale.replace(/_/g, "-");
   if (FILES.has(key)) return key;
