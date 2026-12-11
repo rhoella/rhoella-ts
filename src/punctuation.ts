@@ -19,9 +19,15 @@
 import { sha256Hex } from "./sha256.js";
 import { FluentError } from "./errors.js";
 import {
+  ARA_ARAB_JSON,
+  DEU_LATN_JSON,
   ENG_LATN_JSON,
+  EST_LATN_JSON,
+  FRA_LATN_JSON,
   JPN_JPAN_JSON,
   MANIFEST_JSON,
+  RUS_CYRL_JSON,
+  SPA_LATN_JSON,
   ZHO_HANS_JSON,
   ZHO_HANT_HK_JSON,
   ZHO_HANT_TW_JSON,
@@ -66,11 +72,17 @@ const CONSTRUCTS = [
 ] as const;
 
 const FILES = new Map<string, string>([
+  ["ara-Arab", ARA_ARAB_JSON],
+  ["deu-Latn", DEU_LATN_JSON],
+  ["eng-Latn", ENG_LATN_JSON],
+  ["est-Latn", EST_LATN_JSON],
+  ["fra-Latn", FRA_LATN_JSON],
   ["jpn-Jpan", JPN_JPAN_JSON],
+  ["rus-Cyrl", RUS_CYRL_JSON],
+  ["spa-Latn", SPA_LATN_JSON],
   ["zho-Hans", ZHO_HANS_JSON],
   ["zho-Hant-TW", ZHO_HANT_TW_JSON],
   ["zho-Hant-HK", ZHO_HANT_HK_JSON],
-  ["eng-Latn", ENG_LATN_JSON],
 ]);
 
 interface ProfileData {
