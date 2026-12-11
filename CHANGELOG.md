@@ -4,6 +4,14 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.11](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.11) — 2026-12-11
+
+The audit corrections wave: the regenerated `punctuation-data.ts` carries the 2026-12-11 source audit's four profile corrections — the deu separator's fabricated DIN section number removed, the deu number-grouping note recording DIN's spaces-for-quantities / points-for-money practice beside the CLDR point, the est profile dropping the false engine-overlay baseline (no i18n-et exists; prescribed from ÕS/EKI), and the rus quote note carrying the Rules § 193 handwritten-vs-printed nuance. Vendors the testsuite snapshot v0.1.11; no API change.
+
+## [v0.3.10](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.10) — 2026-12-11
+
+The eleven-profile punctuation wave: `deu-Latn` and the ITU official languages (`ara-Arab`, `fra-Latn`, `rus-Cyrl`, `spa-Latn`) and `est-Latn` join the embedded family — the full 20-construct inventory with per-construct authorities, and the lookup vectors at 47 lanes verified against the vendored snapshot v0.1.10.
+
 ## [v0.3.9](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.9) — 2026-12-11
 
 The TypeScript leg of the context wave (#28): `Bundle#hasMessage`, the Overriding ruling (a duplicate id or registration records an error and the first definition wins), Parser error records with attribute-level recovery, and the `useIsolating` option — the reference's U+2068/U+2069 isolation semantics ported into the pure core, with the native lane standing down for isolated bundles. The argument grammar gains nested function calls and member references; the public `format()` gains the options bag the reference contract carries.
