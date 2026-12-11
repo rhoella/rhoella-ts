@@ -800,7 +800,18 @@ function parseArgExpression(c: Cursor): RawElement {
   const m = REF_NAME.exec(c.raw);
   if (m) {
     c.pos = REF_NAME.lastIndex;
-    return { tag: "message-ref", id: m[0] };
+    const name = m[0];
+    // Function calls nest in arguments ({ IDENTITY(IDENTITY(1)) });
+    // member references resolve ({ IDENTITY(foo.attr) }); a lowercase
+    // callee with parentheses stays Junk via the caller.
+    if (UPPERCASE.test(name) && c.raw[c.pos] === "(") {
+      return { tag: "func-ref", name, args: parseCallArguments(c) };
+    }
+    if (c.raw[c.pos] === ".") {
+      c.pos += 1;
+      return { tag: "message-attr", id: name, attr: ident(c) };
+    }
+    return { tag: "message-ref", id: name };
   }
   failNear(c, "unsupported argument");
 }
@@ -897,17 +908,37 @@ function parseSection(lines: string[]): Element[] {
 /** A block closes into a Message when its joined patterns parse; a
  * pattern that fails to parse is Junk — the entry is dropped. An
  * attributes-only message has no value (upstream NoValue). */
-function build(block: Block): Message | null {
+function build(block: Block, errors: BundleError[]): Message | null {
   probing = true;
   try {
-    let pattern: Element[] | null = parseSection(block.value);
+    let pattern: Element[] | null;
+    try {
+      pattern = parseSection(block.value);
+    } catch (err) {
+      if (err instanceof FluentError) {
+        errors.push({ type: "Parser", desc: `broken value on ${block.id}` });
+        return null;
+      }
+      throw err;
+    }
     if (block.value.every((l) => isBlank(l))) pattern = null;
     const attributes: Record<string, Element[]> = {};
-    for (const key of Object.keys(block.attrs)) attributes[key] = parseSection(block.attrs[key]);
+    for (const key of Object.keys(block.attrs)) {
+      try {
+        attributes[key] = parseSection(block.attrs[key]);
+      } catch (err) {
+        if (!(err instanceof FluentError)) throw err;
+        // A broken attribute is dropped; the message keeps its
+        // recoverable parts (upstream handles partial messages).
+        errors.push({ type: "Parser", desc: `broken attribute .${key} on ${block.id}` });
+      }
+    }
+    if (pattern === null && Object.keys(attributes).length === 0) {
+      errors.push({ type: "Parser", desc: `no value on ${block.id}` });
+    } else if (Object.values(attributes).some((elements) => elements.length === 0)) {
+      errors.push({ type: "Parser", desc: `no attribute value on ${block.id}` });
+    }
     return message(block.id, pattern, attributes);
-  } catch (err) {
-    if (err instanceof FluentError) return null;
-    throw err;
   } finally {
     probing = false;
   }
@@ -929,6 +960,15 @@ export interface JunkEntry {
   source: string;
 }
 
+/** A construction-error record (the reference's Bundle::Error):
+ * `type` is "Parser" (junk and degenerate entries, recorded as the
+ * resource parses) or "Overriding" (a duplicate message or function
+ * registration — the first definition wins). */
+export interface BundleError {
+  type: "Parser" | "Overriding";
+  desc: string;
+}
+
 export interface ParseResult {
   messages: Message[];
   /** Junk entries in source order: blocks whose joined pattern failed
@@ -936,28 +976,36 @@ export interface ParseResult {
    * message (id null). The reference drops junk silently; this is the
    * port-side introspection of that classification. */
   junk: JunkEntry[];
+  /** The Parser-class construction-error records (the reference's
+   * bundle errors): every junk entry and run, every broken value and
+   * broken attribute, and the degenerate no-value shapes. */
+  errors: BundleError[];
 }
 
 /** Parse with junk-entry metadata: the same messages as parse(), plus
- * every entry the line machine classified as junk. */
+ * every entry the line machine classified as junk and the
+ * construction-error records. */
 export function parseWithJunk(source: string): ParseResult {
   const lines = splitLines(source);
   if (lines.length > 1 && lines[lines.length - 1] === "") lines.pop();
   const messages: Message[] = [];
   const junk: JunkEntry[] = [];
+  const errors: BundleError[] = [];
   let block: Block | null = null;
   // Junk runs consumed outside any message: consecutive junk lines
   // form one entry; blank lines and comments end the run.
   let junkRun: string[] | null = null;
   const flushJunk = (): void => {
     if (junkRun) {
-      junk.push({ id: null, source: junkRun.join("\n") });
+      const source = junkRun.join("\n");
+      junk.push({ id: null, source });
+      errors.push({ type: "Parser", desc: `junk line ${JSON.stringify(source)}` });
       junkRun = null;
     }
   };
   const close = (): void => {
     if (!block) return;
-    const built = build(block);
+    const built = build(block, errors);
     if (built) messages.push(built);
     else junk.push({ id: block.id, source: blockSource(block) });
     block = null;
@@ -1017,7 +1065,7 @@ export function parseWithJunk(source: string): ParseResult {
   }
   close();
   flushJunk();
-  return { messages, junk };
+  return { messages, junk, errors };
 }
 
 export function parse(source: string): Message[] {
@@ -1064,6 +1112,14 @@ export class Bundle {
    * never to string literals, number literals, variables, function
    * results or variant keys. */
   readonly transform: ((text: string) => string) | null;
+  /** Whether placeables carry the U+2068/U+2069 isolation marks (the
+   * reference's `use_isolating`, default FALSE — normative
+   * publication, no display marks in the artifact). */
+  readonly useIsolating: boolean;
+  /** The construction-error list (the reference's `Bundle#errors`):
+   * Parser records from the resources, Overriding records from
+   * duplicate ids and registrations — the first definition wins. */
+  readonly errors: BundleError[] = [];
   private native: NativeBundleLike | null = null;
   private nativeDisabled: boolean;
   private readonly nativeEligible: boolean;
@@ -1072,32 +1128,69 @@ export class Bundle {
     functions?: Record<string, RhoellaFunction>;
     locale?: string;
     transform?: (text: string) => string;
+    useIsolating?: boolean;
   } = {}) {
     this.functions = options.functions ?? { ...DEFAULT_FUNCTIONS };
     this.locale = options.locale ?? "en-US";
     this.transform = options.transform ?? null;
+    this.useIsolating = options.useIsolating ?? false;
+    // The native lane carries neither host callables nor the transform
+    // nor the isolation option: those bundles run the pure engine.
     this.nativeEligible =
-      options.functions === undefined && this.locale === "en-US" && !options.transform;
+      options.functions === undefined && this.locale === "en-US" &&
+      !options.transform && !this.useIsolating;
     this.nativeDisabled = !this.nativeEligible;
   }
 
   /** Register a function callable. Registered functions participate in
-   * call expressions `{ FN($x, opt: "v") }`. */
+   * call expressions `{ FN($x, opt: "v") }`. A duplicate registration
+   * records an Overriding error and keeps the first definition
+   * (fluent-rs semantics). */
   register(name: string, callable: RhoellaFunction): this {
-    this.functions[name] = callable;
+    if (this.functions[name]) {
+      this.errors.push({ type: "Overriding", desc: `function ${name} is already registered` });
+    } else {
+      this.functions[name] = callable;
+    }
     // Host callables cannot cross the FFI boundary: the pure engine runs.
     this.nativeDisabled = true;
     this.native = null;
     return this;
   }
 
+  /** A duplicate message id records an Overriding error and the FIRST
+   * definition wins (fluent-rs's allowOverrides=false default); parser
+   * junk and degenerate entries record Parser errors. */
   addResource(source: string): this {
-    for (const message of parse(source)) this.messages.set(message.id, message);
+    const result = parseWithJunk(source);
+    for (const error of result.errors) this.errors.push(error);
+    for (const message of result.messages) {
+      if (this.messages.has(message.id)) {
+        this.errors.push({
+          type: "Overriding",
+          desc: `message ${message.id} is already defined`,
+        });
+      } else {
+        this.messages.set(message.id, message);
+      }
+    }
     if (!this.nativeDisabled) {
       this.native ??= nativeBundle();
       this.native?.addResource(source);
     }
     return this;
+  }
+
+  /** Whether a PUBLIC message is present (fluent-rs's hasMessage):
+   * terms never are, and an entry counts only when it carries a parsed
+   * value or at least one attribute with a parsed value — junk and the
+   * degenerate no-value shapes are not messages. */
+  hasMessage(id: string): boolean {
+    if (id.startsWith("-")) return false;
+    const message = this.messages.get(id);
+    if (!message) return false;
+    if (message.pattern && message.pattern.length > 0) return true;
+    return Object.values(message.attributes).some((pattern) => pattern.length > 0);
   }
 
   /** Formats a message. The null value ruling: a direct format of a
@@ -1130,7 +1223,7 @@ export class Bundle {
     // reference: stack = attribute ? [] : [id]): a self-referencing
     // attribute ({qux} inside qux.attr) resolves the message's value
     // fresh, not as a cycle.
-    return formatPattern(this.messages, pattern, variables ?? {}, attribute ? [] : [id], new Budget(), this.functions, this.locale, this.transform);
+    return formatPattern(this.messages, pattern, variables ?? {}, attribute ? [] : [id], new Budget(), this.functions, this.locale, this.transform, this.useIsolating);
   }
 }
 
@@ -1142,6 +1235,7 @@ export function format(
   pattern: string,
   variables: Record<string, unknown> = {},
   catalog: Record<string, string> = {},
+  options: { useIsolating?: boolean; locale?: string } = {},
 ): string {
   const messages = new Map<string, Message>();
   for (const [id, value] of Object.entries(catalog)) {
@@ -1149,7 +1243,7 @@ export function format(
   }
   return formatPattern(
     messages, parseElements({ raw: pattern, pos: 0 }, null), variables ?? {}, [], new Budget(),
-    { ...DEFAULT_FUNCTIONS });
+    { ...DEFAULT_FUNCTIONS }, options.locale ?? "en-US", null, options.useIsolating ?? false);
 }
 
 /** The bundle transform over one text element: a merged run carrying
@@ -1190,6 +1284,12 @@ export class Budget {
 
 type Functions = Record<string, RhoellaFunction>;
 
+/** fluent-rs isolation (pattern.rs): a placeable is wrapped in
+ * U+2068/U+2069 when useIsolating is on and the pattern carries more
+ * than one element — except bare text, units, message references, term
+ * references, which are never isolated. */
+const NOT_ISOLATED_TAGS: ReadonlySet<string> = new Set(["text", "units", "message-ref", "term-ref"]);
+
 function formatPattern(
   messages: Map<string, Message>,
   elements: readonly RawElement[],
@@ -1199,34 +1299,38 @@ function formatPattern(
   functions: Functions,
   locale = "en-US",
   transform: ((text: string) => string) | null = null,
+  useIsolating = false,
 ): string {
   const out: string[] = [];
+  const isolate = useIsolating && elements.length > 1;
   for (const element of elements) {
+    let rendered: string;
     switch (element.tag) {
       case "text":
-        out.push(applyTransform(element, transform));
+        rendered = applyTransform(element, transform);
         break;
-      case "units": out.push(decodeUnits(element.units)); break;
-      case "var": out.push(formatVar(variables, element.value, budget)); break;
+      case "units": rendered = decodeUnits(element.units); break;
+      case "var": rendered = formatVar(variables, element.value, budget); break;
       case "message-ref":
-        out.push(formatRef(messages, variables, element.id, stack, budget, functions, locale, transform));
+        rendered = formatRef(messages, variables, element.id, stack, budget, functions, locale, transform, useIsolating);
         break;
       case "message-attr":
-        out.push(formatAttrRef(messages, variables, element.id, element.attr, stack, budget, functions, locale, transform));
+        rendered = formatAttrRef(messages, variables, element.id, element.attr, stack, budget, functions, locale, transform, useIsolating);
         break;
       case "term-ref":
-        out.push(formatTerm(messages, variables, element.id, element.args, stack, budget, functions, locale, transform));
+        rendered = formatTerm(messages, variables, element.id, element.args, stack, budget, functions, locale, transform, useIsolating);
         break;
       case "term-attr":
-        out.push(formatTermAttr(messages, variables, element.id, element.attr, element.args, stack, budget, functions, locale, transform));
+        rendered = formatTermAttr(messages, variables, element.id, element.attr, element.args, stack, budget, functions, locale, transform, useIsolating);
         break;
       case "func-ref":
-        out.push(formatFunction(messages, variables, element.name, element.args, stack, budget, functions, locale));
+        rendered = formatFunction(messages, variables, element.name, element.args, stack, budget, functions, locale, useIsolating);
         break;
       case "select":
-        out.push(formatSelect(messages, variables, element, stack, budget, functions, locale, transform));
+        rendered = formatSelect(messages, variables, element, stack, budget, functions, locale, transform, useIsolating);
         break;
     }
+    out.push(isolate && !NOT_ISOLATED_TAGS.has(element.tag) ? `⁨${rendered}⁩` : rendered);
   }
   return out.join("");
 }
@@ -1251,13 +1355,14 @@ function formatRef(
   functions: Functions,
   locale = "en-US",
   transform: ((text: string) => string) | null = null,
+  useIsolating = false,
 ): string {
   budget.spend();
   const entry = messages.get(id);
   if (!entry) return `{${id}}`;
   if (stack.includes(id)) return `{${id}}`;
   if (entry.pattern === null) return `{${id}}`;
-  return formatPattern(messages, entry.pattern, variables, [...stack, id], budget, functions, locale, transform);
+  return formatPattern(messages, entry.pattern, variables, [...stack, id], budget, functions, locale, transform, useIsolating);
 }
 
 function formatAttrRef(
@@ -1270,6 +1375,7 @@ function formatAttrRef(
   functions: Functions,
   locale = "en-US",
   transform: ((text: string) => string) | null = null,
+  useIsolating = false,
 ): string {
   budget.spend();
   const entry = messages.get(id);
@@ -1281,7 +1387,7 @@ function formatAttrRef(
   const elements = entry.attributes[attr];
   if (!elements) return `{${cycleKey}}`;
 
-  return formatPattern(messages, elements, variables, [...stack, cycleKey], budget, functions, locale, transform);
+  return formatPattern(messages, elements, variables, [...stack, cycleKey], budget, functions, locale, transform, useIsolating);
 }
 
 /** Term parameters bind WITHOUT the outer variables: upstream
@@ -1298,6 +1404,7 @@ function formatTerm(
   functions: Functions,
   locale = "en-US",
   transform: ((text: string) => string) | null = null,
+  useIsolating = false,
 ): string {
   budget.spend();
   const entry = messages.get(id);
@@ -1307,9 +1414,9 @@ function formatTerm(
   const named = args ? args.named : {};
   const bound: Record<string, unknown> = {};
   for (const key of Object.keys(named)) {
-    bound[key] = renderArg(messages, variables, named[key], stack, budget, functions, locale, transform);
+    bound[key] = renderArg(messages, variables, named[key], stack, budget, functions, locale, transform, useIsolating);
   }
-  return formatPattern(messages, entry.pattern, bound, [...stack, id], budget, functions, locale, transform);
+  return formatPattern(messages, entry.pattern, bound, [...stack, id], budget, functions, locale, transform, useIsolating);
 }
 
 /** Term-attribute parameters bind without outer variables, like term
@@ -1325,6 +1432,7 @@ function formatTermAttr(
   functions: Functions,
   locale = "en-US",
   transform: ((text: string) => string) | null = null,
+  useIsolating = false,
 ): string {
   budget.spend();
   const entry = messages.get(id);
@@ -1337,9 +1445,9 @@ function formatTermAttr(
   const named = args ? args.named : {};
   const bound: Record<string, unknown> = {};
   for (const key of Object.keys(named)) {
-    bound[key] = renderArg(messages, variables, named[key], stack, budget, functions, locale, transform);
+    bound[key] = renderArg(messages, variables, named[key], stack, budget, functions, locale, transform, useIsolating);
   }
-  return formatPattern(messages, elements, bound, [...stack, cycleKey], budget, functions, locale, transform);
+  return formatPattern(messages, elements, bound, [...stack, cycleKey], budget, functions, locale, transform, useIsolating);
 }
 
 /** A function call resolves through the bundle's registry: an
@@ -1357,14 +1465,15 @@ function formatFunction(
   budget: Budget,
   functions: Functions,
   locale = "en-US",
+  useIsolating = false,
 ): string {
   const callable = functions[name];
   if (!callable) return `{${name}()}`;
   const positional = args.positional.map(
-    (element) => renderArg(messages, variables, element, stack, budget, functions, locale));
+    (element) => renderArg(messages, variables, element, stack, budget, functions, locale, null, useIsolating));
   const named: Record<string, string> = {};
   for (const key of Object.keys(args.named)) {
-    named[key] = renderArg(messages, variables, args.named[key], stack, budget, functions, locale);
+    named[key] = renderArg(messages, variables, args.named[key], stack, budget, functions, locale, null, useIsolating);
   }
   try {
     return callable(positional, named);
@@ -1383,8 +1492,9 @@ function formatSelect(
   functions: Functions,
   locale = "en-US",
   transform: ((text: string) => string) | null = null,
+  useIsolating = false,
 ): string {
-  const value = renderArg(messages, variables, element.selector, stack, budget, functions, locale, transform);
+  const value = renderArg(messages, variables, element.selector, stack, budget, functions, locale, transform, useIsolating);
   // Select matching mirrors the reference: exact string equality first;
   // then a numeric selector value falls back to the CLDR plural
   // category for the bundle locale ([one]/[other]-style keys); the
@@ -1394,7 +1504,7 @@ function formatSelect(
   const arm = exact ?? (category !== null
     ? element.variants.find(([key]) => key === category)
     : undefined);
-  return formatPattern(messages, arm ? arm[1] : element.fallback, variables, stack, budget, functions, locale, transform);
+  return formatPattern(messages, arm ? arm[1] : element.fallback, variables, stack, budget, functions, locale, transform, useIsolating);
 }
 
 /** The CLDR plural category for a numeric selector value (an integer or
@@ -1413,6 +1523,7 @@ function renderArg(
   functions: Functions,
   locale = "en-US",
   transform: ((text: string) => string) | null = null,
+  useIsolating = false,
 ): string {
   switch (element.tag) {
     case "var": return formatVar(variables, element.value, budget);
@@ -1420,10 +1531,10 @@ function renderArg(
     case "message-ref": {
       const entry = messages.get(element.id);
       return entry && entry.pattern
-        ? formatPattern(messages, entry.pattern, variables, [...stack, element.id], budget, functions, locale, transform)
+        ? formatPattern(messages, entry.pattern, variables, [...stack, element.id], budget, functions, locale, transform, useIsolating)
         : `{${element.id}}`;
     }
-    default: return formatPattern(messages, [element], variables, stack, budget, functions, locale, transform);
+    default: return formatPattern(messages, [element], variables, stack, budget, functions, locale, transform, useIsolating);
   }
 }
 

@@ -3,9 +3,11 @@
  * behavior fixtures (testsuite/upstream/behavior/*.yaml) against the
  * TypeScript engine. Mirrors tools/run_behavior.rb in the Ruby
  * reference repository exactly: the recursive suite traversal, the
- * numeric-coercion comparison `actual === String(expected)`, and all
- * skip semantics (skipped suites, assert-level skip flags, and the
- * plural/builtin/null-value name markers).
+ * numeric-coercion comparison `actual === String(expected)`, the same
+ * skip semantics (the ruled `bomb` divergence plus the upstream fixture
+ * skip flags, test-level included), the same harness function registry
+ * and the same construction-error check — so the counts track the
+ * reference exactly (172 pass, 7 skipped at the v0.1.9 snapshot).
  *
  * Fixtures are imported verbatim from projectfluent/fluent-rs
  * (see behavior/IMPORT.md); the yaml schema carries suites →
@@ -18,7 +20,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { parse } from "yaml";
-import { Bundle, FluentError } from "./src/index.js";
+import { Bundle, FluentError, FunctionError } from "./src/index.js";
 import { useNodeCldrData } from "./src/node.js";
 
 const ROOT = path.resolve(import.meta.dirname ?? ".");
@@ -33,44 +35,33 @@ const TRANSFORM_PROBES: Record<string, (text: string) => string> = {
   example: (text) => text.replaceAll("a", "A"),
 };
 
-// Suites (or suite paths) deliberately outside the minimal subset:
-// * functions_runtime — requires REGISTERED builtins (IDENTITY, NUMBER,
-//   CONCAT); rhoella registers none
-// * isolating — U+2068/U+2069 placeable isolation
-// * bomb — partial render + TooManyPlaceables error shape (rhoella
-//   bounds placeables by raising)
-// * context — bundle API surface (hasMessage, Overriding errors)
-// * values_format — direct attribute-format API variants and the
-//   "{???}" crash shape
-// * select_expression / literals / primitives — exact-match cases and
-//   the CLDR plural-category cases both run: the plural arm is ported
-//   and the sealed fixture is attached below.
-const SKIPPED_SUITES = [
-  "functions_runtime",
-  "isolating",
-  "bomb",
-  "context",
-  "values_format",
-];
+// The one suite deliberately outside the subset: bomb — partial render
+// + TooManyPlaceables error shape (rhoella bounds placeables by
+// raising; the ruling is recorded in RUNTIME-CONTRACT.md).
+const SKIPPED_SUITES = ["bomb"];
 
-// Registered-builtin cases (IDENTITY/CONCAT/NUMBER with a function
-// registry) are out of the minimal subset: only the unregistered
-// fallback asserts run from the functions suites.
-const BUILTIN_SKIP_MARKERS = [
-  "can be a positional argument",
-  "accepts strings",
-  "accepts numbers",
-  "accepts entities",
-  "accepts attributes",
-  "accepts variables",
-  "accepts function calls",
-  "the arity",
-];
-
-// Upstream divergence: a direct format of a no-value message raises in
-// the minimal engine, returns null in fluent.js, and renders "Foo" in
-// fluent-rs ("returns the null value").
-const NULL_VALUE_SKIP_MARKERS = ["returns the null value"];
+// The runtime-specific functions the fixtures declare in their bundle
+// config (`bundles: [functions: [...]]`), mirroring the Ruby runner's
+// HARNESS_FUNCTIONS and fluent-rs's test harness. NUMBER ships in the
+// engine's default registry, so a fixture declaring it needs no
+// harness entry (and re-registering would record an Overriding error
+// the fixture does not expect).
+const HARNESS_FUNCTIONS: Record<string, (positional: string[], named: Record<string, string>) => string> = {
+  CONCAT: (positional) => positional.join(""),
+  SUM: (positional) => {
+    for (const arg of positional) {
+      if (!/^-?\d+(\.\d+)?$/.test(arg.trim())) throw new FunctionError("SUM expects numbers");
+    }
+    const total = positional.reduce((sum, arg) => sum + Number(arg.trim()), 0);
+    return Number.isInteger(total) ? String(total) : String(total);
+  },
+  IDENTITY: (positional) => {
+    if (positional.length !== 1) {
+      throw new FunctionError("IDENTITY takes exactly one argument");
+    }
+    return positional[0];
+  },
+};
 
 /** Ruby truthiness: nil and false are falsy, everything else (empty
  * string, zero, empty array) is truthy. */
@@ -78,45 +69,59 @@ function truthy(value: unknown): boolean {
   return value !== undefined && value !== null && value !== false;
 }
 
+interface ErrorExpect {
+  type?: string;
+}
+
 function skipAssert(
   assertPath: string,
-  testName: string,
+  testSkip: unknown,
   assert: any,
 ): boolean {
   if (SKIPPED_SUITES.some((s) => assertPath.includes(s))) return true;
-  if (truthy(assert.skip)) return true;
-  const down = testName.toLowerCase();
-  return [...BUILTIN_SKIP_MARKERS, ...NULL_VALUE_SKIP_MARKERS].some(
-    (m) => down.includes(m.toLowerCase()),
-  );
+  return truthy(testSkip) || truthy(assert.skip);
 }
 
 interface BundleConfig {
   locales?: string[];
   useIsolating?: boolean;
+  transform?: string;
   functions?: string[];
+  errors?: ErrorExpect[];
+}
+
+interface Resource {
+  source: string;
+  errors?: ErrorExpect[];
+}
+
+interface Test {
+  name: string;
+  resources?: Resource[];
+  bundles?: BundleConfig[];
+  skip?: unknown;
+  asserts: {
+    id: string;
+    attribute?: string;
+    args?: Record<string, unknown>;
+    value?: unknown;
+    missing?: boolean;
+    errors?: unknown[];
+    skip?: unknown;
+  }[];
 }
 
 interface Suite {
   name: string;
   bundles?: BundleConfig[];
   suites?: Suite[];
-  resources?: { source: string }[];
-  tests?: {
-    name: string;
-    resources?: { source: string }[];
-    asserts?: {
-      id: string;
-      attribute?: string;
-      args?: Record<string, unknown>;
-      value?: unknown;
-      errors?: unknown[];
-      skip?: unknown;
-    }[];
-  }[];
+  resources?: Resource[];
+  tests?: Test[];
 }
 
-// Suites nest (suite → suites → ... → resources/tests); collect leaves.
+// Suites nest (suite → suites → ... → resources/tests); collect leaves,
+// merging each scope's bundle config (a suite's `bundles` first entry
+// overrides its parent's).
 function eachLeaf(
   suite: Suite,
   suitePath: string,
@@ -146,52 +151,99 @@ for (const file of fs.readdirSync(BEHAVIOR_DIR).filter((f) => f.endsWith(".yaml"
   for (const suite of doc.suites ?? []) {
     eachLeaf(suite, suiteName, {}, (leaf, leafPath, config) => {
       for (const test of leaf.tests ?? []) {
+        const testPath = `${leafPath}/${test.name}`;
+        // A test-level skip skips the whole test (the Ruby runner's
+        // upstream class — its construction check included).
+        if (truthy(test.skip)) {
+          skipped += (test.asserts ?? []).length;
+          continue;
+        }
+        const testConfig: BundleConfig = { ...config, ...(test.bundles?.[0] ?? {}) };
         // Upstream semantics: each test formats against a fresh bundle
         // of the suite-level resources plus its own; the fixture's
-        // effective bundle config drives the plural-category locale.
+        // effective bundle config drives the plural-category locale,
+        // the isolation marks, the harness functions and the expected
+        // construction errors.
         const bundle = new Bundle({
-          locale: config.locales?.[0] ?? "en-US",
-          transform: TRANSFORM_PROBES[config.transform as string],
+          locale: testConfig.locales?.[0] ?? "en-US",
+          useIsolating: testConfig.useIsolating,
+          transform: TRANSFORM_PROBES[testConfig.transform as string],
         });
-        for (const resource of [...(leaf.resources ?? []), ...(test.resources ?? [])]) {
+        for (const name of testConfig.functions ?? []) {
+          // A function the engine already carries is declared, not
+          // registered — re-registering would record an Overriding
+          // error the fixture does not expect.
+          if (bundle.functions[name]) continue;
+          const implementation = HARNESS_FUNCTIONS[name];
+          if (!implementation) throw new Error(`no implementation for fixture function ${name}`);
+          bundle.register(name, implementation);
+        }
+        const resources = [...(leaf.resources ?? []), ...(test.resources ?? [])];
+        for (const resource of resources) {
           bundle.addResource(resource.source);
         }
-        {
-          for (const assert of test.asserts ?? []) {
-            const assertPath = `${leafPath}/${test.name}`;
-            if (skipAssert(assertPath, test.name, assert)) {
-              skipped += 1;
-              continue;
-            }
 
-            const vars = assert.args ?? {};
-            const expected = assert.value;
-            let actual: string | null;
-            try {
-              actual = bundle.format(assert.id, vars, assert.attribute);
-            } catch (err) {
-              if (!(err instanceof FluentError)) throw err;
-              actual = null;
-            }
+        // The construction-error list (fluent-rs's bundle errors): the
+        // resource- and bundle-level `errors:` expectations, compared
+        // as a multiset of types. A checked construction is not an
+        // assert.
+        const expectedErrors = [
+          ...resources.flatMap((r) => (r.errors ?? []).map((e) => e.type ?? "")),
+          ...(testConfig.errors ?? []).map((e) => e.type ?? ""),
+        ].sort();
+        const actualErrors = bundle.errors.map((e) => e.type).sort();
+        if (JSON.stringify(actualErrors) !== JSON.stringify(expectedErrors)) {
+          failures.push(
+            `${testPath}: expected construction errors ${JSON.stringify(expectedErrors)}, got ${JSON.stringify(actualErrors)}`);
+        }
 
-            if (!truthy(expected)) {
-              // Error asserts: the minimal engine raises on no-value and
-              // unknown top-level messages, and falls back to source form
-              // on unknown references (upstream records Reference errors
-              // with the same fallback output). A raise means the error
-              // path was hit; the rendered fallback is asserted only when
-              // the fixture expects a value.
-              if (Array.isArray(assert.errors) && assert.errors.some(truthy)) {
-                passed += 1;
-              } else {
-                failures.push(`${assertPath}: expected error, engine resolved`);
-              }
-            } else if (actual === String(expected)) {
+        for (const assert of test.asserts ?? []) {
+          const assertPath = testPath;
+          if (skipAssert(assertPath, test.skip, assert)) {
+            skipped += 1;
+            continue;
+          }
+
+          // A `missing:` assert checks message presence through
+          // hasMessage — terms and junk are never present.
+          if (assert.missing !== undefined && assert.missing !== null) {
+            const actualMissing = !bundle.hasMessage(assert.id);
+            if (actualMissing === assert.missing) {
               passed += 1;
             } else {
               failures.push(
-                `${assertPath}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+                `${assertPath}: expected missing=${assert.missing}, got ${actualMissing}`);
             }
+            continue;
+          }
+
+          const vars = assert.args ?? {};
+          const expected = assert.value;
+          let actual: string | null;
+          try {
+            actual = bundle.format(assert.id, vars, assert.attribute);
+          } catch (err) {
+            if (!(err instanceof FluentError)) throw err;
+            actual = null;
+          }
+
+          if (expected === undefined || expected === null) {
+            // Error asserts: the minimal engine raises on no-value and
+            // unknown top-level messages, and falls back to source form
+            // on unknown references (upstream records Reference errors
+            // with the same fallback output). A raise means the error
+            // path was hit; the rendered fallback is asserted only when
+            // the fixture expects a value.
+            if (Array.isArray(assert.errors) && assert.errors.some(truthy)) {
+              passed += 1;
+            } else {
+              failures.push(`${assertPath}: expected error, engine resolved`);
+            }
+          } else if (actual === String(expected)) {
+            passed += 1;
+          } else {
+            failures.push(
+              `${assertPath}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
           }
         }
       }
@@ -203,4 +255,4 @@ if (failures.length) {
   console.error(failures.join("\n"));
   process.exit(1);
 }
-console.log(`typescript upstream behavior: ${passed} asserts pass, ${skipped} skipped (out of subset)`);
+console.log(`typescript upstream behavior: ${passed} asserts pass, ${skipped} skipped`);
