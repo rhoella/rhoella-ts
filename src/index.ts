@@ -382,8 +382,15 @@ interface Cursor {
 }
 
 function context(c: Cursor): string {
-  const start = Math.max(c.pos - 10, 0);
-  return JSON.stringify(c.raw.slice(start, start + 20));
+  // The reference's window: `@raw[[pos - 10, 0].max, 20]` — ten
+  // CHARACTERS back from the position, twenty forward. The cursor's
+  // position is a UTF-16 index; the window counts code points so an
+  // astral character is one, exactly as the reference counts it.
+  const before = c.pos < c.raw.length ? c.raw.slice(0, c.pos) : c.raw;
+  const point = Array.from(before).length;
+  const points = Array.from(c.raw);
+  const start = Math.max(point - 10, 0);
+  return JSON.stringify(points.slice(start, start + 20).join(""));
 }
 
 /** Junk probe: while a message block is probed for junk
@@ -401,8 +408,8 @@ function fail(message: string): never {
   throw probing ? JUNK : new ParseError(message);
 }
 
-function failNear(c: Cursor, message: string): never {
-  throw probing ? JUNK : new ParseError(`${message} near ${context(c)}`);
+function failAt(c: Cursor, message: string): never {
+  throw probing ? JUNK : new ParseError(`${message} at ${context(c)}`);
 }
 
 function skipPlaceableSpaces(c: Cursor): void {
@@ -416,13 +423,13 @@ function skipPlaceableSpaces(c: Cursor): void {
 function ident(c: Cursor): string {
   IDENT.lastIndex = c.pos;
   const m = IDENT.exec(c.raw);
-  if (!m) failNear(c, "identifier expected");
+  if (!m) failAt(c, "identifier expected");
   c.pos = IDENT.lastIndex;
   return m[0];
 }
 
 function expect(c: Cursor, char: string): void {
-  if (c.raw[c.pos] !== char) failNear(c, `expected ${JSON.stringify(char)}`);
+  if (c.raw[c.pos] !== char) failAt(c, `expected ${JSON.stringify(char)}`);
   c.pos += 1;
 }
 
@@ -690,7 +697,7 @@ function parsePlaceable(c: Cursor, stop: "arm" | null): RawElement {
     c.pos = REF_NAME.lastIndex;
     return parseReference(c, m[0], stop);
   }
-  failNear(c, "unsupported placeable");
+  failAt(c, "unsupported placeable");
 }
 
 /** Reference expressions: message `{ id }`, member `{ id.attr }`,
@@ -770,7 +777,7 @@ function parseCallArguments(c: Cursor): CallArguments {
     if (c.raw[c.pos] === ",") {
       c.pos += 1;
     } else if (c.raw[c.pos] !== ")") {
-      failNear(c, "expected , or ) in call arguments");
+      failAt(c, "expected , or ) in call arguments");
     }
   }
   expect(c, ")");
@@ -813,7 +820,7 @@ function parseArgExpression(c: Cursor): RawElement {
     }
     return { tag: "message-ref", id: name };
   }
-  failNear(c, "unsupported argument");
+  failAt(c, "unsupported argument");
 }
 
 /** SelectExpression := expression "->" variants; the default arm is
@@ -825,7 +832,7 @@ function parseSelect(c: Cursor, selector: RawElement, stop: "arm" | null): RawEl
     skipPlaceableSpaces(c);
     const defaultArm = c.raw[c.pos] === "*";
     if (defaultArm) c.pos += 1;
-    if (c.raw[c.pos] !== "[") failNear(c, "selector arm expected");
+    if (c.raw[c.pos] !== "[") failAt(c, "selector arm expected");
     c.pos += 1;
     const close = c.raw.indexOf("]", c.pos);
     if (close < 0) fail("unclosed arm key");
