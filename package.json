@@ -1,7 +1,7 @@
 {
   "name": "rhoella",
-  "version": "0.3.10",
-  "description": "Rhoella \u2014 the localization engine for normative publishing: Fluent + sealed locale data + the CLDR number config (the Rust core via napi)",
+  "version": "0.3.11",
+  "description": "Rhoella — the localization engine for normative publishing: Fluent + sealed locale data + the CLDR number config (the Rust core via napi)",
   "license": "BSD-2-Clause",
   "repository": {
     "type": "git",
@@ -41,12 +41,12 @@
     "build:browser": "node scripts/build-browser.mjs"
   },
   "devDependencies": {
+    "@napi-rs/cli": "^2",
     "@types/node": "^22",
+    "esbuild": "^0.28.2",
     "tsx": "^4",
     "typescript": "^5",
-    "yaml": "^2.9.1",
-    "@napi-rs/cli": "^2",
-    "esbuild": "^0.28.2"
+    "yaml": "^2.9.1"
   },
   "homepage": "https://www.rhoella.org"
 }
