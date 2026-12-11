@@ -4,6 +4,12 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.12](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.12) — 2026-12-12
+
+The parse errors carry the reference's wording and window: every positional message says `at` where this leg said `near`, and the context counts code points — ten back, twenty forward — exactly as the reference counts characters (an astral character is one). The napi crate moves from rhoella 0.3.9 to **0.3.13**, so the native lane carries the same fix (and the core's single-pass parse) — rhoella-rs#35 found the drift through the Ruby gem's native lane.
+
+The gate: `test_parse_errors.ts` consumes the new `parse-errors.json` vectors (rhoella-testsuite **v0.1.12**) — 40 raw-pattern cases with the reference's exact error text and the argument-grammar value cases; the class-only error vectors had let the wording drift unnoticed.
+
 ## [v0.3.11](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.11) — 2026-12-11
 
 The audit corrections wave: the regenerated `punctuation-data.ts` carries the 2026-12-11 source audit's four profile corrections — the deu separator's fabricated DIN section number removed, the deu number-grouping note recording DIN's spaces-for-quantities / points-for-money practice beside the CLDR point, the est profile dropping the false engine-overlay baseline (no i18n-et exists; prescribed from ÕS/EKI), and the rus quote note carrying the Rules § 193 handwritten-vs-printed nuance. Vendors the testsuite snapshot v0.1.11; no API change.
