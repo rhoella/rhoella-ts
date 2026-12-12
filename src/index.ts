@@ -1552,7 +1552,8 @@ function renderArg(
 // install — loud, never silently wrong.
 // ---------------------------------------------------------------------------
 
-import { loadNapiAddon, NATIVE_CLDR_METHODS } from "./native.js";
+import { loadNapiAddon } from "./native.js";
+import { NATIVE_CLDR_METHODS } from "./native-methods.js";
 
 let nativeCldrReady = false;
 
