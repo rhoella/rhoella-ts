@@ -57,6 +57,32 @@ pub fn cldr_locales() -> napi::Result<String> {
 }
 
 #[napi]
+pub fn cldr_unit_name(unit: String, locale: String, form: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::unit_name(&unit, &locale, &form).map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_unit_pattern(
+  unit: String,
+  count: String,
+  locale: String,
+  form: String,
+) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::unit_pattern(&unit, &count, &locale, &form).map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_unit_compound_pattern(
+  compound: String,
+  count: Option<String>,
+  locale: String,
+  form: String,
+) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::unit_compound_pattern(&compound, count.as_deref(), &locale, &form)
+    .map_err(cldr_error)
+}
+
+#[napi]
 pub fn cldr_verify() -> napi::Result<bool> {
   rhoella::cldr_data::verify().map_err(cldr_error)
 }

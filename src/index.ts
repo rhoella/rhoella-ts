@@ -1679,6 +1679,56 @@ export function displayName(
   return Cldr.displayName(code, locale, kind);
 }
 
+/** The unit vocabulary (the units-domain model): the localized display
+ * names, per-count patterns and compound patterns a renderer needs to
+ * localize a measurement — the number itself renders on the host
+ * (rhoella#36): a pattern's {0} is the host's to fill. null for a
+ * locale the package lacks; CldrError for an unknown form, compound or
+ * category, and a unit the package does not carry. */
+export function unitName(
+  unit: string,
+  locale = "en-US",
+  form: "long" | "short" | "narrow" = "long",
+): string | null {
+  const native = nativeCldr();
+  if (native && typeof native.unitName === "function") {
+    return nativeCldrCall(native.unitName, unit, locale, form) as string | null;
+  }
+  return Cldr.unitName(unit, locale, form);
+}
+
+export function unitPattern(
+  unit: string,
+  count: string | number,
+  locale = "en-US",
+  form: "long" | "short" | "narrow" = "long",
+): string | null {
+  const native = nativeCldr();
+  if (native && typeof native.unitPattern === "function") {
+    return nativeCldrCall(native.unitPattern, unit, String(count), locale, form) as string | null;
+  }
+  return Cldr.unitPattern(unit, count, locale, form);
+}
+
+export function unitCompoundPattern(
+  compound: string,
+  count: string | number | null,
+  locale = "en-US",
+  form: "long" | "short" | "narrow" = "long",
+): string | null {
+  const native = nativeCldr();
+  if (native && typeof native.unitCompoundPattern === "function") {
+    return nativeCldrCall(
+      native.unitCompoundPattern,
+      compound,
+      count === null ? null : String(count),
+      locale,
+      form,
+    ) as string | null;
+  }
+  return Cldr.unitCompoundPattern(compound, count, locale, form);
+}
+
 /** The number-symbol record for a locale (rhoella#25): decimal/group/
  * plus/minus/percent signs, minimumGroupingDigits and the decimal
  * pattern — the per-locale symbol set number formatting needs (the
