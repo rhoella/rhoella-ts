@@ -1211,8 +1211,7 @@ export class Bundle {
         try {
           return this.native.format(id, JSON.stringify(vars), attribute ?? null);
         } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          throw new ResolutionError(message.replace(/^ResolutionError: /, ""));
+          throw nativeError(error);
         }
       }
     }
@@ -1569,12 +1568,36 @@ export function useNativeCldrData(dir: string | null): void {
   nativeCldrReady = true;
 }
 
+// The native core's error text is its Display form, "Kind: message"
+// (rhoella-rs#38 wave). Map the kind to the matching class and carry
+// the BARE message — the text is contract (rhoella-testsuite v0.1.14
+// pins it), byte-identical with the pure path. The doubled prefix the
+// napi binding used to build ("Kind: Kind: message") is gone.
+function nativeError(error: unknown): FluentError {
+  const text = error instanceof Error ? error.message : String(error);
+  const sep = text.indexOf(": ");
+  if (sep < 0) return new ResolutionError(text);
+  const kind = text.slice(0, sep);
+  const message = text.slice(sep + 2);
+  switch (kind) {
+    case "ParseError":
+      return new ParseError(message);
+    case "ResolutionError":
+      return new ResolutionError(message);
+    case "FunctionError":
+      return new FunctionError(message);
+    case "CldrError":
+      return new CldrError(message);
+    default:
+      return new FluentError(message);
+  }
+}
+
 function nativeCldrCall<T>(fn: (...args: unknown[]) => T, ...args: unknown[]): T {
   try {
     return fn(...args);
   } catch (error) {
-    const message = error instanceof Error ? error.message.replace(/^CldrError: /, "") : String(error);
-    throw new CldrError(message);
+    throw nativeError(error);
   }
 }
 

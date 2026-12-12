@@ -5,7 +5,7 @@ name: CI
 # the rhoella/rhoella working copy, the arbiter). The diff gate fails
 # loudly on drift; the parity suite then runs against the vendored copy.
 env:
-  TESTSUITE_REF: "v0.1.13"
+  TESTSUITE_REF: "v0.1.14"
 
 on:
   push:
