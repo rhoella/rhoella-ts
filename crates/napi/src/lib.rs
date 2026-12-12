@@ -13,7 +13,7 @@ pub fn collation_sort_key(
 ) -> napi::Result<napi::bindgen_prelude::Buffer> {
   rhoella::cldr_data::collation_sort_key(&input, locale.as_deref())
     .map(napi::bindgen_prelude::Buffer::from)
-    .map_err(|e| napi::Error::from_reason(format!("{}: {}", e.kind(), e)))
+    .map_err(|e| napi::Error::from_reason(format!("{}", e)))
 }
 
 /// Byte-level collation of two strings: -1 / 0 / 1 under the locale's
@@ -27,7 +27,7 @@ pub fn collation_compare(a: String, b: String, locale: Option<String>) -> napi::
       Ordering::Equal => 0,
       Ordering::Greater => 1,
     })
-    .map_err(|e| napi::Error::from_reason(format!("{}: {}", e.kind(), e)))
+    .map_err(|e| napi::Error::from_reason(format!("{}", e)))
 }
 
 /// Point the core's CLDR loader at a sealed package directory.
@@ -37,7 +37,7 @@ pub fn set_cldr_data_dir(path: String) -> () {
 }
 
 fn cldr_error(error: rhoella::FluentError) -> napi::Error {
-  napi::Error::from_reason(format!("{}: {}", error.kind(), error))
+  napi::Error::from_reason(format!("{}", error))
 }
 
 fn json_option(value: Option<serde_json::Value>) -> Option<String> {

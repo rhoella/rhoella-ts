@@ -23,6 +23,9 @@ const RESOURCES: Record<string, string> = {
   "cycle-b": "testsuite/semantics/resources/cycle.ftl",
   "self-cycle": "testsuite/semantics/resources/features.ftl",
   "select-without-default": "testsuite/semantics/resources/select-no-default.ftl",
+  "unknown-attribute": "testsuite/semantics/resources/core.ftl",
+  "missing-attr-reference": "testsuite/semantics/resources/features.ftl",
+  "budget-bomb": "testsuite/semantics/resources/bomb.ftl",
   "term-param": "testsuite/semantics/resources/features.ftl",
   "msg-attr-ref": "testsuite/semantics/resources/features.ftl",
   "term-attr-ref": "testsuite/semantics/resources/features.ftl",
@@ -67,19 +70,24 @@ const RESOURCES: Record<string, string> = {
   "cldr-ordinal-fallback": "testsuite/semantics/resources/cldr.ftl",
 };
 
+// The optional attribute exercises the reachable ResolutionError; an
+// error records its CLASS and its MESSAGE — the text is contract (the
+// parse-error vectors pinned the wording first).
 function run(resource: string, caseId: string, expected: any): void {
   const bundle = new Bundle();
+  const attribute: string | undefined = expected.attribute;
   let got: any;
   try {
     bundle.addResource(fs.readFileSync(path.join(ROOT, resource), "utf-8"));
-    got = {
-      message: expected.message,
-      vars: expected.vars,
-      expected: bundle.format(expected.message, expected.vars),
-    };
+    got = { message: expected.message, vars: expected.vars };
+    if (attribute !== undefined) got.attribute = attribute;
+    got.expected = bundle.format(expected.message, expected.vars, attribute);
   } catch (err) {
     if (!(err instanceof FluentError)) throw err;
-    got = { message: expected.message, vars: expected.vars, error: err.constructor.name };
+    got = { message: expected.message, vars: expected.vars };
+    if (attribute !== undefined) got.attribute = attribute;
+    got.error = err.constructor.name;
+    got.error_message = err.message;
   }
   assert.deepStrictEqual(got, expected, caseId);
 }

@@ -4,6 +4,12 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.14](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.14) — 2026-12-12
+
+The error vectors pin the MESSAGE (rhoella-testsuite **v0.1.14**): `error_message` beside the class in `core.json` and `errors.json`, with three reachable cases — an unknown attribute, a missing attribute reference and the budget bomb — and this leg's parity harness compares the text and passes the attribute (65 cases).
+
+The native lane carries it too: the **napi binding no longer doubles the error prefix** ("Kind: Kind: message" — its `format!` fed `Display`, which already carries the kind), and the host classifies the native error text by kind (ParseError/ResolutionError/FunctionError/CldrError) with the bare message, byte-identical with the pure path. CI pins the snapshot at v0.1.14.
+
 ## [v0.3.13](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.13) — 2026-12-12
 
 The surrogate-straddle vectors join the parity suite (rhoella-testsuite **v0.1.13**): pairs of UTF-16 surrogate halves split across two adjacent placeables render the astral emoji — the pure core has always paired them, and the napi crate moves from rhoella 0.3.13 to **0.3.14** so the native lane does too (the core flushed its run per placeable; rhoella-rs#38). CI pins the snapshot at v0.1.13.
