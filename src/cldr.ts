@@ -18,6 +18,7 @@
 import { FluentError } from "./errors.js";
 import { sha256Hex } from "./sha256.js";
 import { Group } from "./rbnf.js";
+import { PluralRules } from "./plural-rules.js";
 
 /** Raised by the sealed CLDR package when it cannot serve a request
  * (no data installed, a locale or ruleset the package does not carry,
@@ -58,6 +59,7 @@ const artifacts = new Map<string, unknown>();
 let calendarLocales: string[] | null = null;
 let delimiterLocales: string[] | null = null;
 let displayNamesLocales: string[] | null = null;
+let unitLocalesCache: string[] | null = null;
 let listLocales: string[] | null = null;
 let rbnfLocales: string[] | null = null;
 const groups = new Map<string, Group>();
@@ -72,6 +74,7 @@ export function useCldrData(read: CldrReader | null): void {
   calendarLocales = null;
   delimiterLocales = null;
   displayNamesLocales = null;
+  unitLocalesCache = null;
   listLocales = null;
   rbnfLocales = null;
   groups.clear();
@@ -93,6 +96,11 @@ function requireReader(): CldrReader {
   if (reader === null) throw new CldrError(NO_DATA_MESSAGE);
   return reader;
 }
+
+const UNIT_FORMS: string[] = ["long", "short", "narrow"];
+const UNIT_COMPOUNDS: string[] = ["per", "times", "power2", "power3"];
+const COUNTED_COMPOUNDS: string[] = ["power2", "power3"];
+const PLURAL_CATEGORIES: string[] = ["zero", "one", "two", "few", "many", "other"];
 
 export const Cldr = {
   /** The pinned CLDR release the package was baked from. */
@@ -136,6 +144,133 @@ export const Cldr = {
     if (!key) return null;
     return (loadArtifact(`delimiters/${key}.json`) as
       Record<string, Record<string, unknown>>).delimiters;
+  },
+
+  /** The unit vocabulary (the units-domain model): the localized
+   * display names, per-count patterns and compound patterns a renderer
+   * needs to localize a measurement — the number itself renders on the
+   * host (rhoella#36): a pattern's {0} is the host's to fill. The
+   * fallback law holds for LOCALES (null through the subtag ladder);
+   * an unknown form, compound or category, and a unit the package does
+   * not carry, are loud CldrErrors — no English fallback. */
+  unitName(
+    unit: string,
+    locale: string,
+    form: "long" | "short" | "narrow" = "long",
+  ): string | null {
+    const entry = Cldr.unitEntry(unit, locale, form);
+    if (!entry) return null;
+    return (entry as { displayName?: string }).displayName ?? null;
+  },
+
+  /** The unit's pattern for a count: the count is a NUMBER (a numeric
+   * string — the category derives through the package's rules) or a
+   * category name a host that already knows it passes directly. */
+  unitPattern(
+    unit: string,
+    count: string | number,
+    locale: string,
+    form: "long" | "short" | "narrow" = "long",
+  ): string | null {
+    const entry = Cldr.unitEntry(unit, locale, form);
+    if (!entry) return null;
+    const category = Cldr.unitCategory(count, locale);
+    const patterns = (entry as { patterns?: Record<string, string> }).patterns ?? {};
+    const pattern = patterns[category] ?? patterns.other;
+    if (pattern === undefined) {
+      throw new CldrError(
+        `no ${JSON.stringify(category)} pattern for unit ${JSON.stringify(unit)} (locale ${JSON.stringify(Cldr.unitLocale(locale))})`,
+      );
+    }
+    return pattern;
+  },
+
+  /** A compound pattern: per ("{0} per {1}"), times ("{0}-{1}"),
+   * power2 ("square {0}") and power3 ("cubic {0}"); the powers carry
+   * per-category forms — pass a count to select one. */
+  unitCompoundPattern(
+    compound: string,
+    count: string | number | null,
+    locale: string,
+    form: "long" | "short" | "narrow" = "long",
+  ): string | null {
+    if (!UNIT_COMPOUNDS.includes(compound)) {
+      throw new CldrError(
+        `unknown unit compound ${JSON.stringify(compound)} (per, times, power2, power3)`,
+      );
+    }
+    const formName = Cldr.unitForm(form);
+    if (count !== null && !COUNTED_COMPOUNDS.includes(compound)) {
+      throw new CldrError(`unit compound ${JSON.stringify(compound)} takes no count`);
+    }
+    const key = resolve(locale, Cldr.unitLocales());
+    if (!key) return null;
+    const table = (loadArtifact(`units/${key}.json`) as {
+      compound?: Record<string, Record<string, string | Record<string, string>>>;
+    }).compound?.[formName];
+    if (!table) {
+      throw new CldrError(
+        `no unit compound ${JSON.stringify(compound)} in the package (form ${JSON.stringify(formName)}, locale ${JSON.stringify(key)})`,
+      );
+    }
+    if (count === null) return (table[compound] as string | undefined) ?? null;
+    const category = Cldr.unitCategory(count, locale);
+    const counts = table[`${compound}_counts`] as Record<string, string> | undefined;
+    return counts?.[category] ?? counts?.other ?? (table[compound] as string | undefined) ?? null;
+  },
+
+  unitForm(form: "long" | "short" | "narrow" | string): "long" | "short" | "narrow" {
+    const name = String(form);
+    if (UNIT_FORMS.includes(name)) {
+      return name as "long" | "short" | "narrow";
+    }
+    throw new CldrError(`unknown unit form ${JSON.stringify(name)} (long, short, narrow)`);
+  },
+
+  unitLocale(locale: string): string | null {
+    return resolve(locale, Cldr.unitLocales());
+  },
+
+  unitEntry(
+    unit: string,
+    locale: string,
+    form: "long" | "short" | "narrow" | string,
+  ): Record<string, unknown> | null {
+    const formName = Cldr.unitForm(form);
+    const key = resolve(locale, Cldr.unitLocales());
+    if (!key) return null;
+    const artifact = loadArtifact(`units/${key}.json`) as {
+      forms?: Record<string, Record<string, Record<string, unknown>>>;
+    };
+    const entry = artifact.forms?.[formName]?.[unit];
+    if (!entry) {
+      throw new CldrError(
+        `no unit ${JSON.stringify(unit)} in the package (form ${JSON.stringify(formName)}, locale ${JSON.stringify(key)})`,
+      );
+    }
+    return entry;
+  },
+
+  /** A count is a NUMBER (numeric — the category derives through the
+   * package's rules) or a CATEGORY name a host that already knows it
+   * passes directly. */
+  unitCategory(count: string | number, locale: string): string {
+    const name = String(count);
+    if (/^-?(?:\d+(?:\.\d+)?|\d+\.\d*)$/.test(name.trim()) && name.trim() !== "") {
+      return PluralRules.category(name.trim(), locale);
+    }
+    if (!PLURAL_CATEGORIES.includes(name.trim())) {
+      throw new CldrError(`unknown plural category ${JSON.stringify(count)}`);
+    }
+    return name.trim();
+  },
+
+  unitLocales(): string[] {
+    if (unitLocalesCache === null) {
+      unitLocalesCache = artifactLocaleKeys(/^units\/(.+)\.json$/)
+        .filter((key) => key !== "manifest");
+    }
+    return unitLocalesCache;
   },
 
   /** The display name for a code (language, script or territory) in a

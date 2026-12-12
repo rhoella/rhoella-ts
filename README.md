@@ -18,13 +18,19 @@ checksum-verified against the manifest sha256 seals), the RBNF
 evaluator, the SPELLOUT/ORDINAL/LIST/NUMBER default registry and the
 engine API:
 
-    import { spellout, ordinal, list, pluralCategory, calendarSymbols } from "rhoella";
+    import {
+      spellout, ordinal, list, pluralCategory, calendarSymbols,
+      unitName, unitPattern, unitCompoundPattern,
+    } from "rhoella";
 
     spellout(42, { locale: "ja" });        // 四十二
     ordinal(1);                            // first
     list(["ISO", "IEC", "ITU"]);           // ISO, IEC, and ITU
     pluralCategory(1, "en-US");            // one
     calendarSymbols("en");                 // months / days / dayPeriods
+    unitName("length-kilometer", "de");    // Kilometer
+    unitPattern("length-kilometer", 3, "de");   // {0} Kilometer
+    unitCompoundPattern("per", null, "de");     // {0} pro {1}
 
 The DATA is not bundled: it lives in the optional
 [rhoella-cldr](https://github.com/rhoella/rhoella-cldr) package. Attach

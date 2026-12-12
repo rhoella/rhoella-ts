@@ -3,4 +3,4 @@ package-lock.json
 dist/
 *.tgz
 target/
-napi/*.node
+napi/

@@ -65,4 +65,36 @@ assert.equal(
   Rhoella.list(["a", "b", "c"]),
 );
 assert.equal((addon.cldrVerify as () => boolean)(), true);
+
+// The unit vocabulary: binding vs host routing (which itself dispatches
+// to the binding), including a counted compound and the subtag ladder.
+for (const unit of ["length-kilometer", "speed-kilometer-per-hour", "mass-kilogram"]) {
+  for (const form of ["long", "short", "narrow"]) {
+    assert.equal(
+      (addon.cldrUnitName as (...a: unknown[]) => unknown)(unit, "be", form),
+      Rhoella.unitName(unit, "be", form),
+      `unitName ${unit} ${form}`,
+    );
+    for (const count of ["0", "1", "2", "5", "21", "1.5"]) {
+      assert.equal(
+        (addon.cldrUnitPattern as (...a: unknown[]) => unknown)(unit, count, "ru", form),
+        Rhoella.unitPattern(unit, count, "ru", form),
+        `unitPattern ${unit} ${count} ${form}`,
+      );
+    }
+  }
+}
+for (const compound of ["per", "times", "power2", "power3"]) {
+  assert.equal(
+    (addon.cldrUnitCompoundPattern as (...a: unknown[]) => unknown)(compound, null, "de", "long"),
+    Rhoella.unitCompoundPattern(compound, null, "de", "long"),
+    `compound ${compound}`,
+  );
+}
+assert.equal(
+  (addon.cldrUnitCompoundPattern as (...a: unknown[]) => unknown)("power2", "1", "en-US", "long"),
+  Rhoella.unitCompoundPattern("power2", "1", "en-US", "long"),
+  "compound power2/1",
+);
+assert.equal((addon.cldrUnitName as (...a: unknown[]) => unknown)("length-kilometer", "no", "long"), null, "no ladder");
 console.log("native CLDR parity OK");
