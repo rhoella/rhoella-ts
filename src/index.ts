@@ -1552,7 +1552,7 @@ function renderArg(
 // install — loud, never silently wrong.
 // ---------------------------------------------------------------------------
 
-import { loadNapiAddon } from "./native.js";
+import { loadNapiAddon, NATIVE_CLDR_METHODS } from "./native.js";
 
 let nativeCldrReady = false;
 
@@ -1588,6 +1588,8 @@ function nativeError(error: unknown): FluentError {
       return new FunctionError(message);
     case "CldrError":
       return new CldrError(message);
+    case "UnsupportedRuleError":
+      return new UnsupportedRuleError(message);
     default:
       return new FluentError(message);
   }
@@ -1621,6 +1623,9 @@ export function spellout(
   number: number,
   options: { locale?: string; ruleset?: string } = {},
 ): string {
+  if (!Number.isInteger(number)) {
+    throw new UnsupportedRuleError(`not an integer: ${number}`);
+  }
   const native = nativeCldr();
   if (native) {
     return nativeCldrCall(native.spellout, number, options.locale ?? "en-US", options.ruleset ?? "spellout-cardinal") as string;
@@ -1635,11 +1640,29 @@ export function ordinal(
   number: number,
   options: { locale?: string; ruleset?: string } = {},
 ): string {
+  if (!Number.isInteger(number)) {
+    throw new UnsupportedRuleError(`not an integer: ${number}`);
+  }
   const native = nativeCldr();
   if (native) {
     return nativeCldrCall(native.ordinal, number, options.locale ?? "en-US", options.ruleset ?? "spellout-ordinal") as string;
   }
   return Cldr.ordinal(number, options);
+}
+
+/** The RBNF discovery surface: the public rulesets a locale's baked
+ * groups carry (the names spellout/ordinal accept) and the roles map
+ * (the citation cardinal/ordinal, null where CLDR has none). Throws
+ * CldrError for a locale the package lacks. */
+export function rbnfRulesets(locale: string): { roles: Record<string, string | null>; rulesets: string[] } {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.rbnfRulesets];
+  if (typeof bound === "function") {
+    return nativeJson(nativeCldrCall(bound, locale) as string) as { roles: Record<string, string | null>; rulesets: string[] };
+  }
+  return Cldr.rbnfRulesets(locale);
 }
 
 /** The gregorian calendar symbol tables for a locale: months, days,
@@ -1655,13 +1678,12 @@ export function calendarSymbols(locale: string): Record<string, unknown> | null 
  * punctuation profiles' quotes basis. Null for locales the package
  * lacks — the locale-function fallback law. */
 export function delimiters(locale: string): Record<string, unknown> | null {
-  // The native bundle predates the delimiters family (rhoella#93): when
-  // it does not carry the method, the pure reader serves the surface.
   const native = nativeCldr() as
-    | { delimiters?: (locale: string) => string | null }
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
     | null;
-  if (native && typeof native.delimiters === "function") {
-    return nativeJson(native.delimiters(locale) as string | null) as Record<string, unknown> | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.delimiters];
+  if (typeof bound === "function") {
+    return nativeJson(nativeCldrCall(bound, locale) as string | null) as Record<string, unknown> | null;
   }
   return Cldr.delimiters(locale);
 }
@@ -1690,9 +1712,12 @@ export function unitName(
   locale = "en-US",
   form: "long" | "short" | "narrow" = "long",
 ): string | null {
-  const native = nativeCldr();
-  if (native && typeof native.unitName === "function") {
-    return nativeCldrCall(native.unitName, unit, locale, form) as string | null;
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.unitName];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, unit, locale, form) as string | null;
   }
   return Cldr.unitName(unit, locale, form);
 }
@@ -1703,9 +1728,12 @@ export function unitPattern(
   locale = "en-US",
   form: "long" | "short" | "narrow" = "long",
 ): string | null {
-  const native = nativeCldr();
-  if (native && typeof native.unitPattern === "function") {
-    return nativeCldrCall(native.unitPattern, unit, String(count), locale, form) as string | null;
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.unitPattern];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, unit, String(count), locale, form) as string | null;
   }
   return Cldr.unitPattern(unit, count, locale, form);
 }
@@ -1716,10 +1744,13 @@ export function unitCompoundPattern(
   locale = "en-US",
   form: "long" | "short" | "narrow" = "long",
 ): string | null {
-  const native = nativeCldr();
-  if (native && typeof native.unitCompoundPattern === "function") {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.unitCompoundPattern];
+  if (typeof bound === "function") {
     return nativeCldrCall(
-      native.unitCompoundPattern,
+      bound,
       compound,
       count === null ? null : String(count),
       locale,

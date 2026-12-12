@@ -83,6 +83,20 @@ pub fn cldr_unit_compound_pattern(
 }
 
 #[napi]
+pub fn cldr_rbnf_rulesets(locale: String) -> napi::Result<String> {
+  rhoella::cldr_data::rbnf_rulesets(&locale)
+    .map(|value| value.to_string())
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_delimiters(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::delimiters(&locale)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
 pub fn cldr_verify() -> napi::Result<bool> {
   rhoella::cldr_data::verify().map_err(cldr_error)
 }
