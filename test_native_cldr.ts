@@ -6,7 +6,8 @@
 import assert from "node:assert";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { loadNapiAddon, NATIVE_CLDR_METHODS } from "./src/native.js";
+import { loadNapiAddon } from "./src/native.js";
+import { NATIVE_CLDR_METHODS } from "./src/native-methods.js";
 import * as Rhoella from "./src/index.js";
 
 let addon: Record<string, (...args: unknown[]) => unknown>;

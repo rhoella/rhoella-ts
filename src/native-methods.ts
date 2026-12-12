@@ -1,0 +1,19 @@
+/**
+ * The addon's method names for the CLDR surfaces whose host exports
+ * route native (index.ts looks these up by these names). The napi
+ * macro renames snake_case to camelCase, so the name and the guard
+ * can drift apart — and a drifted guard misses, silently running the
+ * pure reader (the 0.3.15 units routing defect). The parity test
+ * asserts each is a function on the built addon.
+ *
+ * This module is deliberately separate from the napi loader: the
+ * browser build stubs the loader (scripts/native.browser-stub.js) and
+ * must still carry the table.
+ */
+export const NATIVE_CLDR_METHODS = {
+  delimiters: "cldrDelimiters",
+  rbnfRulesets: "cldrRbnfRulesets",
+  unitName: "cldrUnitName",
+  unitPattern: "cldrUnitPattern",
+  unitCompoundPattern: "cldrUnitCompoundPattern",
+} as const;
