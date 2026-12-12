@@ -6,7 +6,7 @@
 import assert from "node:assert";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { loadNapiAddon } from "./src/native.js";
+import { loadNapiAddon, NATIVE_CLDR_METHODS } from "./src/native.js";
 import * as Rhoella from "./src/index.js";
 
 let addon: Record<string, (...args: unknown[]) => unknown>;
@@ -15,6 +15,17 @@ try {
 } catch (error) {
   console.log(`skip: ${error instanceof Error ? error.message : String(error)}`);
   process.exit(0);
+}
+
+// The routing table: every surface whose host export routes native must
+// exist on the addon under the name the guard looks up. A drifted name
+// makes the guard miss and the host silently runs the pure reader — the
+// 0.3.15 units routing defect (the guards checked `unitName` where the
+// napi macro exports `cldrUnitName`); no output test could see it,
+// because the two lanes are byte-identical by contract.
+for (const [surface, method] of Object.entries(NATIVE_CLDR_METHODS)) {
+  assert.equal(typeof addon[method], "function",
+    `the native routing table: ${surface} looks up ${method}, which the addon does not carry`);
 }
 
 const dir = path.join(process.cwd(), "fixtures/cldr");
@@ -97,4 +108,31 @@ assert.equal(
   "compound power2/1",
 );
 assert.equal((addon.cldrUnitName as (...a: unknown[]) => unknown)("length-kilometer", "no", "long"), null, "no ladder");
+
+// The RBNF discovery surface: binding vs host routing (which dispatches
+// to the binding through the routing table) — the loud contract too.
+for (const locale of ["en", "de", "ru", "ja", "da"]) {
+  assert.deepEqual(
+    JSON.parse((addon.cldrRbnfRulesets as (...a: unknown[]) => string)(locale)),
+    Rhoella.rbnfRulesets(locale),
+    `rbnfRulesets ${locale}`,
+  );
+}
+const deRulesets = Rhoella.rbnfRulesets("de").rulesets;
+assert.ok(deRulesets.includes("spellout-cardinal-feminine"), "de carries the feminine cardinal");
+assert.equal((addon.spellout as (...a: unknown[]) => string)(42, "de", "spellout-cardinal-feminine"),
+  Rhoella.spellout(42, { locale: "de", ruleset: "spellout-cardinal-feminine" }), "render de feminine");
+assert.throws(() => Rhoella.rbnfRulesets("xx"), /no baked rbnf data for locale "xx"/, "loud locale");
+assert.throws(() => Rhoella.spellout(1.5), /not an integer: 1\.5$/, "loud fractional");
+
+// The delimiters family through the binding (rhoella#93): the host
+// export routes it through the routing table.
+for (const locale of ["en", "de", "fr", "ja"]) {
+  assert.deepEqual(
+    JSON.parse((addon.cldrDelimiters as (...a: unknown[]) => string)(locale)),
+    Rhoella.delimiters(locale),
+    `delimiters ${locale}`,
+  );
+}
+assert.equal((addon.cldrDelimiters as (...a: unknown[]) => unknown)("xx"), null, "delimiters no ladder");
 console.log("native CLDR parity OK");

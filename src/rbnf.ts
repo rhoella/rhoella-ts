@@ -405,7 +405,7 @@ export class Group {
         `ruleset ${JSON.stringify(setName)} is not in this group`);
     }
     if (!Number.isInteger(number)) {
-      throw new UnsupportedRuleError(`${number} is not an integer`);
+      throw new UnsupportedRuleError(`not an integer: ${number}`);
     }
     const rule = set.ruleFor(number);
     if (!rule) {

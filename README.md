@@ -20,7 +20,7 @@ engine API:
 
     import {
       spellout, ordinal, list, pluralCategory, calendarSymbols,
-      unitName, unitPattern, unitCompoundPattern,
+      unitName, unitPattern, unitCompoundPattern, rbnfRulesets,
     } from "rhoella";
 
     spellout(42, { locale: "ja" });        // 四十二
@@ -31,6 +31,9 @@ engine API:
     unitName("length-kilometer", "de");    // Kilometer
     unitPattern("length-kilometer", 3, "de");   // {0} Kilometer
     unitCompoundPattern("per", null, "de");     // {0} pro {1}
+    rbnfRulesets("de").rulesets.length;    // 50 — the discovery surface
+    spellout(42, { locale: "de", ruleset: "spellout-cardinal-feminine" });
+                                           // zwei­und­vierzig
 
 The DATA is not bundled: it lives in the optional
 [rhoella-cldr](https://github.com/rhoella/rhoella-cldr) package. Attach

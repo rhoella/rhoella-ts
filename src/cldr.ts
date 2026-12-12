@@ -383,6 +383,37 @@ export const Cldr = {
       options.ruleset ?? "spellout-ordinal", "ordinal");
   },
 
+  /** The RBNF discovery surface: the locale's public rulesets — the
+   * baked groups' single-% entries with the prefix stripped, the names
+   * spellout/ordinal accept — and the roles map (the bake's citation
+   * cardinal/ordinal as bare names, null where CLDR has none). Private
+   * %% rulesets stay out: mid-word glue that renders nonsense on direct
+   * entry. Throws CldrError for a locale the package lacks. */
+  rbnfRulesets(locale: string): { roles: Record<string, string | null>; rulesets: string[] } {
+    const data = Cldr.rbnf(locale) as Record<string, Record<string, unknown>> | null;
+    if (!data) throw new CldrError(noLocaleMessage(locale, "rbnf"));
+
+    const roles: Record<string, string | null> = {};
+    const rawRoles = (data["roles"] ?? {}) as Record<string, string | null>;
+    for (const role of Object.keys(rawRoles)) {
+      const path = rawRoles[role];
+      roles[role] = path === null ? null
+        : path.slice(path.indexOf("/") + 1).replace(/^%/, "");
+    }
+
+    const rulesets: string[] = [];
+    for (const groupName of ["OrdinalRules", "SpelloutRules"]) {
+      const group = data[groupName] as Record<string, unknown> | undefined;
+      if (!group) continue;
+      for (const key of Object.keys(group)) {
+        if (key.startsWith("%%")) continue;
+        const name = key.replace(/^%/, "");
+        if (!rulesets.includes(name)) rulesets.push(name);
+      }
+    }
+    return { roles, rulesets };
+  },
+
   /** The raw (frozen) rbnf artifact for a locale: roles + the full
    * SpelloutRules/OrdinalRules groups. */
   rbnf(locale: string): Record<string, unknown> | null {
