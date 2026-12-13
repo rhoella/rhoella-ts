@@ -126,7 +126,7 @@ assert.deepStrictEqual(numberFormat("en"), {
     decimal: ".", group: ",", plusSign: "+", minusSign: "-", percentSign: "%",
   },
   minimum_grouping_digits: 1,
-  patterns: { decimal: "#,##0.###" },
+  patterns: { decimal: "#,##0.###", percent: "#,##0%", currency: "¤#,##0.00" },
   grouping: { primary: 3, secondary: null },
 });
 assert.deepStrictEqual(numberFormat("hi")?.["grouping"], { primary: 3, secondary: 2 });
