@@ -1683,6 +1683,51 @@ export function dateSkeleton(locale: string, skeleton: string): string | null {
   return Cldr.dateSkeleton(locale, skeleton);
 }
 
+/** The relative-date vocabulary (cldr-dates-full's fields): field
+ * display names, the exact relatives, and the future/past relative-
+ * time patterns. Rhoella owns the PATTERNS — a relative-time pattern's
+ * {0} stays the host's to fill. null through the subtag ladder for a
+ * locale the package lacks; CldrError for an unknown field, category
+ * or direction; an offset the locale lacks an exact form for is a
+ * lookup miss. */
+export function dateFieldName(field: string, locale = "en-US"): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.dateFieldName];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, field, locale) as string | null;
+  }
+  return Cldr.dateFieldName(field, locale);
+}
+
+export function relativeDate(field: string, offset: number, locale = "en-US"): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.relativeDate];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, field, offset, locale) as string | null;
+  }
+  return Cldr.relativeDate(field, offset, locale);
+}
+
+export function relativeTimePattern(
+  field: string,
+  count: string | number,
+  locale = "en-US",
+  direction: "future" | "past" | string = "future",
+): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.relativeTimePattern];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, field, String(count), locale, direction) as string | null;
+  }
+  return Cldr.relativeTimePattern(field, count, locale, direction);
+}
+
 /** The currency vocabulary (cldr-numbers-full): the display names, the
  * standard and narrow symbols, and the per-plural-category amount
  * patterns composed as "{0} <name>" — the units family's contract (the

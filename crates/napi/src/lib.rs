@@ -111,6 +111,26 @@ pub fn cldr_date_pattern(locale: String, kind: String, format: String) -> napi::
 }
 
 #[napi]
+pub fn cldr_date_field_name(field: String, locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::date_field_name(&field, &locale).map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_relative_date(field: String, offset: f64, locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::relative_date(&field, offset as i32, &locale).map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_relative_time_pattern(
+  field: String,
+  count: String,
+  locale: String,
+  direction: String,
+) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::relative_time_pattern(&field, &count, &locale, &direction).map_err(cldr_error)
+}
+
+#[napi]
 pub fn cldr_date_skeleton(locale: String, skeleton: String) -> napi::Result<Option<String>> {
   rhoella::cldr_data::date_skeleton(&locale, &skeleton).map_err(cldr_error)
 }

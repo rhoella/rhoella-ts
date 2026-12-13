@@ -22,6 +22,7 @@ engine API:
       spellout, ordinal, list, pluralCategory, calendarSymbols,
       unitName, unitPattern, unitCompoundPattern, rbnfRulesets,
       currencyName, currencySymbol, currencyPattern, datePattern, dateSkeleton,
+      dateFieldName, relativeDate, relativeTimePattern,
     } from "rhoella";
 
     spellout(42, { locale: "ja" });        // 四十二
@@ -40,6 +41,9 @@ engine API:
     currencyPattern("USD", 1, "fr");        // {0} dollar des États-Unis
     datePattern("fr", "date", "long");      // d MMMM y
     dateSkeleton("en", "yMd");              // M/d/y
+    dateFieldName("day", "fr");             // jour
+    relativeDate("day", -1, "fr");          // hier
+    relativeTimePattern("day", 2, "fr", "past");  // il y a {0} jours
 
 The DATA is not bundled: it lives in the optional
 [rhoella-cldr](https://github.com/rhoella/rhoella-cldr) package. Attach

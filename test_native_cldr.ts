@@ -181,6 +181,37 @@ assert.equal(Rhoella.datePattern("no"), null, "date no ladder");
 assert.equal(Rhoella.dateSkeleton("en", "no-such"), null, "skeleton lookup miss");
 assert.throws(() => Rhoella.datePattern("en-US", "week"), /unknown date kind/, "loud kind");
 
+// The relative-date vocabulary: binding vs host routing — the loud
+// contract and the lookup-miss law included.
+for (const locale of ["en", "fr", "de", "ja", "ru", "ar"]) {
+  for (const field of ["year", "month", "week", "day", "hour"]) {
+    assert.equal(
+      (addon.cldrDateFieldName as (...a: unknown[]) => unknown)(field, locale),
+      Rhoella.dateFieldName(field, locale),
+      `dateFieldName ${field}/${locale}`,
+    );
+    for (const offset of [-2, -1, 0, 1, 2]) {
+      assert.equal(
+        (addon.cldrRelativeDate as (...a: unknown[]) => unknown)(field, offset, locale),
+        Rhoella.relativeDate(field, offset, locale),
+        `relativeDate ${field}/${offset}/${locale}`,
+      );
+    }
+    for (const direction of ["future", "past"]) {
+      for (const count of ["1", "2", "5", "21"]) {
+        assert.equal(
+          (addon.cldrRelativeTimePattern as (...a: unknown[]) => unknown)(field, count, locale, direction),
+          Rhoella.relativeTimePattern(field, count, locale, direction),
+          `relativeTimePattern ${field}/${count}/${direction}/${locale}`,
+        );
+      }
+    }
+  }
+}
+assert.equal(Rhoella.relativeDate("day", -2, "en"), null, "lookup miss");
+assert.equal(Rhoella.dateFieldName("day", "no"), null, "no ladder");
+assert.throws(() => Rhoella.dateFieldName("decade"), /unknown date field/, "loud field");
+
 // The delimiters family through the binding (rhoella#93): the host
 // export routes it through the routing table.
 for (const locale of ["en", "de", "fr", "ja"]) {
