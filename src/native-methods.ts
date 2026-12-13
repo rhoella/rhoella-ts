@@ -11,6 +11,9 @@
  * must still carry the table.
  */
 export const NATIVE_CLDR_METHODS = {
+  currencyName: "cldrCurrencyName",
+  currencySymbol: "cldrCurrencySymbol",
+  currencyPattern: "cldrCurrencyPattern",
   delimiters: "cldrDelimiters",
   rbnfRulesets: "cldrRbnfRulesets",
   unitName: "cldrUnitName",

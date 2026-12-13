@@ -21,6 +21,7 @@ engine API:
     import {
       spellout, ordinal, list, pluralCategory, calendarSymbols,
       unitName, unitPattern, unitCompoundPattern, rbnfRulesets,
+      currencyName, currencySymbol, currencyPattern,
     } from "rhoella";
 
     spellout(42, { locale: "ja" });        // 四十二
@@ -34,6 +35,9 @@ engine API:
     rbnfRulesets("de").rulesets.length;    // 50 — the discovery surface
     spellout(42, { locale: "de", ruleset: "spellout-cardinal-feminine" });
                                            // zwei­und­vierzig
+    currencyName("USD", "fr");              // dollar des États-Unis
+    currencySymbol("USD", "fr");            // $US
+    currencyPattern("USD", 1, "fr");        // {0} dollar des États-Unis
 
 The DATA is not bundled: it lives in the optional
 [rhoella-cldr](https://github.com/rhoella/rhoella-cldr) package. Attach
