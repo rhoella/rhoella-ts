@@ -12,6 +12,9 @@
  */
 export const NATIVE_CLDR_METHODS = {
   currencyName: "cldrCurrencyName",
+  dateFieldName: "cldrDateFieldName",
+  relativeDate: "cldrRelativeDate",
+  relativeTimePattern: "cldrRelativeTimePattern",
   datePattern: "cldrDatePattern",
   dateSkeleton: "cldrDateSkeleton",
   currencySymbol: "cldrCurrencySymbol",

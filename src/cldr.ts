@@ -62,6 +62,7 @@ let displayNamesLocales: string[] | null = null;
 let unitLocalesCache: string[] | null = null;
 let currencyLocalesCache: string[] | null = null;
 let dateFormatLocalesCache: string[] | null = null;
+let dateFieldLocalesCache: string[] | null = null;
 let listLocales: string[] | null = null;
 let rbnfLocales: string[] | null = null;
 const groups = new Map<string, Group>();
@@ -79,6 +80,7 @@ export function useCldrData(read: CldrReader | null): void {
   unitLocalesCache = null;
   currencyLocalesCache = null;
   dateFormatLocalesCache = null;
+  dateFieldLocalesCache = null;
   listLocales = null;
   rbnfLocales = null;
   groups.clear();
@@ -105,6 +107,8 @@ const UNIT_FORMS: string[] = ["long", "short", "narrow"];
 const CURRENCY_FORMS: string[] = ["standard", "narrow"];
 const DATE_KINDS: string[] = ["date", "time", "datetime"];
 const DATE_WIDTHS: string[] = ["full", "long", "medium", "short"];
+const DATE_FIELDS: string[] = ["year", "quarter", "month", "week", "day", "weekday", "hour", "minute", "second"];
+const RELATIVE_DIRECTIONS: string[] = ["future", "past"];
 const UNIT_COMPOUNDS: string[] = ["per", "times", "power2", "power3"];
 const COUNTED_COMPOUNDS: string[] = ["power2", "power3"];
 const PLURAL_CATEGORIES: string[] = ["zero", "one", "two", "few", "many", "other"];
@@ -394,6 +398,96 @@ export const Cldr = {
       dateFormatLocalesCache = artifactLocaleKeys(/^date-formats\/(.+)\.json$/);
     }
     return dateFormatLocalesCache;
+  },
+
+  /** The relative-date vocabulary (cldr-dates-full's fields): field
+   * display names, the exact relatives, and the future/past
+   * relative-time patterns. Rhoella owns the PATTERNS — a relative-time
+   * pattern's {0} stays the host's to fill. null through the subtag
+   * ladder for a locale the package lacks; CldrError for an unknown
+   * field, category or direction; an offset the locale lacks an exact
+   * form for is a lookup miss. */
+  dateFieldName(field: string, locale: string): string | null {
+    const entry = Cldr.dateFieldEntry(field, locale);
+    if (!entry) return null;
+    const name = (entry as { displayName?: string }).displayName;
+    if (name === undefined) {
+      throw new CldrError(
+        `no display name for field ${JSON.stringify(field)} (locale ${JSON.stringify(Cldr.dateFieldLocale(locale))})`,
+      );
+    }
+    return name;
+  },
+
+  relativeDate(field: string, offset: number, locale: string): string | null {
+    const entry = Cldr.dateFieldEntry(field, locale);
+    if (!entry) return null;
+    const relatives = (entry as { relative?: Record<string, string> }).relative ?? {};
+    return relatives[String(offset)] ?? null;
+  },
+
+  relativeTimePattern(
+    field: string,
+    count: string | number,
+    locale: string,
+    direction: "future" | "past" | string = "future",
+  ): string | null {
+    const directionName = String(direction);
+    if (!RELATIVE_DIRECTIONS.includes(directionName)) {
+      throw new CldrError(
+        `unknown relative direction ${JSON.stringify(directionName)} (future, past)`,
+      );
+    }
+    const entry = Cldr.dateFieldEntry(field, locale);
+    if (!entry) return null;
+    const category = Cldr.unitCategory(count, locale);
+    const key = Cldr.dateFieldLocale(locale);
+    const table = ((entry as {
+      relativeTime?: Record<string, Record<string, string>>;
+    }).relativeTime ?? {})[directionName];
+    if (!table) {
+      throw new CldrError(
+        `no ${JSON.stringify(directionName)} patterns for field ${JSON.stringify(field)} (locale ${JSON.stringify(key)})`,
+      );
+    }
+    const pattern = table[category] ?? table.other;
+    if (pattern === undefined) {
+      throw new CldrError(
+        `no ${JSON.stringify(category)} ${directionName} pattern for field ${JSON.stringify(field)} (locale ${JSON.stringify(key)})`,
+      );
+    }
+    return pattern;
+  },
+
+  dateFieldLocale(locale: string): string | null {
+    return resolve(locale, Cldr.dateFieldLocales());
+  },
+
+  dateFieldLocales(): string[] {
+    if (dateFieldLocalesCache === null) {
+      dateFieldLocalesCache = artifactLocaleKeys(/^date-fields\/(.+)\.json$/);
+    }
+    return dateFieldLocalesCache;
+  },
+
+  dateFieldEntry(field: string, locale: string): Record<string, unknown> | null {
+    if (!DATE_FIELDS.includes(field)) {
+      throw new CldrError(
+        `unknown date field ${JSON.stringify(field)} (${DATE_FIELDS.join(", ")})`,
+      );
+    }
+    const key = resolve(locale, Cldr.dateFieldLocales());
+    if (!key) return null;
+    const artifact = loadArtifact(`date-fields/${key}.json`) as {
+      fields?: Record<string, Record<string, unknown>>;
+    };
+    const entry = artifact.fields?.[field];
+    if (!entry) {
+      throw new CldrError(
+        `no date field ${JSON.stringify(field)} in the package (locale ${JSON.stringify(key)})`,
+      );
+    }
+    return entry;
   },
 
   unitLocales(): string[] {
