@@ -83,6 +83,29 @@ pub fn cldr_unit_compound_pattern(
 }
 
 #[napi]
+pub fn cldr_currency_name(code: String, locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::currency_name(&code, &locale).map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_currency_symbol(
+  code: String,
+  locale: String,
+  form: String,
+) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::currency_symbol(&code, &locale, &form).map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_currency_pattern(
+  code: String,
+  count: String,
+  locale: String,
+) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::currency_pattern(&code, &count, &locale).map_err(cldr_error)
+}
+
+#[napi]
 pub fn cldr_rbnf_rulesets(locale: String) -> napi::Result<String> {
   rhoella::cldr_data::rbnf_rulesets(&locale)
     .map(|value| value.to_string())

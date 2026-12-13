@@ -1651,6 +1651,49 @@ export function ordinal(
   return Cldr.ordinal(number, options);
 }
 
+/** The currency vocabulary (cldr-numbers-full): the display names, the
+ * standard and narrow symbols, and the per-plural-category amount
+ * patterns composed as "{0} <name>" — the units family's contract (the
+ * {0} stays the host's to fill). null through the subtag ladder for a
+ * locale the package lacks; CldrError for an unknown form or category,
+ * and a currency the package does not carry. */
+export function currencyName(code: string, locale = "en-US"): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.currencyName];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, code, locale) as string | null;
+  }
+  return Cldr.currencyName(code, locale);
+}
+
+export function currencySymbol(
+  code: string,
+  locale = "en-US",
+  form: "standard" | "narrow" | string = "standard",
+): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.currencySymbol];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, code, locale, form) as string | null;
+  }
+  return Cldr.currencySymbol(code, locale, form);
+}
+
+export function currencyPattern(code: string, count: string | number, locale = "en-US"): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.currencyPattern];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, code, String(count), locale) as string | null;
+  }
+  return Cldr.currencyPattern(code, count, locale);
+}
+
 /** The RBNF discovery surface: the public rulesets a locale's baked
  * groups carry (the names spellout/ordinal accept) and the roles map
  * (the citation cardinal/ordinal, null where CLDR has none). Throws

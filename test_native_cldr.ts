@@ -126,6 +126,37 @@ assert.equal((addon.spellout as (...a: unknown[]) => string)(42, "de", "spellout
 assert.throws(() => Rhoella.rbnfRulesets("xx"), /no baked rbnf data for locale "xx"/, "loud locale");
 assert.throws(() => Rhoella.spellout(1.5), /not an integer: 1\.5$/, "loud fractional");
 
+// The currency vocabulary: binding vs host routing (which dispatches
+// to the binding through the routing table) — the CLDR symbol fallback
+// laws and the loud contract included.
+for (const locale of ["en", "fr", "de", "ja", "ru", "ar"]) {
+  for (const code of ["USD", "EUR", "JPY", "TRY", "RUB", "XXX"]) {
+    assert.equal(
+      (addon.cldrCurrencyName as (...a: unknown[]) => unknown)(code, locale),
+      Rhoella.currencyName(code, locale),
+      `currencyName ${code}/${locale}`,
+    );
+    for (const form of ["standard", "narrow"]) {
+      assert.equal(
+        (addon.cldrCurrencySymbol as (...a: unknown[]) => unknown)(code, locale, form),
+        Rhoella.currencySymbol(code, locale, form),
+        `currencySymbol ${code}/${locale}/${form}`,
+      );
+    }
+    for (const count of ["0", "1", "2", "5", "21", "1.5"]) {
+      assert.equal(
+        (addon.cldrCurrencyPattern as (...a: unknown[]) => unknown)(code, count, locale),
+        Rhoella.currencyPattern(code, count, locale),
+        `currencyPattern ${code}/${count}/${locale}`,
+      );
+    }
+  }
+}
+assert.equal(Rhoella.currencySymbol("TRY", "fr"), "TRY", "the ISO-code symbol fallback");
+assert.equal(Rhoella.currencyName("USD", "no"), null, "currency no ladder");
+assert.throws(() => Rhoella.currencyName("ZZZ"), /no currency "ZZZ"/, "loud code");
+assert.throws(() => Rhoella.currencySymbol("USD", "en-US", "wide"), /unknown currency form/, "loud form");
+
 // The delimiters family through the binding (rhoella#93): the host
 // export routes it through the routing table.
 for (const locale of ["en", "de", "fr", "ja"]) {

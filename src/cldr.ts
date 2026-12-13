@@ -60,6 +60,7 @@ let calendarLocales: string[] | null = null;
 let delimiterLocales: string[] | null = null;
 let displayNamesLocales: string[] | null = null;
 let unitLocalesCache: string[] | null = null;
+let currencyLocalesCache: string[] | null = null;
 let listLocales: string[] | null = null;
 let rbnfLocales: string[] | null = null;
 const groups = new Map<string, Group>();
@@ -75,6 +76,7 @@ export function useCldrData(read: CldrReader | null): void {
   delimiterLocales = null;
   displayNamesLocales = null;
   unitLocalesCache = null;
+  currencyLocalesCache = null;
   listLocales = null;
   rbnfLocales = null;
   groups.clear();
@@ -98,6 +100,7 @@ function requireReader(): CldrReader {
 }
 
 const UNIT_FORMS: string[] = ["long", "short", "narrow"];
+const CURRENCY_FORMS: string[] = ["standard", "narrow"];
 const UNIT_COMPOUNDS: string[] = ["per", "times", "power2", "power3"];
 const COUNTED_COMPOUNDS: string[] = ["power2", "power3"];
 const PLURAL_CATEGORIES: string[] = ["zero", "one", "two", "few", "many", "other"];
@@ -263,6 +266,79 @@ export const Cldr = {
       throw new CldrError(`unknown plural category ${JSON.stringify(count)}`);
     }
     return name.trim();
+  },
+
+  /** The currency vocabulary (cldr-numbers-full): display names, the
+   * standard and narrow symbols, and the per-plural-category amount
+   * patterns composed as "{0} <name>" — the units family's contract
+   * (the {0} stays the host's to fill). CLDR's symbol fallback laws
+   * apply: a missing narrow symbol takes the standard one, and a
+   * currency CLDR ships no symbol for resolves to its ISO code. */
+  currencyName(code: string, locale: string): string | null {
+    const entry = Cldr.currencyEntry(code, locale);
+    if (!entry) return null;
+    return (entry as { name?: string }).name ?? null;
+  },
+
+  currencySymbol(
+    code: string,
+    locale: string,
+    form: "standard" | "narrow" | string = "standard",
+  ): string | null {
+    const formName = Cldr.currencyForm(form);
+    const entry = Cldr.currencyEntry(code, locale);
+    if (!entry) return null;
+    const record = entry as { symbol?: string; narrow?: string };
+    const symbol = formName === "narrow" ? (record.narrow ?? record.symbol) : record.symbol;
+    return symbol ?? code;
+  },
+
+  currencyPattern(code: string, count: string | number, locale: string): string | null {
+    const entry = Cldr.currencyEntry(code, locale);
+    if (!entry) return null;
+    const category = Cldr.unitCategory(count, locale);
+    const patterns = (entry as { patterns?: Record<string, string> }).patterns ?? {};
+    const pattern = patterns[category] ?? patterns.other;
+    if (pattern === undefined) {
+      throw new CldrError(
+        `no ${JSON.stringify(category)} pattern for currency ${JSON.stringify(code)} (locale ${JSON.stringify(Cldr.currencyLocale(locale))})`,
+      );
+    }
+    return pattern;
+  },
+
+  currencyForm(form: "standard" | "narrow" | string): "standard" | "narrow" {
+    const name = String(form);
+    if (CURRENCY_FORMS.includes(name)) {
+      return name as "standard" | "narrow";
+    }
+    throw new CldrError(`unknown currency form ${JSON.stringify(name)} (standard, narrow)`);
+  },
+
+  currencyLocale(locale: string): string | null {
+    return resolve(locale, Cldr.currencyLocales());
+  },
+
+  currencyLocales(): string[] {
+    if (currencyLocalesCache === null) {
+      currencyLocalesCache = artifactLocaleKeys(/^currencies\/(.+)\.json$/);
+    }
+    return currencyLocalesCache;
+  },
+
+  currencyEntry(code: string, locale: string): Record<string, unknown> | null {
+    const key = resolve(locale, Cldr.currencyLocales());
+    if (!key) return null;
+    const artifact = loadArtifact(`currencies/${key}.json`) as {
+      currencies?: Record<string, Record<string, unknown>>;
+    };
+    const entry = artifact.currencies?.[code];
+    if (!entry) {
+      throw new CldrError(
+        `no currency ${JSON.stringify(code)} in the package (locale ${JSON.stringify(key)})`,
+      );
+    }
+    return entry;
   },
 
   unitLocales(): string[] {
