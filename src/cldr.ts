@@ -61,6 +61,7 @@ let delimiterLocales: string[] | null = null;
 let displayNamesLocales: string[] | null = null;
 let unitLocalesCache: string[] | null = null;
 let currencyLocalesCache: string[] | null = null;
+let dateFormatLocalesCache: string[] | null = null;
 let listLocales: string[] | null = null;
 let rbnfLocales: string[] | null = null;
 const groups = new Map<string, Group>();
@@ -77,6 +78,7 @@ export function useCldrData(read: CldrReader | null): void {
   displayNamesLocales = null;
   unitLocalesCache = null;
   currencyLocalesCache = null;
+  dateFormatLocalesCache = null;
   listLocales = null;
   rbnfLocales = null;
   groups.clear();
@@ -101,6 +103,8 @@ function requireReader(): CldrReader {
 
 const UNIT_FORMS: string[] = ["long", "short", "narrow"];
 const CURRENCY_FORMS: string[] = ["standard", "narrow"];
+const DATE_KINDS: string[] = ["date", "time", "datetime"];
+const DATE_WIDTHS: string[] = ["full", "long", "medium", "short"];
 const UNIT_COMPOUNDS: string[] = ["per", "times", "power2", "power3"];
 const COUNTED_COMPOUNDS: string[] = ["power2", "power3"];
 const PLURAL_CATEGORIES: string[] = ["zero", "one", "two", "few", "many", "other"];
@@ -339,6 +343,57 @@ export const Cldr = {
       );
     }
     return entry;
+  },
+
+  /** The date/time format patterns (cldr-dates-full's gregorian): the
+   * twelve standard patterns (date/time/datetime × full/long/medium/
+   * short) and the availableFormats skeleton map. Rhoella owns the
+   * PATTERNS — a datetime pattern composes date and time through
+   * {1}/{0}, which stay the host's to fill. null through the subtag
+   * ladder for a locale the package lacks; CldrError for an unknown
+   * kind or width. */
+  datePattern(
+    locale: string,
+    kind: "date" | "time" | "datetime" | string = "date",
+    format: "full" | "long" | "medium" | "short" | string = "long",
+  ): string | null {
+    const kindName = String(kind);
+    if (!DATE_KINDS.includes(kindName)) {
+      throw new CldrError(
+        `unknown date kind ${JSON.stringify(kindName)} (date, time, datetime)`,
+      );
+    }
+    const width = String(format);
+    if (!DATE_WIDTHS.includes(width)) {
+      throw new CldrError(
+        `unknown date format ${JSON.stringify(width)} (full, long, medium, short)`,
+      );
+    }
+    const key = resolve(locale, Cldr.dateFormatLocales());
+    if (!key) return null;
+    const artifact = loadArtifact(`date-formats/${key}.json`) as {
+      formats?: Record<string, Record<string, string>>;
+    };
+    return artifact.formats?.[kindName]?.[width] ?? null;
+  },
+
+  /** The pattern for a CLDR skeleton ("yMd" → "M/d/y") — ICU's
+   * skeleton API surface. null for a skeleton or locale the package
+   * lacks (a lookup miss, not an error). */
+  dateSkeleton(locale: string, skeleton: string): string | null {
+    const key = resolve(locale, Cldr.dateFormatLocales());
+    if (!key) return null;
+    const artifact = loadArtifact(`date-formats/${key}.json`) as {
+      skeletons?: Record<string, string>;
+    };
+    return artifact.skeletons?.[skeleton] ?? null;
+  },
+
+  dateFormatLocales(): string[] {
+    if (dateFormatLocalesCache === null) {
+      dateFormatLocalesCache = artifactLocaleKeys(/^date-formats\/(.+)\.json$/);
+    }
+    return dateFormatLocalesCache;
   },
 
   unitLocales(): string[] {

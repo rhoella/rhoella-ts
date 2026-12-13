@@ -21,7 +21,7 @@ engine API:
     import {
       spellout, ordinal, list, pluralCategory, calendarSymbols,
       unitName, unitPattern, unitCompoundPattern, rbnfRulesets,
-      currencyName, currencySymbol, currencyPattern,
+      currencyName, currencySymbol, currencyPattern, datePattern, dateSkeleton,
     } from "rhoella";
 
     spellout(42, { locale: "ja" });        // 四十二
@@ -38,6 +38,8 @@ engine API:
     currencyName("USD", "fr");              // dollar des États-Unis
     currencySymbol("USD", "fr");            // $US
     currencyPattern("USD", 1, "fr");        // {0} dollar des États-Unis
+    datePattern("fr", "date", "long");      // d MMMM y
+    dateSkeleton("en", "yMd");              // M/d/y
 
 The DATA is not bundled: it lives in the optional
 [rhoella-cldr](https://github.com/rhoella/rhoella-cldr) package. Attach

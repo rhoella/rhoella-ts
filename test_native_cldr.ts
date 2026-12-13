@@ -157,6 +157,30 @@ assert.equal(Rhoella.currencyName("USD", "no"), null, "currency no ladder");
 assert.throws(() => Rhoella.currencyName("ZZZ"), /no currency "ZZZ"/, "loud code");
 assert.throws(() => Rhoella.currencySymbol("USD", "en-US", "wide"), /unknown currency form/, "loud form");
 
+// The date/time format patterns: binding vs host routing — the loud
+// contract and the lookup-miss law included.
+for (const locale of ["en", "fr", "de", "ja", "ru", "ar"]) {
+  for (const kind of ["date", "time", "datetime"]) {
+    for (const width of ["full", "long", "medium", "short"]) {
+      assert.equal(
+        (addon.cldrDatePattern as (...a: unknown[]) => unknown)(locale, kind, width),
+        Rhoella.datePattern(locale, kind, width),
+        `datePattern ${locale}/${kind}/${width}`,
+      );
+    }
+  }
+  for (const skeleton of ["yMd", "yMMMd", "yMMMMd", "E"]) {
+    assert.equal(
+      (addon.cldrDateSkeleton as (...a: unknown[]) => unknown)(locale, skeleton),
+      Rhoella.dateSkeleton(locale, skeleton),
+      `dateSkeleton ${locale}/${skeleton}`,
+    );
+  }
+}
+assert.equal(Rhoella.datePattern("no"), null, "date no ladder");
+assert.equal(Rhoella.dateSkeleton("en", "no-such"), null, "skeleton lookup miss");
+assert.throws(() => Rhoella.datePattern("en-US", "week"), /unknown date kind/, "loud kind");
+
 // The delimiters family through the binding (rhoella#93): the host
 // export routes it through the routing table.
 for (const locale of ["en", "de", "fr", "ja"]) {

@@ -106,6 +106,16 @@ pub fn cldr_currency_pattern(
 }
 
 #[napi]
+pub fn cldr_date_pattern(locale: String, kind: String, format: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::date_pattern(&locale, &kind, &format).map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_date_skeleton(locale: String, skeleton: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::date_skeleton(&locale, &skeleton).map_err(cldr_error)
+}
+
+#[napi]
 pub fn cldr_rbnf_rulesets(locale: String) -> napi::Result<String> {
   rhoella::cldr_data::rbnf_rulesets(&locale)
     .map(|value| value.to_string())

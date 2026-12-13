@@ -1651,6 +1651,38 @@ export function ordinal(
   return Cldr.ordinal(number, options);
 }
 
+/** The date/time format patterns (cldr-dates-full's gregorian): the
+ * twelve standard patterns (date/time/datetime × full/long/medium/
+ * short) and the availableFormats skeleton map. Rhoella owns the
+ * PATTERNS — a datetime pattern composes date and time through {1}/{0},
+ * which stay the host's to fill. null through the subtag ladder for a
+ * locale the package lacks; CldrError for an unknown kind or width. */
+export function datePattern(
+  locale: string,
+  kind: "date" | "time" | "datetime" | string = "date",
+  format: "full" | "long" | "medium" | "short" | string = "long",
+): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.datePattern];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, locale, kind, format) as string | null;
+  }
+  return Cldr.datePattern(locale, kind, format);
+}
+
+export function dateSkeleton(locale: string, skeleton: string): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.dateSkeleton];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, locale, skeleton) as string | null;
+  }
+  return Cldr.dateSkeleton(locale, skeleton);
+}
+
 /** The currency vocabulary (cldr-numbers-full): the display names, the
  * standard and narrow symbols, and the per-plural-category amount
  * patterns composed as "{0} <name>" — the units family's contract (the
