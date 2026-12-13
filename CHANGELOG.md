@@ -4,6 +4,12 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.20](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.20) — 2026-12-13
+
+The calendar and number families **complete** (rhoella-cldr 0.2.11): `calendarSymbols` gains **quarters** (format wide/abbreviated) and **eras** (wide/abbreviated/narrow) — the accessor is the raw table, so the keys flow through unchanged; the derived `numberFormat` record gains **`patterns.percent`** and **`patterns.currency`** (the standard patterns; fr's narrow-space percent and suffix currency baked verbatim; the `¤` placeholder stays the host's to fill) — completing the plurimath migration's reader surface (rhoella-cldr#1). `test_number_format.ts` consumes the reference's 25-record oracle; the napi core moves to rhoella **0.3.20**; the shared cldr-oracle's calendar section regenerates to the widened tables.
+
+The pause role vocabulary completes (rhoella#134, rhoella-testsuite **v0.1.15**): the bundled punctuation family re-embeds — every profile's every variant binds the full core set (`clause_boundary`, `parallel_clauses`, `word_boundary`, `enumerated_items`, `itemized_items`) with the running/itemized enumeration split. The lookup vectors' digests move with it. CI pins the snapshot at v0.1.15.
+
 ## [v0.3.19](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.19) — 2026-12-13
 
 The relative-date vocabulary: `dateFieldName`, `relativeDate` and `relativeTimePattern` read the sealed package's new `date-fields/<locale>.json` family (rhoella-cldr **0.2.10**) — field display names ("day" / "jour"), the exact relatives ("today" / "yesterday" / "tomorrow"; fr reaches ±2 with "avant-hier" and "après-demain"), and the future/past relative-time patterns ("in {0} days" / "{0} days ago", per plural category). Rhoella owns the PATTERNS: a relative-time pattern's `{0}` stays the host's to fill. A locale the package lacks is `null` through the subtag ladder; an unknown field, category or direction is a loud CldrError; an offset the locale lacks an exact form for is a lookup miss; and a field that structurally carries no relative-time patterns (weekday is name-only in CLDR) is loud, never silently empty.
