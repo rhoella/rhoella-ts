@@ -77,7 +77,7 @@ if (relativeDate("day", -2, "en") !== null) {
 loud(() => dateFieldName("decade", "en-US"), 'unknown date field "decade"');
 loud(() => relativeTimePattern("day", "many-ish", "en-US"), "unknown plural category");
 loud(() => relativeTimePattern("day", "1", "en-US", "now"), "unknown relative direction");
-loud(() => relativeTimePattern("weekday", "1", "en-US"), "no \"future\" patterns");
+loud(() => relativeTimePattern("weekday", "1", "en-US"), 'no "one" future pattern');
 
 if (checked < 2_900) throw new Error(`oracle coverage collapsed: ${checked}`);
 console.log(`rhoella typescript date fields: ${checked} oracle cases match the reference`);
