@@ -546,11 +546,15 @@ export const Cldr = {
     const record = this.numberSymbols(locale);
     if (record === null) return null;
     const pattern = (record["decimal_pattern"] ?? null) as string | null;
-    const { decimal_pattern: _pattern, ...rest } = record;
+    const { decimal_pattern: _pattern, percent_pattern: _percent, currency_pattern: _currency, ...rest } = record;
     return {
       ...rest,
       minimum_grouping_digits: Number(record["minimum_grouping_digits"] ?? 0),
-      patterns: { decimal: pattern },
+      patterns: {
+        decimal: pattern,
+        percent: (record["percent_pattern"] ?? null) as string | null,
+        currency: (record["currency_pattern"] ?? null) as string | null,
+      },
       grouping: groupingSizes(pattern ?? ""),
     };
   },
