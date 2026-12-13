@@ -445,12 +445,7 @@ export const Cldr = {
     const table = ((entry as {
       relativeTime?: Record<string, Record<string, string>>;
     }).relativeTime ?? {})[directionName];
-    if (!table) {
-      throw new CldrError(
-        `no ${JSON.stringify(directionName)} patterns for field ${JSON.stringify(field)} (locale ${JSON.stringify(key)})`,
-      );
-    }
-    const pattern = table[category] ?? table.other;
+    const pattern = table?.[category] ?? table?.other;
     if (pattern === undefined) {
       throw new CldrError(
         `no ${JSON.stringify(category)} ${directionName} pattern for field ${JSON.stringify(field)} (locale ${JSON.stringify(key)})`,
