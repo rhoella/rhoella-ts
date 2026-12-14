@@ -1974,6 +1974,8 @@ export {
   PunctuationError,
   punctuationCanonicalJson,
   punctuationLocales,
+  punctuationMetadata,
+  punctuationResolve,
   punctuationVariants,
   punctuationProfile,
   punctuationProfileDigest,
