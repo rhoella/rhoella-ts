@@ -244,10 +244,12 @@ function buildLanguageAliases(): Map<string, string> {
   return map;
 }
 
-/** The structured component match (rhoella#102): the language exactly or
- * through a language-level alias, the script EXACTLY, the country refining
- * first; a bare language or bare script alone is null; an unresolvable
- * region ambiguity is null. */
+/** The structured component match (rhoella#102, scriptful per rhoella#162):
+ * the language exactly or through a language-level alias, the script EXACTLY;
+ * the country refines first, and a single country-agnostic candidate resolves
+ * whether or not a script or non-splitting region was stated (en-Latn,
+ * ja-Jpan-JP) — ambiguous (zh-Hant, zho) and script-crossing (zh-Hant-CN)
+ * tags stay named misses. */
 function structuredMatch(request: string): string | null {
   const tags = request.split("-");
   const language = tags.shift();
@@ -270,9 +272,8 @@ function structuredMatch(request: string): string | null {
     if (hit) return hit;
   }
 
-  if (!script) {
-    const scripts = [...new Set(candidates.map((key) => loadProfile(key).scriptCode as string))];
-    if (scripts.length === 1 && candidates.length === 1) return candidates[0];
+  if (candidates.length === 1 && !(loadProfile(candidates[0]).countryCode as string | undefined)) {
+    return candidates[0];
   }
 
   return null; // ambiguous: the script or the region is undecidable
