@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.21](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.21) — 2026-12-14
+
+Re-embeds the bundled punctuation family (`src/punctuation-data.ts`) from `rhoella-testsuite v0.1.16` (`rhoella/rhoella#158`): every profile variant binds the full consumer role vocabulary explicitly (`pause`, `range`, `dash`, `ellipsis`, `boundary_spacing`) with explicit `null` wherever a tradition lacks a construct.
+
 ## [v0.3.20](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.20) — 2026-12-13
 
 The calendar and number families **complete** (rhoella-cldr 0.2.11): `calendarSymbols` gains **quarters** (format wide/abbreviated) and **eras** (wide/abbreviated/narrow) — the accessor is the raw table, so the keys flow through unchanged; the derived `numberFormat` record gains **`patterns.percent`** and **`patterns.currency`** (the standard patterns; fr's narrow-space percent and suffix currency baked verbatim; the `¤` placeholder stays the host's to fill) — completing the plurimath migration's reader surface (rhoella-cldr#1). `test_number_format.ts` consumes the reference's 25-record oracle; the napi core moves to rhoella **0.3.20**; the shared cldr-oracle's calendar section regenerates to the widened tables.
