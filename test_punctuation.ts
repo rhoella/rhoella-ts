@@ -11,7 +11,9 @@ import {
   punctuation,
   punctuationCanonicalJson,
   punctuationLocales,
+  punctuationMetadata,
   punctuationProfileDigest,
+  punctuationResolve,
   punctuationVariants,
   punctuationVerify,
 } from "./src/index.ts";
@@ -86,5 +88,48 @@ for (const [file, embedded] of [
 // The canonical form is compact with sorted top-level keys.
 const canonical = punctuationCanonicalJson(punctuation("ja", "jis"));
 assert.ok(canonical.startsWith(`{"constructs":`), canonical.slice(0, 60));
+
+// resolve / metadata (rhoella#162): structural component lookup without
+// raising or warning — the gem spec's cases mirrored.
+assert.equal(punctuationResolve("zh", "Hant", "zh-HK"), "zho-Hant-HK");
+assert.equal(punctuationResolve("zh", "Hant", "HK"), "zho-Hant-HK");
+assert.equal(punctuationResolve("zh", "Hant", "TW"), "zho-Hant-TW");
+assert.equal(punctuationResolve("zh-TW"), "zho-Hant-TW");
+assert.equal(punctuationResolve("zh-HK"), "zho-Hant-HK");
+assert.equal(punctuationResolve("zh", "Hans", "zh-CN"), "zho-Hans");
+assert.equal(punctuationResolve("en", "Latn", "US"), "eng-Latn");
+assert.equal(punctuationResolve("ja", "Jpan"), "jpn-Jpan");
+assert.equal(punctuationResolve("en-Latn"), "eng-Latn");
+assert.equal(punctuationResolve("en-Latn-US"), "eng-Latn");
+assert.equal(punctuationResolve("ja-Jpan"), "jpn-Jpan");
+assert.equal(punctuationResolve("ja-Jpan-JP"), "jpn-Jpan");
+assert.equal(punctuationResolve("zh", "Hant"), null);
+assert.equal(punctuationResolve("zh", "Hant", "MO"), null);
+assert.equal(punctuationResolve("zh", "Hant", "CN"), null);
+assert.equal(punctuationResolve("ko", "Kore"), null);
+assert.equal(punctuationResolve(""), null);
+
+assert.deepEqual(punctuationMetadata("zh-TW"), {
+  locale: "zho-Hant-TW",
+  languageCode: "zho",
+  scriptCode: "Hant",
+  countryCode: "TW",
+  default_variant: "moe",
+});
+assert.deepEqual(punctuationMetadata("zh", "Hant", "zh-HK"), {
+  locale: "zho-Hant-HK",
+  languageCode: "zho",
+  scriptCode: "Hant",
+  countryCode: "HK",
+  default_variant: "chinese_traditional",
+});
+assert.equal(punctuationMetadata("zh", "Hant"), null);
+// The country-agnostic metadata carries no countryCode key (compacted).
+assert.deepEqual(punctuationMetadata("eng-Latn"), {
+  locale: "eng-Latn",
+  languageCode: "eng",
+  scriptCode: "Latn",
+  default_variant: "default",
+});
 
 console.log("test_punctuation: ok");

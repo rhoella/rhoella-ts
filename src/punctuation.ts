@@ -227,6 +227,99 @@ function resolve(locale: string): string | null {
   return structuredMatch(key);
 }
 
+function resolveKey(locale: string, warnLegacy: boolean): string | null {
+  const key = locale.replace(/_/g, "-");
+  if (FILES.has(key)) return key;
+
+  const legacy = legacyMap()[key];
+  if (legacy) {
+    if (warnLegacy) {
+      console.error(
+        `rhoella: the punctuation profile ${JSON.stringify(key)} is legacy — resolve ${JSON.stringify(legacy)} instead (the seal's legacy map)`,
+      );
+    }
+    return legacy;
+  }
+
+  return structuredMatch(key);
+}
+
+function isScriptSubtag(tag: string): boolean {
+  return tag.length === 4 && /^[A-Z][a-z]{3}$/.test(tag);
+}
+
+function isCountrySubtag(tag: string): boolean {
+  return (tag.length === 2 && /^[A-Z]{2}$/.test(tag)) || (tag.length === 3 && /^\d{3}$/.test(tag));
+}
+
+/** Compose the effective tag from a locale plus optional script/region
+ * arguments: the tag's own script/country win, then the region argument's
+ * (a bare ISO 3166-1 / UN M.49 code or a full tag like "zh-HK"), then a
+ * bare script argument. The reference's compose_tag (rhoella#162). */
+function composeTag(locale: string, script?: string | null, region?: string | null): string {
+  const raw = locale.replace(/_/g, "-");
+  if ((script === undefined || script === null) && (region === undefined || region === null)) {
+    return raw;
+  }
+
+  const parts = raw.split("-");
+  const language = parts.shift();
+  if (!language) return raw;
+
+  const tagScript = parts.find(isScriptSubtag);
+  const tagCountry = parts.find(isCountrySubtag);
+  const [regScript, regCountry] = parseRegionArg(region);
+  const argScript = script !== undefined && script !== null ? String(script) : null;
+  const effScript = tagScript ?? regScript ?? (argScript !== null && isScriptSubtag(argScript) ? argScript : null);
+  const effCountry = tagCountry ?? regCountry;
+  return [language, effScript, effCountry].filter((p) => p !== null).join("-");
+}
+
+function parseRegionArg(region?: string | null): [string | null, string | null] {
+  if (region === undefined || region === null || region === "") return [null, null];
+  const parts = region.replace(/_/g, "-").split("-");
+  if (parts.length === 1) {
+    const code = parts[0];
+    return [null, isCountrySubtag(code) ? code : null];
+  }
+  const rest = parts.slice(1);
+  return [rest.find(isScriptSubtag) ?? null, rest.find(isCountrySubtag) ?? null];
+}
+
+/** Resolve a written-language identity to its canonical profile key, or
+ * null when no profile matches unambiguously (rhoella#162). Pure lookup —
+ * never raises on a miss and never warns. */
+export function punctuationResolve(
+  locale: string,
+  script?: string | null,
+  region?: string | null,
+): string | null {
+  if (locale === undefined || locale === null || locale.length === 0) return null;
+  return resolveKey(composeTag(locale, script, region), false);
+}
+
+/** Canonical identity metadata for a resolvable locale: locale,
+ * languageCode, scriptCode, countryCode (when region-bound), and
+ * default_variant. Null when unresolvable (rhoella#162). */
+export function punctuationMetadata(
+  locale: string,
+  script?: string | null,
+  region?: string | null,
+): Record<string, string> | null {
+  const key = punctuationResolve(locale, script, region);
+  if (!key) return null;
+
+  const data = loadProfile(key);
+  const out: Record<string, string> = {
+    locale: (data.locale as string) ?? key,
+  };
+  if (data.languageCode !== undefined) out.languageCode = data.languageCode as string;
+  if (data.scriptCode !== undefined) out.scriptCode = data.scriptCode as string;
+  if (data.countryCode !== undefined) out.countryCode = data.countryCode as string;
+  if (data.default_variant !== undefined) out.default_variant = data.default_variant as string;
+  return out;
+}
+
 /** The language-level alias: a BCP-47 primary tag (ja, zh, en) to the
  * profile's ISO 639-2/3 languageCode, read off the verified profiles. */
 function buildLanguageAliases(): Map<string, string> {
