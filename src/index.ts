@@ -1624,12 +1624,11 @@ export function spellout(
   number: number,
   options: { locale?: string; ruleset?: string } = {},
 ): string {
-  const native = nativeCldr() as
-    | Record<string, ((...args: unknown[]) => unknown) | undefined>
-    | null;
+  const native = nativeCldr();
   if (!Number.isInteger(number)) {
-    const bound = native?.spelloutDecimal;
-    if (Number.isFinite(number) && typeof bound === "function") {
+    const bound = (native as Record<string, ((...args: unknown[]) => unknown) | undefined> | null)
+      ?.spelloutDecimal;
+    if (typeof bound === "function" && Number.isFinite(number)) {
       return nativeCldrCall(
         bound,
         String(number),
@@ -1650,12 +1649,11 @@ export function ordinal(
   number: number,
   options: { locale?: string; ruleset?: string } = {},
 ): string {
-  const native = nativeCldr() as
-    | Record<string, ((...args: unknown[]) => unknown) | undefined>
-    | null;
+  const native = nativeCldr();
   if (!Number.isInteger(number)) {
-    const bound = native?.ordinalDecimal;
-    if (Number.isFinite(number) && typeof bound === "function") {
+    const bound = (native as Record<string, ((...args: unknown[]) => unknown) | undefined> | null)
+      ?.ordinalDecimal;
+    if (typeof bound === "function" && Number.isFinite(number)) {
       return nativeCldrCall(
         bound,
         String(number),
