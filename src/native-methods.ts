@@ -23,6 +23,7 @@ export const NATIVE_CLDR_METHODS = {
   currencySymbol: "cldrCurrencySymbol",
   currencyPattern: "cldrCurrencyPattern",
   delimiters: "cldrDelimiters",
+  codePattern: "cldrCodePattern",
   rbnfRulesets: "cldrRbnfRulesets",
   unitName: "cldrUnitName",
   unitPattern: "cldrUnitPattern",

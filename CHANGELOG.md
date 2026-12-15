@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.26](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.26) — 2026-12-15
+
+The display-name setting vocabulary (rhoella/rhoella#171): `displayName` gains the `key`/`type` kinds (BCP 47 extension-key names; compound `key@value` type names through the nested types map) and `codePattern(kind, locale)` reads the “Language: {0}” templates — the `{0}` stays the host’s to fill. Quiet null lookups; loud for an unknown kind. Fixture to rhoella-cldr v0.2.14; the napi addon through the Rust core 0.3.26; the 306-case oracle (`test_display_kinds.ts`).
+
 ## [v0.3.25](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.25) — 2026-12-15
 
 The list-pattern width variants (rhoella/rhoella#167): `list(items, { locale, conj, style })` accepts `style: "short"` / `"narrow"` beside `"standard"` — CLDR's width tables (`"A, B, & C"` for en standard-short; ja's corner comma survives its short form), with a locale lacking the variant falling to the conjunction's base type, then to the bare `", "` join. The loud contract widens in place. Fixture to rhoella-cldr v0.2.13; the napi addon through the Rust core 0.3.25; the 855-case oracle (`test_list_styles.ts`).
