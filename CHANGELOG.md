@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.27](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.27) — 2026-12-15
+
+The composed-unit vocabulary (rhoella/rhoella#168): `unitSequence(items, locale, form)` composes already-localized unit quantities over the locale's unit listPattern at the width the form names (long → `unit`, short → `unit-short`, narrow → `unit-narrow`; the list law's `", "` join on a locale miss); `durationPattern(kind, locale)` reads the durationUnit patterns (hm/hms/ms → “h:mm”/“h:mm:ss”/“m:ss”); `coordinateUnitName(locale, form)` and `coordinateUnitPattern(direction, locale, form)` read the coordinateUnit display names and the east/north/south/west templates. Quiet null lookups; loud for an unknown form, duration type, or direction. Fixture to rhoella-cldr v0.2.15; the napi addon through the Rust core 0.3.27; the 882-case oracle (`test_mixed_units.ts`). Also fixes the pure `Cldr.list` style guard (short/narrow) and wires the missed wave tests (date intervals, list styles, display kinds, number format) into `npm test`.
+
 ## [v0.3.26](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.26) — 2026-12-15
 
 The display-name setting vocabulary (rhoella/rhoella#171): `displayName` gains the `key`/`type` kinds (BCP 47 extension-key names; compound `key@value` type names through the nested types map) and `codePattern(kind, locale)` reads the “Language: {0}” templates — the `{0}` stays the host’s to fill. Quiet null lookups; loud for an unknown kind. Fixture to rhoella-cldr v0.2.14; the napi addon through the Rust core 0.3.26; the 306-case oracle (`test_display_kinds.ts`).
