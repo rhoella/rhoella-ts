@@ -124,7 +124,12 @@ assert.ok(deRulesets.includes("spellout-cardinal-feminine"), "de carries the fem
 assert.equal((addon.spellout as (...a: unknown[]) => string)(42, "de", "spellout-cardinal-feminine"),
   Rhoella.spellout(42, { locale: "de", ruleset: "spellout-cardinal-feminine" }), "render de feminine");
 assert.throws(() => Rhoella.rbnfRulesets("xx"), /no baked rbnf data for locale "xx"/, "loud locale");
-assert.throws(() => Rhoella.spellout(1.5), /not an integer: 1\.5$/, "loud fractional");
+assert.equal(Rhoella.spellout(1.5), "one point five", "fraction spellout");
+assert.equal(
+  (addon.spelloutDecimal as (...a: unknown[]) => string)("1.5", "en-US", "spellout-cardinal"),
+  Rhoella.spellout(1.5),
+  "decimal native parity",
+);
 
 // The currency vocabulary: binding vs host routing (which dispatches
 // to the binding through the routing table) — the CLDR symbol fallback

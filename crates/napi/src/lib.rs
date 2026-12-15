@@ -273,8 +273,18 @@ pub fn spellout(number: i64, locale: String, ruleset: String) -> napi::Result<St
 }
 
 #[napi]
+pub fn spellout_decimal(number: String, locale: String, ruleset: String) -> napi::Result<String> {
+  rhoella::spellout_decimal(&number, &locale, &ruleset).map_err(cldr_error)
+}
+
+#[napi]
 pub fn ordinal(number: i64, locale: String, ruleset: String) -> napi::Result<String> {
   rhoella::ordinal(number as i128, &locale, &ruleset).map_err(cldr_error)
+}
+
+#[napi]
+pub fn ordinal_decimal(number: String, locale: String, ruleset: String) -> napi::Result<String> {
+  rhoella::ordinal_decimal(&number, &locale, &ruleset).map_err(cldr_error)
 }
 
 fn parse_messages(messages_json: String) -> napi::Result<std::collections::HashMap<String, rhoella::Message>> {

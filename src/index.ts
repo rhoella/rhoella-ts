@@ -1624,11 +1624,20 @@ export function spellout(
   number: number,
   options: { locale?: string; ruleset?: string } = {},
 ): string {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
   if (!Number.isInteger(number)) {
-    throw new UnsupportedRuleError(`not an integer: ${number}`);
-  }
-  const native = nativeCldr();
-  if (native) {
+    const bound = native?.spelloutDecimal;
+    if (Number.isFinite(number) && typeof bound === "function") {
+      return nativeCldrCall(
+        bound,
+        String(number),
+        options.locale ?? "en-US",
+        options.ruleset ?? "spellout-cardinal",
+      ) as string;
+    }
+  } else if (native) {
     return nativeCldrCall(native.spellout, number, options.locale ?? "en-US", options.ruleset ?? "spellout-cardinal") as string;
   }
   return Cldr.spellout(number, options);
@@ -1641,11 +1650,20 @@ export function ordinal(
   number: number,
   options: { locale?: string; ruleset?: string } = {},
 ): string {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
   if (!Number.isInteger(number)) {
-    throw new UnsupportedRuleError(`not an integer: ${number}`);
-  }
-  const native = nativeCldr();
-  if (native) {
+    const bound = native?.ordinalDecimal;
+    if (Number.isFinite(number) && typeof bound === "function") {
+      return nativeCldrCall(
+        bound,
+        String(number),
+        options.locale ?? "en-US",
+        options.ruleset ?? "spellout-ordinal",
+      ) as string;
+    }
+  } else if (native) {
     return nativeCldrCall(native.ordinal, number, options.locale ?? "en-US", options.ruleset ?? "spellout-ordinal") as string;
   }
   return Cldr.ordinal(number, options);
