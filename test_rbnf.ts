@@ -76,16 +76,18 @@ try {
   }
 }
 
-// A fractional number is loud through both citation surfaces, with the
-// reference's message (the pure evaluator and the host pre-check agree).
-for (const call of [() => spellout(1.5), () => ordinal(1.5)]) {
-  try {
-    call();
-    throw new Error("the fractional contract did not raise");
-  } catch (e) {
-    if (e instanceof UnsupportedRuleError && e.message === "not an integer: 1.5") continue;
-    throw e;
-  }
+// The fraction subset (rhoella#170): a fractional number spells through
+// the ruleset's fraction rule; a ruleset with no fraction rule is loud
+// with the reference's message.
+if (spellout(1.5) !== "one point five") throw new Error(`fraction spellout: ${spellout(1.5)}`);
+if (ordinal(1.5) !== "1.5") throw new Error(`fraction ordinal: ${ordinal(1.5)}`);
+if (spellout(0.5, { locale: "uk" }) !== "пʼять десятих") throw new Error("uk fraction");
+try {
+  spellout(1.5, { ruleset: "spellout-numbering" });
+  throw new Error("the unsupported fraction contract did not raise");
+} catch (e) {
+  if (!(e instanceof UnsupportedRuleError) ||
+      e.message !== "no fraction rule for 1.5 in %spellout-numbering (x.x, 0.x or x.0)") throw e;
 }
 
 if (checked < 14_000) throw new Error(`oracle coverage collapsed: ${checked}`);

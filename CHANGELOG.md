@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.28](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.28) — 2026-12-15
+
+The RBNF fraction subset (rhoella/rhoella#170): `spellout` / `ordinal` accept decimals (canonical decimal text or a finite float) via the evaluator's fraction rules — the `x.x` improper and `0.x` proper rules render the integral part, the fraction digits, decimal patterns and referenced fraction rule sets; a ruleset with no fraction rule is loud (`no fraction rule for … in … (x.x, 0.x or x.0)`). The napi addon builds against the Rust core 0.3.28; the 5,360-case oracle (`test_rbnf_fractions.ts`) pins the surface.
+
 ## [v0.3.27](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.27) — 2026-12-15
 
 The composed-unit vocabulary (rhoella/rhoella#168): `unitSequence(items, locale, form)` composes already-localized unit quantities over the locale's unit listPattern at the width the form names (long → `unit`, short → `unit-short`, narrow → `unit-narrow`; the list law's `", "` join on a locale miss); `durationPattern(kind, locale)` reads the durationUnit patterns (hm/hms/ms → “h:mm”/“h:mm:ss”/“m:ss”); `coordinateUnitName(locale, form)` and `coordinateUnitPattern(direction, locale, form)` read the coordinateUnit display names and the east/north/south/west templates. Quiet null lookups; loud for an unknown form, duration type, or direction. Fixture to rhoella-cldr v0.2.15; the napi addon through the Rust core 0.3.27; the 882-case oracle (`test_mixed_units.ts`). Also fixes the pure `Cldr.list` style guard (short/narrow) and wires the missed wave tests (date intervals, list styles, display kinds, number format) into `npm test`.

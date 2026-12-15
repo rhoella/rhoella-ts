@@ -81,12 +81,25 @@ export class Rule {
     return this.key === "-x";
   }
 
+  get improperFraction(): boolean {
+    return this.key === "x.x";
+  }
+
+  get properFraction(): boolean {
+    return this.key === "0.x";
+  }
+
+  get master(): boolean {
+    return this.key === "x.0";
+  }
+
   /** The ICU divisor: the highest power of the radix not exceeding the
    * base value (the reference's float math verbatim, so selection
    * parity holds). */
   get divisor(): number {
+    if (this.number === null) return 1;
     if (this.divisorCache === null) {
-      const number = this.number as number;
+      const number = this.number;
       const exp = number > 0
         ? Math.ceil(Math.log(number) / Math.log(this.radix))
         : 1;
@@ -97,6 +110,7 @@ export class Rule {
   }
 
   evenMultipleOf(value: number): boolean {
+    if (!Number.isInteger(value)) return false;
     return value % this.divisor === 0;
   }
 
@@ -347,6 +361,20 @@ export class RuleSet {
    * ICU booster-pair rule). Below the lowest base, the lowest numeric
    * rule applies. */
   ruleFor(value: number): Rule | null {
+    if (!Number.isInteger(value)) {
+      if (value < 0) {
+        const negative = this.rules.find((rule) => rule.negative);
+        if (negative) return negative;
+      }
+      const improper = this.rules.find((rule) => rule.improperFraction);
+      const proper = this.rules.find((rule) => rule.properFraction);
+      if (Math.abs(value) < 1 && proper) return proper;
+      if (improper) return improper;
+      const master = this.rules.find((rule) => rule.master);
+      if (master) return master;
+      throw new UnsupportedRuleError(
+        `no fraction rule for ${value} in ${this.name} (x.x, 0.x or x.0)`);
+    }
     if (value < 0) {
       const negative = this.rules.find((rule) => rule.negative);
       if (negative) return negative;
@@ -404,9 +432,7 @@ export class Group {
       throw new UnsupportedRuleError(
         `ruleset ${JSON.stringify(setName)} is not in this group`);
     }
-    if (!Number.isInteger(number)) {
-      throw new UnsupportedRuleError(`not an integer: ${number}`);
-    }
+    number = coerceNumber(number);
     const rule = set.ruleFor(number);
     if (!rule) {
       throw new UnsupportedRuleError(`no rule for ${number} in ${setName}`);
@@ -456,6 +482,9 @@ export class Group {
     negative: boolean,
   ): string {
     const { kind, ref } = node;
+    if (!Number.isInteger(number)) {
+      return this.fractionSubstitution(kind, ref, number, rule, set, negative);
+    }
     switch (kind) {
       case "left": {
         if (negative) {
@@ -493,6 +522,107 @@ export class Group {
     }
   }
 
+  /** The fraction-rule substitutions (the rule is x.x, 0.x or x.0):
+   * << is the integral part; >> the fractional part (digit-by-digit by
+   * default, or a referenced fraction rule set); =pattern= a decimal
+   * format; $(...)$ a plural over the value. */
+  private fractionSubstitution(
+    kind: string,
+    ref: unknown,
+    number: number,
+    rule: Rule,
+    set: RuleSet,
+    negative: boolean,
+  ): string {
+    if (kind === "left") {
+      if (negative) {
+        throw new UnsupportedRuleError("<< is not allowed in a negative rule");
+      }
+      return this.formatValue(Math.trunc(Math.abs(number)), ref as string | null, set);
+    }
+    if (kind === "right") {
+      if (negative) {
+        return this.formatValue(Math.abs(number), ref as string | null, set);
+      }
+      return this.fractionRight(number, ref as string | null, set);
+    }
+    if (kind === "equals") {
+      const reference = ref as string | null;
+      return reference !== null && reference.startsWith("%")
+        ? this.formatValue(number, reference, set)
+        : formatDecimal(number, reference ?? "");
+    }
+    if (kind === "decimal") {
+      return formatDecimal(number, (ref as string | null) ?? "");
+    }
+    // plural
+    const [type, cases] = ref as ["cardinal" | "ordinal", Record<string, string>];
+    const category = PluralRules.category(String(number), this.locale, type);
+    return cases[category] ?? cases["other"] ?? "";
+  }
+
+  /** The >> of a fraction rule: without a reference, the fraction
+   * digits one at a time through this ruleset, space-joined (the TR35
+   * "four five six"); with >%set>, that set becomes a fraction rule
+   * set — its rules' base values are candidate denominators. */
+  private fractionRight(number: number, ref: string | null, set: RuleSet): string {
+    const digits = fractionDigits(number);
+    if (ref === null) {
+      return digits
+        .split("")
+        .map((digit) => this.formatValue(parseInt(digit, 10), null, set))
+        .join(" ");
+    }
+    const target = this.sets.get(stripName(ref));
+    if (!target) {
+      throw new UnsupportedRuleError(
+        `unknown ruleset reference ${JSON.stringify(ref)}`);
+    }
+    const rule = fractionRuleFor(target, digits);
+    if (!rule) {
+      throw new UnsupportedRuleError(`no fraction rule in ${JSON.stringify(ref)}`);
+    }
+    const numerator = numeratorFor(rule, digits);
+    return this.renderFractionRule(rule.tokens, numerator, rule, target);
+  }
+
+  /** Render a rule of a fraction rule set: << is the numerator (the
+   * fraction times the rule's base value), $(...)$ the plural over
+   * the numerator. */
+  private renderFractionRule(
+    nodes: RbnfNode[],
+    numerator: number,
+    rule: Rule,
+    target: RuleSet,
+  ): string {
+    let out = "";
+    for (const node of nodes) {
+      if (node.tag === "text") {
+        out += node.value;
+      } else if (node.tag === "optional") {
+        if (rule.evenMultipleOf(numerator)) {
+          if (node.right) out += this.renderFractionRule(node.right, numerator, rule, target);
+        } else {
+          out += this.renderFractionRule(node.left, numerator, rule, target);
+        }
+      } else if (node.kind === "left" || node.kind === "right") {
+        out += this.formatValue(numerator, node.ref as string | null, target);
+      } else if (node.kind === "equals") {
+        const reference = node.ref as string | null;
+        out += reference !== null && reference.startsWith("%")
+          ? this.formatValue(numerator, reference, target)
+          : formatDecimal(numerator, reference ?? "");
+      } else if (node.kind === "decimal") {
+        out += formatDecimal(numerator, (node.ref as string | null) ?? "");
+      } else {
+        const [type, cases] = node.ref as ["cardinal" | "ordinal", Record<string, string>];
+        const category = PluralRules.category(String(numerator), this.locale, type);
+        out += cases[category] ?? cases["other"] ?? "";
+      }
+    }
+    return out;
+  }
+
   /** A substitution target: a referenced ruleset ("%name" → strip the
    * prefixes) or the current ruleset. */
   private formatValue(value: number, ref: string | null, set: RuleSet): string {
@@ -514,9 +644,98 @@ export class Group {
  * "#,##0.#"): three-digit grouping, half-up — the same decimal-string
  * math NUMBER uses; spellout feeds it integers. */
 function formatDecimal(number: number, pattern: string): string {
+  if (!Number.isInteger(number)) {
+    const digits = fractionDigits(number);
+    const intPart = Math.trunc(Math.abs(number));
+    let grouped = String(intPart).replace(/(\d)(?=(\d{3})+$)/g, "$1,");
+    if (!pattern.includes(",")) grouped = grouped.split(",").join("");
+    const sign = number < 0 ? "-" : "";
+    const dot = pattern.indexOf(".");
+    if (dot < 0) return `${sign}${grouped}`;
+    const spec = pattern.slice(dot + 1);
+    const minimum = (spec.match(/0/g) ?? []).length;
+    const maximum = minimum + (spec.match(/#/g) ?? []).length;
+    let frac = digits.slice(0, maximum).padEnd(minimum, "0");
+    if (frac === "" || (minimum === 0 && /^0+$/.test(frac))) {
+      return `${sign}${grouped}`;
+    }
+    return `${sign}${grouped}.${frac}`;
+  }
   let digits = String(Math.abs(number)).replace(/(\d)(?=(\d{3})+$)/g, "$1,");
   if (!pattern.includes(",")) digits = digits.split(",").join("");
   return `${number < 0 ? "-" : ""}${digits}`;
+}
+
+/** Coerce the public number argument: a finite decimal number in
+ * canonical digits (an exponent notation is outside the subset). */
+function coerceNumber(number: number): number {
+  if (!Number.isFinite(number)) {
+    throw new UnsupportedRuleError(`not a number: ${number}`);
+  }
+  if (!/^-?\d+(\.\d+)?$/.test(String(Math.abs(number)))) {
+    throw new UnsupportedRuleError(`not a number: ${number}`);
+  }
+  return number;
+}
+
+/** The fraction digits of a fractional number (trailing zeros
+ * stripped); assumes Number.isInteger(number) is false. */
+function fractionDigits(number: number): string {
+  const text = String(Math.abs(number));
+  const dot = text.indexOf(".");
+  return dot < 0 ? "" : text.slice(dot + 1).replace(/0+$/, "");
+}
+
+function gcdBig(a: bigint, b: bigint): bigint {
+  while (b !== 0n) {
+    const t = a % b;
+    a = b;
+    b = t;
+  }
+  return a;
+}
+
+/** The ICU fraction-rule-set selection: the rule whose base value is
+ * the closest denominator for the fraction (the LCM distance search);
+ * when two consecutive rules share a base value, the second serves the
+ * numerator != 1 cases ("one third" / "two thirds"). */
+function fractionRuleFor(target: RuleSet, digits: string): Rule | null {
+  const rules = target.rules.filter((rule) => rule.numeric);
+  if (rules.length === 0) return null;
+  const denom = 10n ** BigInt(digits.length);
+  const fracNum = BigInt(digits);
+  let lcm = 1n;
+  for (const rule of rules) {
+    const value = BigInt(rule.number as number);
+    lcm = (lcm / gcdBig(lcm, value)) * value;
+  }
+  const numerator = (2n * fracNum * lcm + denom) / (2n * denom);
+  let best: Rule | null = null;
+  let bestDiff: bigint | null = null;
+  for (const rule of rules) {
+    let diff = (numerator * BigInt(rule.number as number)) % lcm;
+    if (lcm - diff < diff) diff = lcm - diff;
+    if (bestDiff === null || diff < bestDiff) {
+      best = rule;
+      bestDiff = diff;
+      if (diff === 0n) break;
+    }
+  }
+  const index = best === null ? -1 : rules.indexOf(best);
+  if (index >= 0 && index + 1 < rules.length &&
+      rules[index + 1].number === (best as Rule).number) {
+    if (numeratorFor(best as Rule, digits) !== 1) {
+      best = rules[index + 1];
+    }
+  }
+  return best;
+}
+
+function numeratorFor(rule: Rule, digits: string): number {
+  const denom = 10n ** BigInt(digits.length);
+  const fracNum = BigInt(digits);
+  const base = BigInt(rule.number as number);
+  return Number((2n * fracNum * base + denom) / (2n * denom));
 }
 
 /** The CLDR ruleset name with up to two leading % prefixes stripped
