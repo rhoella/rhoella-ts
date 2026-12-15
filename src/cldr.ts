@@ -627,16 +627,23 @@ export const Cldr = {
     const conj = options.conj ?? "and";
     const style = options.style ?? "standard";
     if (style !== "standard") {
-      throw new CldrError(`unknown list style ${JSON.stringify(style)}`);
+      throw new CldrError(
+        `unknown list style ${JSON.stringify(style)} (standard, short, narrow)`,
+      );
     }
-    const type = LIST_TYPES[conj];
-    if (!type) {
+    const baseType = LIST_TYPES[conj];
+    if (!baseType) {
       throw new CldrError(`unknown list conjunction ${JSON.stringify(conj)}`);
     }
+    // The width variants refine the conjunction's base type (en
+    // standard-short: "{0}, & {1}"); a locale that lacks the variant
+    // falls to the base type, then to the bare ", " join.
+    const styleName = String(style);
+    const type = styleName === "standard" ? baseType : `${baseType}-${styleName}`;
     const key = resolve(locale, Cldr.listLocales());
-    const patterns = key
-      ? Cldr.listPatterns()[key]?.["types"]?.[type]
-      : undefined;
+    const table = key ? Cldr.listPatterns()[key]?.["types"] : undefined;
+    const patterns =
+      table?.[type] ?? (styleName === "standard" ? undefined : table?.[baseType]);
     if (!patterns) return items.join(", ");
     return composeList(items.map(String), patterns);
   },

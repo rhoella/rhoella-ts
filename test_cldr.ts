@@ -187,7 +187,14 @@ assert.throws(
   (err: unknown) => err instanceof CldrError && /not found for this locale/.test(err.message),
 );
 assert.throws(() => list([], { conj: "nor" }), CldrError);
-assert.throws(() => list([], { style: "short" }), CldrError);
+// rhoella#167: "short" is a valid style now; an unknown style is the loud row.
+assert.strictEqual(list(["a", "b"], { style: "short" }), "a & b");
+assert.throws(
+  () => list([], { style: "compact" }),
+  (err: unknown) =>
+    err instanceof CldrError &&
+    err.message === 'unknown list style "compact" (standard, short, narrow)',
+);
 checks += 4;
 
 // The checksum seal: a corrupted artifact copy fails loudly, naming
