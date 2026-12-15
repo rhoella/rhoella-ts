@@ -241,6 +241,33 @@ pub fn cldr_code_pattern(kind: String, locale: String) -> napi::Result<Option<St
 }
 
 #[napi]
+pub fn cldr_unit_sequence(items: String, locale: String, form: String) -> napi::Result<String> {
+  let items: Vec<String> = serde_json::from_str(&items)
+    .map_err(|e| napi::Error::from_reason(format!("ParseError: {e}")))?;
+  let refs: Vec<&str> = items.iter().map(String::as_str).collect();
+  rhoella::cldr_data::unit_sequence(&refs, &locale, &form).map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_duration_pattern(kind: String, locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::duration_pattern(&kind, &locale).map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_coordinate_unit_name(locale: String, form: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::coordinate_unit_name(&locale, &form).map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_coordinate_unit_pattern(
+  direction: String,
+  locale: String,
+  form: String,
+) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::coordinate_unit_pattern(&direction, &locale, &form).map_err(cldr_error)
+}
+
+#[napi]
 pub fn spellout(number: i64, locale: String, ruleset: String) -> napi::Result<String> {
   rhoella::spellout(number as i128, &locale, &ruleset).map_err(cldr_error)
 }

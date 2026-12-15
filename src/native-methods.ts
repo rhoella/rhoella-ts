@@ -28,4 +28,8 @@ export const NATIVE_CLDR_METHODS = {
   unitName: "cldrUnitName",
   unitPattern: "cldrUnitPattern",
   unitCompoundPattern: "cldrUnitCompoundPattern",
+  unitSequence: "cldrUnitSequence",
+  durationPattern: "cldrDurationPattern",
+  coordinateUnitName: "cldrCoordinateUnitName",
+  coordinateUnitPattern: "cldrCoordinateUnitPattern",
 } as const;

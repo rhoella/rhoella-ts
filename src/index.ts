@@ -1950,6 +1950,72 @@ export function unitCompoundPattern(
   return Cldr.unitCompoundPattern(compound, count, locale, form);
 }
 
+/** The mixed-unit composition (rhoella/rhoella#168, TR35 Unit
+ * Sequences): join already-localized unit quantities with the locale's
+ * unit listPattern at the width the form names (long → unit, short →
+ * unit-short, narrow → unit-narrow). The list law's ", " join is the
+ * locale-miss fallback. */
+export function unitSequence(
+  items: unknown[],
+  locale = "en-US",
+  form: "long" | "short" | "narrow" = "long",
+): string {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.unitSequence];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, JSON.stringify(items.map(String)), locale, form) as string;
+  }
+  return Cldr.unitSequence(items.map(String), locale, form);
+}
+
+/** The durationUnit pattern (rhoella#168): "h:mm" / "h:mm:ss" / "m:ss"
+ * for the skeleton type; null for a locale the package lacks. */
+export function durationPattern(kind: string, locale = "en-US"): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.durationPattern];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, kind, locale) as string | null;
+  }
+  return Cldr.durationPattern(kind, locale);
+}
+
+/** The coordinateUnit display name ("cardinal direction" / "direction")
+ * per form (rhoella#168); null for a locale the package lacks. */
+export function coordinateUnitName(
+  locale = "en-US",
+  form: "long" | "short" | "narrow" = "long",
+): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.coordinateUnitName];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, locale, form) as string | null;
+  }
+  return Cldr.coordinateUnitName(locale, form);
+}
+
+/** The coordinateUnit direction template ("{0} east") per form
+ * (rhoella#168); null for a locale the package lacks. */
+export function coordinateUnitPattern(
+  direction: string,
+  locale = "en-US",
+  form: "long" | "short" | "narrow" = "long",
+): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.coordinateUnitPattern];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, direction, locale, form) as string | null;
+  }
+  return Cldr.coordinateUnitPattern(direction, locale, form);
+}
+
 /** The number-symbol record for a locale (rhoella#25): decimal/group/
  * plus/minus/percent signs, minimumGroupingDigits and the decimal
  * pattern — the per-locale symbol set number formatting needs (the

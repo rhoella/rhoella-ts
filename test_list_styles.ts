@@ -11,7 +11,7 @@
 import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { strict as assert } from "node:assert";
-import { list, CldrError } from "./src/index.js";
+import { list, Cldr, CldrError } from "./src/index.js";
 import { useNodeCldrData } from "./src/node.js";
 
 const ROOT = path.resolve(import.meta.dirname ?? ".");
@@ -58,5 +58,13 @@ assert.throws(
     error instanceof CldrError &&
     error.message === 'unknown list style "compact" (standard, short, narrow)',
 );
+
+// The pure reader lane directly (the host export routes native when the
+// addon is built): the width variants must work there too.
+assert.strictEqual(
+  Cldr.list(["A", "B", "C"], { locale: "en-US", style: "short" }),
+  "A, B, & C",
+);
+assert.strictEqual(Cldr.list(["A", "B"], { locale: "ja", conj: "or" }), "AまたはB");
 
 console.log("test_list_styles: ok");

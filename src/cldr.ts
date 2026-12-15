@@ -106,6 +106,9 @@ function requireReader(): CldrReader {
 }
 
 const UNIT_FORMS: string[] = ["long", "short", "narrow"];
+const LIST_STYLES: string[] = ["standard", "short", "narrow"];
+const DURATION_TYPES: string[] = ["hm", "hms", "ms"];
+const COORDINATE_DIRECTIONS: string[] = ["east", "north", "south", "west"];
 const CURRENCY_FORMS: string[] = ["standard", "narrow"];
 const DATE_KINDS: string[] = ["date", "time", "datetime"];
 const DATE_WIDTHS: string[] = ["full", "long", "medium", "short"];
@@ -230,6 +233,75 @@ export const Cldr = {
     const category = Cldr.unitCategory(count, locale);
     const counts = table[`${compound}_counts`] as Record<string, string> | undefined;
     return counts?.[category] ?? counts?.other ?? (table[compound] as string | undefined) ?? null;
+  },
+
+  /** The mixed-unit composition (rhoella/rhoella#168, TR35 Unit
+   * Sequences): join already-localized unit quantities with the
+   * locale's unit listPattern at the width the form names — long uses
+   * the `unit` type, short `unit-short`, narrow `unit-narrow`. The
+   * ", " join is the fallback on a locale miss (the list law). */
+  unitSequence(
+    items: string[],
+    locale: string,
+    form: "long" | "short" | "narrow" = "long",
+  ): string {
+    const formName = Cldr.unitForm(form);
+    return Cldr.list(items.map(String), {
+      locale,
+      conj: "unit",
+      style: formName === "long" ? "standard" : formName,
+    });
+  },
+
+  /** The durationUnit pattern (rhoella#168): the CLDR durationUnitPattern
+   * for a skeleton type — hm, hms or ms. Null for a locale the package
+   * lacks; an unknown kind is loud. */
+  durationPattern(kind: string, locale: string): string | null {
+    if (!DURATION_TYPES.includes(kind)) {
+      throw new CldrError(`unknown duration type ${JSON.stringify(kind)} (hm, hms, ms)`);
+    }
+    const key = resolve(locale, Cldr.unitLocales());
+    if (!key) return null;
+    const artifact = loadArtifact(`units/${key}.json`) as {
+      duration_patterns?: Record<string, string>;
+    };
+    return artifact.duration_patterns?.[kind] ?? null;
+  },
+
+  /** The coordinateUnit display name ("cardinal direction" /
+   * "direction") per form (rhoella#168). */
+  coordinateUnitName(locale: string, form: "long" | "short" | "narrow" = "long"): string | null {
+    const table = Cldr.coordinateUnitTable(locale, form);
+    return table === null ? null : ((table["displayName"] as string | undefined) ?? null);
+  },
+
+  /** The coordinateUnit direction template ("{0} east" / "東経{0}") for
+   * east/north/south/west per form (rhoella#168). */
+  coordinateUnitPattern(
+    direction: string,
+    locale: string,
+    form: "long" | "short" | "narrow" = "long",
+  ): string | null {
+    if (!COORDINATE_DIRECTIONS.includes(direction)) {
+      throw new CldrError(
+        `unknown coordinate direction ${JSON.stringify(direction)} (east, north, south, west)`,
+      );
+    }
+    const table = Cldr.coordinateUnitTable(locale, form);
+    return table === null ? null : ((table[direction] as string | undefined) ?? null);
+  },
+
+  coordinateUnitTable(
+    locale: string,
+    form: "long" | "short" | "narrow" | string = "long",
+  ): Record<string, unknown> | null {
+    const formName = Cldr.unitForm(form);
+    const key = resolve(locale, Cldr.unitLocales());
+    if (!key) return null;
+    const artifact = loadArtifact(`units/${key}.json`) as {
+      coordinate_unit?: Record<string, Record<string, unknown>>;
+    };
+    return artifact.coordinate_unit?.[formName] ?? null;
   },
 
   unitForm(form: "long" | "short" | "narrow" | string): "long" | "short" | "narrow" {
@@ -660,7 +732,7 @@ export const Cldr = {
     const locale = options.locale ?? "en-US";
     const conj = options.conj ?? "and";
     const style = options.style ?? "standard";
-    if (style !== "standard") {
+    if (!LIST_STYLES.includes(style)) {
       throw new CldrError(
         `unknown list style ${JSON.stringify(style)} (standard, short, narrow)`,
       );
