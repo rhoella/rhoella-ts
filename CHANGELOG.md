@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.29](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.29) — 2026-12-16
+
+The non-gregorian calendars (rhoella/rhoella#169): `calendarSymbols(locale, calendar = "gregorian")` reads any of the seventeen baked CLDR calendars — gregorian plus the sixteen non-gregorian calendars (`buddhist`, `chinese`, `coptic`, `dangi`, `ethiopic`, `ethiopic-amete-alem`, `hebrew`, `indian`, `islamic`, `islamic-civil`, `islamic-rgsa`, `islamic-tbla`, `islamic-umalqura`, `japanese`, `persian`, `roc`) — each a months/days/dayPeriods/quarters/eras table; the default stays gregorian. An unknown calendar name throws `CldrError` (`unknown calendar "mayan" (gregorian, …)`); a locale the package lacks stays null. Fixture to rhoella-cldr v0.2.16; the napi addon through the Rust core 0.3.29; the 1,836-case oracle (`test_calendar.ts`) pins the surface.
+
 ## [v0.3.28](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.28) — 2026-12-15
 
 The RBNF fraction subset (rhoella/rhoella#170): `spellout` / `ordinal` accept decimals (canonical decimal text or a finite float) via the evaluator's fraction rules — the `x.x` improper and `0.x` proper rules render the integral part, the fraction digits, decimal patterns and referenced fraction rule sets; a ruleset with no fraction rule is loud (`no fraction rule for … in … (x.x, 0.x or x.0)`). The napi addon builds against the Rust core 0.3.28; the 5,360-case oracle (`test_rbnf_fractions.ts`) pins the surface.

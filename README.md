@@ -30,6 +30,7 @@ engine API:
     list(["ISO", "IEC", "ITU"]);           // ISO, IEC, and ITU
     pluralCategory(1, "en-US");            // one
     calendarSymbols("en");                 // months / days / dayPeriods
+    calendarSymbols("en", "hebrew");       // non-gregorian calendar tables
     unitName("length-kilometer", "de");    // Kilometer
     unitPattern("length-kilometer", 3, "de");   // {0} Kilometer
     unitCompoundPattern("per", null, "de");     // {0} pro {1}

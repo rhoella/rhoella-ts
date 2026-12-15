@@ -117,6 +117,27 @@ const RELATIVE_DIRECTIONS: string[] = ["future", "past"];
 const UNIT_COMPOUNDS: string[] = ["per", "times", "power2", "power3"];
 const COUNTED_COMPOUNDS: string[] = ["power2", "power3"];
 const PLURAL_CATEGORIES: string[] = ["zero", "one", "two", "few", "many", "other"];
+/** The calendar ids the package bakes (rhoella/rhoella#169): gregorian
+ * plus the sixteen non-gregorian CLDR calendars. */
+export const CALENDARS: string[] = [
+  "gregorian",
+  "buddhist",
+  "chinese",
+  "coptic",
+  "dangi",
+  "ethiopic",
+  "ethiopic-amete-alem",
+  "hebrew",
+  "indian",
+  "islamic",
+  "islamic-civil",
+  "islamic-rgsa",
+  "islamic-tbla",
+  "islamic-umalqura",
+  "japanese",
+  "persian",
+  "roc",
+];
 
 export const Cldr = {
   /** The pinned CLDR release the package was baked from. */
@@ -142,13 +163,21 @@ export const Cldr = {
     return key !== null ? rules[key] ?? null : null;
   },
 
-  /** The gregorian calendar symbol tables for a locale (months, days,
-   * dayPeriods — wide/abbreviated contexts, CLDR keys). */
-  calendarSymbols(locale: string): Record<string, unknown> | null {
+  /** The symbol tables for a calendar in a locale (rhoella/rhoella#169):
+   * months, days, dayPeriods, quarters, eras — gregorian by default,
+   * plus the sixteen non-gregorian CLDR calendars. Null for a locale the
+   * package lacks; an unknown calendar name throws CldrError. */
+  calendarSymbols(locale: string, calendar = "gregorian"): Record<string, unknown> | null {
+    const name = String(calendar);
+    if (!CALENDARS.includes(name)) {
+      throw new CldrError(
+        `unknown calendar ${JSON.stringify(name)} (${CALENDARS.join(", ")})`,
+      );
+    }
     const key = resolve(locale, Cldr.calendarLocales());
     if (!key) return null;
     return (loadArtifact(`calendars/${key}.json`) as
-      Record<string, Record<string, unknown>>)["gregorian"];
+      Record<string, Record<string, unknown>>)[name] ?? null;
   },
 
   /** The per-locale CLDR delimiters (rhoella-cldr >= 0.2.7, rhoella#93):
