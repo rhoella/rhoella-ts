@@ -62,6 +62,7 @@ let displayNamesLocales: string[] | null = null;
 let unitLocalesCache: string[] | null = null;
 let currencyLocalesCache: string[] | null = null;
 let dateFormatLocalesCache: string[] | null = null;
+let dateIntervalsLocalesCache: string[] | null = null;
 let dateFieldLocalesCache: string[] | null = null;
 let listLocales: string[] | null = null;
 let rbnfLocales: string[] | null = null;
@@ -80,6 +81,7 @@ export function useCldrData(read: CldrReader | null): void {
   unitLocalesCache = null;
   currencyLocalesCache = null;
   dateFormatLocalesCache = null;
+  dateIntervalsLocalesCache = null;
   dateFieldLocalesCache = null;
   listLocales = null;
   rbnfLocales = null;
@@ -391,6 +393,60 @@ export const Cldr = {
       skeletons?: Record<string, string>;
     };
     return artifact.skeletons?.[skeleton] ?? null;
+  },
+
+  /** The date interval formats (cldr-dates-full's intervalFormats,
+   * rhoella/rhoella#166): the skeleton-keyed greatest-difference maps.
+   * Rhoella owns the PATTERNS — the {0}/{1} placeholders stay the
+   * host's to fill. null through the subtag ladder for a locale the
+   * package lacks and for a skeleton the artifact lacks (a lookup
+   * miss, not an error). */
+  dateIntervalPatterns(locale: string, skeleton: string): Record<string, string> | null {
+    const key = resolve(locale, Cldr.dateIntervalsLocales());
+    if (!key) return null;
+    const artifact = loadArtifact(`date-intervals/${key}.json`) as {
+      skeletons?: Record<string, Record<string, string>>;
+    };
+    return artifact.skeletons?.[skeleton] ?? null;
+  },
+
+  /** The interval pattern for two datetimes whose greatest difference
+   * is greatestDifference ("y"/"M"/"d"/"H"/"m"/"a"/…): the skeleton's
+   * pattern for that component, or the locale's intervalFormatFallback
+   * when the skeleton lacks the component (ICU's composition law).
+   * null for a locale or skeleton the package lacks, and when no
+   * fallback is prescribed. */
+  dateIntervalPattern(
+    locale: string,
+    skeleton: string,
+    greatestDifference: string,
+  ): string | null {
+    const key = resolve(locale, Cldr.dateIntervalsLocales());
+    if (!key) return null;
+    const artifact = loadArtifact(`date-intervals/${key}.json`) as {
+      skeletons?: Record<string, Record<string, string>>;
+      fallback?: string;
+    };
+    const patterns = artifact.skeletons?.[skeleton];
+    if (!patterns) return null;
+    return patterns[greatestDifference] ?? artifact.fallback ?? null;
+  },
+
+  /** The locale's intervalFormatFallback template ("{0} – {1}"). */
+  intervalFormatFallback(locale: string): string | null {
+    const key = resolve(locale, Cldr.dateIntervalsLocales());
+    if (!key) return null;
+    const artifact = loadArtifact(`date-intervals/${key}.json`) as {
+      fallback?: string;
+    };
+    return artifact.fallback ?? null;
+  },
+
+  dateIntervalsLocales(): string[] {
+    if (dateIntervalsLocalesCache === null) {
+      dateIntervalsLocalesCache = artifactLocaleKeys(/^date-intervals\/(.+)\.json$/);
+    }
+    return dateIntervalsLocalesCache;
   },
 
   dateFormatLocales(): string[] {

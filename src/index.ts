@@ -1683,6 +1683,60 @@ export function dateSkeleton(locale: string, skeleton: string): string | null {
   return Cldr.dateSkeleton(locale, skeleton);
 }
 
+/** The date interval formats (rhoella/rhoella#166): the skeleton's
+ * greatest-difference map ({"d": "MMM d – d, y", …}). null for a
+ * locale the package lacks (subtag ladder) or an unknown skeleton (a
+ * lookup miss, not an error). The {0}/{1} placeholders stay the
+ * host's to fill. */
+export function dateIntervalPatterns(
+  locale: string,
+  skeleton: string,
+): Record<string, string> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.dateIntervalPatterns];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, locale, skeleton) as string | null;
+    return raw === null || raw === undefined ? null : (JSON.parse(raw) as Record<string, string>);
+  }
+  return Cldr.dateIntervalPatterns(locale, skeleton);
+}
+
+/** The interval pattern for two datetimes whose greatest difference is
+ * greatestDifference ("y"/"M"/"d"/"H"/"m"/"a"/…): the skeleton's
+ * pattern for that component, or the locale's intervalFormatFallback
+ * when the skeleton lacks the component (ICU's composition law). null
+ * for a locale or skeleton the package lacks, and when no fallback is
+ * prescribed. */
+export function dateIntervalPattern(
+  locale: string,
+  skeleton: string,
+  greatestDifference: string,
+): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.dateIntervalPattern];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, locale, skeleton, greatestDifference) as string | null;
+  }
+  return Cldr.dateIntervalPattern(locale, skeleton, greatestDifference);
+}
+
+/** The locale's intervalFormatFallback template ("{0} – {1}"); null
+ * for a locale the package lacks. */
+export function intervalFormatFallback(locale: string): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.intervalFormatFallback];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, locale) as string | null;
+  }
+  return Cldr.intervalFormatFallback(locale);
+}
+
 /** The relative-date vocabulary (cldr-dates-full's fields): field
  * display names, the exact relatives, and the future/past relative-
  * time patterns. Rhoella owns the PATTERNS — a relative-time pattern's
