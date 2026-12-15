@@ -555,19 +555,53 @@ export const Cldr = {
   displayName(
     code: string,
     locale: string,
-    kind: "language" | "script" | "territory" | "languages" | "scripts" | "territories" = "language",
+    kind:
+      | "language" | "script" | "territory"
+      | "languages" | "scripts" | "territories"
+      | "key" | "keys" | "type" | "types" = "language",
   ): string | null {
     const table = {
       language: "languages", languages: "languages",
       script: "scripts", scripts: "scripts",
       territory: "territories", territories: "territories",
+      // The setting vocabulary (rhoella/rhoella#171).
+      key: "keys", keys: "keys", type: "types", types: "types",
     }[kind];
     if (!table) throw new CldrError(`unknown display-name kind ${JSON.stringify(kind)}`);
     const key = resolve(locale, Cldr.displayNameLocales());
     if (!key) return null;
-    const entries = (loadArtifact(`display-names/${key}.json`) as
-      Record<string, Record<string, string> | undefined>)[table];
+    const artifact = loadArtifact(`display-names/${key}.json`) as {
+      languages?: Record<string, string>;
+      scripts?: Record<string, string>;
+      territories?: Record<string, string>;
+      keys?: Record<string, string>;
+      types?: Record<string, Record<string, string>>;
+    };
+    if (table === "types") {
+      // A setting VALUE is addressed by its compound "key@value" code
+      // ("calendar@buddhist") — the types map is nested.
+      const at = code.indexOf("@");
+      if (at < 0) return null;
+      return artifact.types?.[code.slice(0, at)]?.[code.slice(at + 1)] ?? null;
+    }
+    const entries = artifact[table as "languages" | "scripts" | "territories" | "keys"];
     return entries?.[code] ?? null;
+  },
+
+  /** The code pattern for a display-name kind ("Language: {0}" /
+   * "Script: {0}" / "Region: {0}" — the {0} stays the host's to fill;
+   * rhoella/rhoella#171). Null for a locale the package lacks; loud for
+   * an unknown kind. */
+  codePattern(kind: string, locale: string): string | null {
+    if (!["language", "script", "territory"].includes(kind)) {
+      throw new CldrError(`unknown code pattern kind ${JSON.stringify(kind)} (language, script, territory)`);
+    }
+    const key = resolve(locale, Cldr.displayNameLocales());
+    if (!key) return null;
+    const artifact = loadArtifact(`display-names/${key}.json`) as {
+      code_patterns?: Record<string, string>;
+    };
+    return artifact.code_patterns?.[kind] ?? null;
   },
 
   /** The baked listPattern tables ({locale => {"types" => …}}) —

@@ -236,6 +236,11 @@ pub fn display_name(code: String, locale: String, kind: String) -> napi::Result<
 }
 
 #[napi]
+pub fn cldr_code_pattern(kind: String, locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::code_pattern(&kind, &locale).map_err(cldr_error)
+}
+
+#[napi]
 pub fn spellout(number: i64, locale: String, ruleset: String) -> napi::Result<String> {
   rhoella::spellout(number as i128, &locale, &ruleset).map_err(cldr_error)
 }

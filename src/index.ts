@@ -1876,6 +1876,21 @@ export function displayName(
   return Cldr.displayName(code, locale, kind);
 }
 
+/** The code pattern for a display-name kind (rhoella/rhoella#171):
+ * "Language: {0}" / "Script: {0}" / "Region: {0}" — the {0} stays the
+ * host's to fill. Null for a locale the package lacks; CldrError for
+ * an unknown kind. */
+export function codePattern(kind: string, locale = "en-US"): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.codePattern];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, kind, locale) as string | null;
+  }
+  return Cldr.codePattern(kind, locale);
+}
+
 /** The unit vocabulary (the units-domain model): the localized display
  * names, per-count patterns and compound patterns a renderer needs to
  * localize a measurement — the number itself renders on the host
