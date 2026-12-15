@@ -56,6 +56,11 @@ for (const locale of ["en", "fr", "de", "ja"]) {
     Rhoella.calendarSymbols(locale),
     `calendar ${locale}`,
   );
+  assert.deepEqual(
+    JSON.parse((addon.calendarSymbols as (...a: unknown[]) => string)(locale, "hebrew")),
+    Rhoella.calendarSymbols(locale, "hebrew"),
+    `calendar hebrew ${locale}`,
+  );
   assert.equal(
     (addon.displayName as (...a: unknown[]) => string)( "de", locale, "language"),
     Rhoella.displayName("de", locale),

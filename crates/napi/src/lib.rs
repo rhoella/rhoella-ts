@@ -198,8 +198,14 @@ pub fn plural_category(number: String, locale: String, plural_type: String) -> n
 }
 
 #[napi]
-pub fn calendar_symbols(locale: String) -> napi::Result<Option<String>> {
-  rhoella::cldr_data::calendar_symbols(&locale).map(json_option).map_err(cldr_error)
+pub fn calendar_symbols(
+  locale: String,
+  calendar: Option<String>,
+) -> napi::Result<Option<String>> {
+  let calendar = calendar.unwrap_or_else(|| "gregorian".to_string());
+  rhoella::cldr_data::calendar_symbols_in(&locale, &calendar)
+    .map(json_option)
+    .map_err(cldr_error)
 }
 
 #[napi]

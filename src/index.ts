@@ -1856,12 +1856,21 @@ export function rbnfRulesets(locale: string): { roles: Record<string, string | n
   return Cldr.rbnfRulesets(locale);
 }
 
-/** The gregorian calendar symbol tables for a locale: months, days,
- * dayPeriods — wide/abbreviated contexts under their CLDR keys. */
-export function calendarSymbols(locale: string): Record<string, unknown> | null {
+/** The symbol tables for a calendar in a locale (rhoella/rhoella#169):
+ * months, days, dayPeriods, quarters, eras — gregorian by default, plus
+ * the sixteen non-gregorian CLDR calendars. Null for a locale the
+ * package lacks; an unknown calendar name throws CldrError. */
+export function calendarSymbols(
+  locale: string,
+  calendar = "gregorian",
+): Record<string, unknown> | null {
   const native = nativeCldr();
-  if (native) return nativeJson(nativeCldrCall(native.calendarSymbols, locale) as string | null) as Record<string, unknown> | null;
-  return Cldr.calendarSymbols(locale);
+  if (native) {
+    return nativeJson(
+      nativeCldrCall(native.calendarSymbols, locale, calendar) as string | null,
+    ) as Record<string, unknown> | null;
+  }
+  return Cldr.calendarSymbols(locale, calendar);
 }
 
 /** The per-locale CLDR delimiters (rhoella-cldr >= 0.2.7, rhoella#93):
