@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.24](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.24) — 2026-12-15
+
+The date interval formats (rhoella/rhoella#166): `dateIntervalPatterns(locale, skeleton)`, `dateIntervalPattern(locale, skeleton, greatestDifference)` (a difference the skeleton lacks resolves to the locale's `intervalFormatFallback`), and `intervalFormatFallback(locale)` — the pure reader over the bundled fixture (synced to rhoella-cldr v0.2.12, 935 artifacts) and the napi exports through the Rust core 0.3.24, both pinned by the 1,692-case oracle (`test_date_intervals.ts`).
+
 ## [v0.3.23](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.23) — 2026-12-14
 
 Exposes `punctuationResolve(locale, script?, region?)` and `punctuationMetadata(locale, script?, region?)` (rhoella/rhoella#162): silent-null structural identity resolution over the bundled profiles — the tag's own script/country win, then the region argument (bare ISO 3166-1 / UN M.49 code or a full tag), then a bare script argument; a single country-agnostic candidate resolves whether or not a script was stated; ambiguous and script-crossing tags return `null` without raising or warning.

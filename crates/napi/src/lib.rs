@@ -136,6 +136,31 @@ pub fn cldr_date_skeleton(locale: String, skeleton: String) -> napi::Result<Opti
 }
 
 #[napi]
+pub fn cldr_date_interval_patterns(
+  locale: String,
+  skeleton: String,
+) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::date_interval_patterns(&locale, &skeleton)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_date_interval_pattern(
+  locale: String,
+  skeleton: String,
+  greatest_difference: String,
+) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::date_interval_pattern(&locale, &skeleton, &greatest_difference)
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_interval_format_fallback(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::interval_format_fallback(&locale).map_err(cldr_error)
+}
+
+#[napi]
 pub fn cldr_rbnf_rulesets(locale: String) -> napi::Result<String> {
   rhoella::cldr_data::rbnf_rulesets(&locale)
     .map(|value| value.to_string())
