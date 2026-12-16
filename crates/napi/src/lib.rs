@@ -257,6 +257,20 @@ pub fn cldr_currency_fraction(code: String) -> napi::Result<String> {
 }
 
 #[napi]
+pub fn cldr_calendar_preference(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::calendar_preference(&locale)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_time_data(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::time_data(&locale)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
 pub fn calendar_symbols(
   locale: String,
   calendar: Option<String>,

@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.34](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.34) — 2026-12-17
+
+The supplemental calendar vocabulary (rhoella/rhoella#196): `calendarPreference(locale = "en-US")` reads the territory's ordered list of commonly used CLDR calendars, and `timeData(locale = "en-US")` reads the hour-cycle preference record — `preferred` (the `j` symbol's hour cycle) and `allowed` (the tokens in preference order). Null for a locale the package lacks. Fixture to rhoella-cldr v0.2.21; the napi addon through the Rust core 0.3.34; the 210-case oracle (`test_calendar_supplemental.ts`) pins the surfaces.
+
 ## [v0.3.33](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.33) — 2026-12-16
 
 The currency fraction metadata (rhoella/rhoella#193): `currencyFraction(code)` reads the resolved fraction record for a currency — `digits`, `rounding`, `cash_digits`, `cash_rounding` (TR35's defaults applied: the cash fields fall to the regular values). A code the table does not list falls to the default record (digits 2, rounding 0); never null. Fixture to rhoella-cldr v0.2.20; the napi addon through the Rust core 0.3.33; the 82-case oracle (`test_currency_fractions.ts`) pins the surface.
