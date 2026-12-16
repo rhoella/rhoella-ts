@@ -20,6 +20,7 @@ engine API:
 
     import {
       spellout, ordinal, list, pluralCategory, pluralRange, calendarSymbols,
+      weekData,
       unitName, unitPattern, unitCompoundPattern, rbnfRulesets,
       currencyName, currencySymbol, currencyPattern, datePattern, dateSkeleton,
       dateFieldName, relativeDate, relativeTimePattern,
@@ -30,6 +31,7 @@ engine API:
     list(["ISO", "IEC", "ITU"]);           // ISO, IEC, and ITU
     pluralCategory(1, "en-US");            // one
     pluralRange(1, 2, "ru");               // few — 1–2 дня (plural ranges)
+    weekData("en-GB").first_day;           // mon — the week starts Monday (week data)
     calendarSymbols("en");                 // months / days / dayPeriods
     calendarSymbols("en", "hebrew");       // non-gregorian calendar tables
     timeZoneName("America/New_York");      // Eastern Time (time zone names)

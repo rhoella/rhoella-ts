@@ -2174,6 +2174,24 @@ export function pluralRange(
   return Cldr.pluralRange(start, end, locale);
 }
 
+/** The week vocabulary for a locale (rhoella/rhoella#190): the
+ * resolved weekData record — region, first_day, min_days,
+ * weekend_start, weekend_end and week_of_preference. Null for a locale
+ * the package lacks. */
+export function weekData(locale = "en-US"): Record<string, unknown> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.weekData];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, locale) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, unknown>);
+  }
+  return Cldr.weekData(locale);
+}
+
 /** Join already-localized items with the locale's baked listPattern
  * (the host localizes; rhoella only joins). */
 export function list(

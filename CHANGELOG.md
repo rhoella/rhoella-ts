@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.32](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.32) — 2026-12-16
+
+The week data vocabulary (rhoella/rhoella#190): `weekData(locale = "en-US")` reads the resolved weekData record for a locale — `region` (the explicit region subtag, else the likelySubtags region, else `001`), `first_day`, `min_days`, `weekend_start`, `weekend_end` (the territory tables over the `001` defaults) and `week_of_preference` (the language-keyed designation order). Null for a locale the package lacks. Fixture to rhoella-cldr v0.2.19; the napi addon through the Rust core 0.3.32; the 105-case oracle (`test_week_data.ts`) pins the surface.
+
 ## [v0.3.31](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.31) — 2026-12-16
 
 The plural ranges vocabulary (rhoella/rhoella#187): `pluralRange(start, end, locale = "en-US")` reads the TR35 plural-ranges table — a <start, end> plural-category pair maps to the category of the range ("1–2 days": one+other → other in en; ru one+few → few). Each of start/end is a number (the category derives through the plural rules) or a category name; a pair the table omits — or a locale the table lacks — falls to the TR35 default: the end category. Never null; an unknown category name throws `CldrError`. Fixture to rhoella-cldr v0.2.18; the napi addon through the Rust core 0.3.31; the 4,932-case oracle (`test_plural_ranges.ts`) pins the surface.

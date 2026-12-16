@@ -187,6 +187,19 @@ export const Cldr = {
     return record?.[`${startCategory}+${endCategory}`] ?? endCategory;
   },
 
+  /** The week vocabulary for a locale (rhoella/rhoella#190): the
+   * resolved weekData record — region, first_day, min_days,
+   * weekend_start, weekend_end and week_of_preference — through the
+   * locale ladder. Null for a locale the package lacks. */
+  weekData(locale = "en-US"): Record<string, unknown> | null {
+    const artifact = loadArtifact("week-data.json") as {
+      locales?: Record<string, Record<string, unknown>>;
+    };
+    const locales = artifact.locales ?? {};
+    const key = resolve(locale, Object.keys(locales));
+    return key !== null ? locales[key] ?? null : null;
+  },
+
   /** The symbol tables for a calendar in a locale (rhoella/rhoella#169):
    * months, days, dayPeriods, quarters, eras — gregorian by default,
    * plus the sixteen non-gregorian CLDR calendars. Null for a locale the
