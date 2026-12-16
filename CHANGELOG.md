@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.30](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.30) — 2026-12-16
+
+The time zone names vocabulary (rhoella/rhoella#184): `timeZoneName(zone, locale = "en-US", width = "long", kind = "generic")` — the zone's own table name when the locale carries one (CLDR 49: Etc/UTC), else the name of the zone's current metazone; `timeZoneExemplarCity(zone, locale?)`; `metazoneName(metazone, locale?, width?, kind?)`; `timeZoneFormats(locale?)` (the eight format templates); and `timeZoneMetazone(zone)` (the derived current zone → metazone map, 415 zones). Widths `long`/`short`, kinds `generic`/`standard`/`daylight`; an unknown width or kind throws `CldrError`, an unknown zone/locale/metazone stays null. Fixture to rhoella-cldr v0.2.17; the napi addon through the Rust core 0.3.30; the 8,197-case oracle (`test_time_zones.ts`) pins the surface.
+
 ## [v0.3.29](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.29) — 2026-12-16
 
 The non-gregorian calendars (rhoella/rhoella#169): `calendarSymbols(locale, calendar = "gregorian")` reads any of the seventeen baked CLDR calendars — gregorian plus the sixteen non-gregorian calendars (`buddhist`, `chinese`, `coptic`, `dangi`, `ethiopic`, `ethiopic-amete-alem`, `hebrew`, `indian`, `islamic`, `islamic-civil`, `islamic-rgsa`, `islamic-tbla`, `islamic-umalqura`, `japanese`, `persian`, `roc`) — each a months/days/dayPeriods/quarters/eras table; the default stays gregorian. An unknown calendar name throws `CldrError` (`unknown calendar "mayan" (gregorian, …)`); a locale the package lacks stays null. Fixture to rhoella-cldr v0.2.16; the napi addon through the Rust core 0.3.29; the 1,836-case oracle (`test_calendar.ts`) pins the surface.
