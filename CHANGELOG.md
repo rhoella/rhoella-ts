@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.31](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.31) — 2026-12-16
+
+The plural ranges vocabulary (rhoella/rhoella#187): `pluralRange(start, end, locale = "en-US")` reads the TR35 plural-ranges table — a <start, end> plural-category pair maps to the category of the range ("1–2 days": one+other → other in en; ru one+few → few). Each of start/end is a number (the category derives through the plural rules) or a category name; a pair the table omits — or a locale the table lacks — falls to the TR35 default: the end category. Never null; an unknown category name throws `CldrError`. Fixture to rhoella-cldr v0.2.18; the napi addon through the Rust core 0.3.31; the 4,932-case oracle (`test_plural_ranges.ts`) pins the surface.
+
 ## [v0.3.30](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.30) — 2026-12-16
 
 The time zone names vocabulary (rhoella/rhoella#184): `timeZoneName(zone, locale = "en-US", width = "long", kind = "generic")` — the zone's own table name when the locale carries one (CLDR 49: Etc/UTC), else the name of the zone's current metazone; `timeZoneExemplarCity(zone, locale?)`; `metazoneName(metazone, locale?, width?, kind?)`; `timeZoneFormats(locale?)` (the eight format templates); and `timeZoneMetazone(zone)` (the derived current zone → metazone map, 415 zones). Widths `long`/`short`, kinds `generic`/`standard`/`daylight`; an unknown width or kind throws `CldrError`, an unknown zone/locale/metazone stays null. Fixture to rhoella-cldr v0.2.17; the napi addon through the Rust core 0.3.30; the 8,197-case oracle (`test_time_zones.ts`) pins the surface.

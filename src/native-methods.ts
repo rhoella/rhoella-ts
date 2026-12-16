@@ -37,4 +37,5 @@ export const NATIVE_CLDR_METHODS = {
   metazoneName: "cldrMetazoneName",
   timeZoneFormats: "cldrTimeZoneFormats",
   timeZoneMetazone: "cldrTimeZoneMetazone",
+  pluralRange: "cldrPluralRange",
 } as const;

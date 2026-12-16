@@ -19,7 +19,7 @@ evaluator, the SPELLOUT/ORDINAL/LIST/NUMBER default registry and the
 engine API:
 
     import {
-      spellout, ordinal, list, pluralCategory, calendarSymbols,
+      spellout, ordinal, list, pluralCategory, pluralRange, calendarSymbols,
       unitName, unitPattern, unitCompoundPattern, rbnfRulesets,
       currencyName, currencySymbol, currencyPattern, datePattern, dateSkeleton,
       dateFieldName, relativeDate, relativeTimePattern,
@@ -29,6 +29,7 @@ engine API:
     ordinal(1);                            // first
     list(["ISO", "IEC", "ITU"]);           // ISO, IEC, and ITU
     pluralCategory(1, "en-US");            // one
+    pluralRange(1, 2, "ru");               // few — 1–2 дня (plural ranges)
     calendarSymbols("en");                 // months / days / dayPeriods
     calendarSymbols("en", "hebrew");       // non-gregorian calendar tables
     timeZoneName("America/New_York");      // Eastern Time (time zone names)

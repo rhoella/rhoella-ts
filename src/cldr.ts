@@ -169,6 +169,24 @@ export const Cldr = {
     return key !== null ? rules[key] ?? null : null;
   },
 
+  /** The CLDR plural category for a range (rhoella/rhoella#187): the
+   * TR35 plural-ranges table maps a <start, end> plural-category pair
+   * to the category of the range. Each of start/end is a number (the
+   * category derives through the plural rules) or a category name; a
+   * pair the table omits — or a locale the table does not carry —
+   * falls to the TR35 default: the end category. */
+  pluralRange(start: string | number, end: string | number, locale = "en-US"): string {
+    const startCategory = Cldr.countCategory(start, locale);
+    const endCategory = Cldr.countCategory(end, locale);
+    const artifact = loadArtifact("plural-ranges.json") as {
+      locales?: Record<string, Record<string, string>>;
+    };
+    const locales = artifact.locales ?? {};
+    const key = resolve(locale, Object.keys(locales));
+    const record = key !== null ? locales[key] : undefined;
+    return record?.[`${startCategory}+${endCategory}`] ?? endCategory;
+  },
+
   /** The symbol tables for a calendar in a locale (rhoella/rhoella#169):
    * months, days, dayPeriods, quarters, eras — gregorian by default,
    * plus the sixteen non-gregorian CLDR calendars. Null for a locale the
@@ -305,7 +323,7 @@ export const Cldr = {
   ): string | null {
     const entry = Cldr.unitEntry(unit, locale, form);
     if (!entry) return null;
-    const category = Cldr.unitCategory(count, locale);
+    const category = Cldr.countCategory(count, locale);
     const patterns = (entry as { patterns?: Record<string, string> }).patterns ?? {};
     const pattern = patterns[category] ?? patterns.other;
     if (pattern === undefined) {
@@ -345,7 +363,7 @@ export const Cldr = {
       );
     }
     if (count === null) return (table[compound] as string | undefined) ?? null;
-    const category = Cldr.unitCategory(count, locale);
+    const category = Cldr.countCategory(count, locale);
     const counts = table[`${compound}_counts`] as Record<string, string> | undefined;
     return counts?.[category] ?? counts?.other ?? (table[compound] as string | undefined) ?? null;
   },
@@ -454,7 +472,7 @@ export const Cldr = {
   /** A count is a NUMBER (numeric — the category derives through the
    * package's rules) or a CATEGORY name a host that already knows it
    * passes directly. */
-  unitCategory(count: string | number, locale: string): string {
+  countCategory(count: string | number, locale: string): string {
     const name = String(count);
     if (/^-?(?:\d+(?:\.\d+)?|\d+\.\d*)$/.test(name.trim()) && name.trim() !== "") {
       return PluralRules.category(name.trim(), locale);
@@ -493,7 +511,7 @@ export const Cldr = {
   currencyPattern(code: string, count: string | number, locale: string): string | null {
     const entry = Cldr.currencyEntry(code, locale);
     if (!entry) return null;
-    const category = Cldr.unitCategory(count, locale);
+    const category = Cldr.countCategory(count, locale);
     const patterns = (entry as { patterns?: Record<string, string> }).patterns ?? {};
     const pattern = patterns[category] ?? patterns.other;
     if (pattern === undefined) {
@@ -683,7 +701,7 @@ export const Cldr = {
     }
     const entry = Cldr.dateFieldEntry(field, locale);
     if (!entry) return null;
-    const category = Cldr.unitCategory(count, locale);
+    const category = Cldr.countCategory(count, locale);
     const key = Cldr.dateFieldLocale(locale);
     const table = ((entry as {
       relativeTime?: Record<string, Record<string, string>>;
