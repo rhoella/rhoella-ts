@@ -161,6 +161,46 @@ pub fn cldr_interval_format_fallback(locale: String) -> napi::Result<Option<Stri
 }
 
 #[napi]
+pub fn cldr_time_zone_name(
+  zone: String,
+  locale: String,
+  width: String,
+  kind: String,
+) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::time_zone_name(&zone, &locale, &width, &kind).map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_time_zone_exemplar_city(
+  zone: String,
+  locale: String,
+) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::time_zone_exemplar_city(&zone, &locale).map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_metazone_name(
+  metazone: String,
+  locale: String,
+  width: String,
+  kind: String,
+) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::metazone_name(&metazone, &locale, &width, &kind).map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_time_zone_formats(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::time_zone_formats(&locale)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_time_zone_metazone(zone: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::time_zone_metazone(&zone).map_err(cldr_error)
+}
+
+#[napi]
 pub fn cldr_rbnf_rulesets(locale: String) -> napi::Result<String> {
   rhoella::cldr_data::rbnf_rulesets(&locale)
     .map(|value| value.to_string())

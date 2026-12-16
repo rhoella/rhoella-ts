@@ -57,6 +57,7 @@ let reader: CldrReader | null = null;
 let manifest: Manifest | null = null;
 const artifacts = new Map<string, unknown>();
 let calendarLocales: string[] | null = null;
+let timeZoneLocalesCache: string[] | null = null;
 let delimiterLocales: string[] | null = null;
 let displayNamesLocales: string[] | null = null;
 let unitLocalesCache: string[] | null = null;
@@ -76,6 +77,7 @@ export function useCldrData(read: CldrReader | null): void {
   manifest = null;
   artifacts.clear();
   calendarLocales = null;
+  timeZoneLocalesCache = null;
   delimiterLocales = null;
   displayNamesLocales = null;
   unitLocalesCache = null;
@@ -139,6 +141,10 @@ export const CALENDARS: string[] = [
   "roc",
 ];
 
+/** The time-zone name widths and kinds the package bakes (rhoella/rhoella#184). */
+export const TIME_ZONE_WIDTHS: string[] = ["long", "short"];
+export const TIME_ZONE_KINDS: string[] = ["generic", "standard", "daylight"];
+
 export const Cldr = {
   /** The pinned CLDR release the package was baked from. */
   release(): string {
@@ -178,6 +184,86 @@ export const Cldr = {
     if (!key) return null;
     return (loadArtifact(`calendars/${key}.json`) as
       Record<string, Record<string, unknown>>)[name] ?? null;
+  },
+
+  /** The localized name for a time zone (rhoella/rhoella#184): the
+   * zone's own table name when the locale carries one (CLDR 49:
+   * Etc/UTC), else the name of the zone's current metazone. Null for a
+   * zone or locale the package lacks; an unknown width or kind throws
+   * CldrError. */
+  timeZoneName(
+    zone: string,
+    locale = "en-US",
+    width = "long",
+    kind = "generic",
+  ): string | null {
+    const [w, k] = timeZoneWidthKind(width, kind);
+    const key = resolve(locale, Cldr.timeZoneLocales());
+    if (!key) return null;
+    const record = loadArtifact(`time-zones/${key}.json`) as {
+      zones?: Record<string, Record<string, Record<string, string>>>;
+      metazones?: Record<string, Record<string, Record<string, string>>>;
+    };
+    const own = record.zones?.[zone]?.[w]?.[k];
+    if (own) return own;
+    const metazone = Cldr.timeZoneMetazone(zone);
+    if (metazone === null) return null;
+    return record.metazones?.[metazone]?.[w]?.[k] ?? null;
+  },
+
+  /** The locale's exemplar city for a time zone (rhoella/rhoella#184). */
+  timeZoneExemplarCity(zone: string, locale = "en-US"): string | null {
+    const key = resolve(locale, Cldr.timeZoneLocales());
+    if (!key) return null;
+    const artifact = loadArtifact(`time-zones/${key}.json`) as {
+      zones?: Record<string, Record<string, string>>;
+    };
+    return artifact.zones?.[zone]?.["exemplar_city"] ?? null;
+  },
+
+  /** The localized name of a CLDR metazone (rhoella/rhoella#184). */
+  metazoneName(
+    metazone: string,
+    locale = "en-US",
+    width = "long",
+    kind = "generic",
+  ): string | null {
+    const [w, k] = timeZoneWidthKind(width, kind);
+    const key = resolve(locale, Cldr.timeZoneLocales());
+    if (!key) return null;
+    const artifact = loadArtifact(`time-zones/${key}.json`) as {
+      metazones?: Record<string, Record<string, Record<string, string>>>;
+    };
+    return artifact.metazones?.[metazone]?.[w]?.[k] ?? null;
+  },
+
+  /** The locale's time zone format templates (rhoella/rhoella#184). */
+  timeZoneFormats(locale = "en-US"): Record<string, string> | null {
+    const key = resolve(locale, Cldr.timeZoneLocales());
+    if (!key) return null;
+    const artifact = loadArtifact(`time-zones/${key}.json`) as {
+      formats?: Record<string, string>;
+    };
+    return artifact.formats ?? null;
+  },
+
+  /** The current metazone of a time zone (rhoella/rhoella#184): the
+   * derived zone → metazone map. Null for a zone the package does not
+   * map. */
+  timeZoneMetazone(zone: string): string | null {
+    const artifact = loadArtifact("time-zone-metazones.json") as {
+      metazones?: Record<string, string>;
+    };
+    return artifact.metazones?.[zone] ?? null;
+  },
+
+  timeZoneLocales(): string[] {
+    if (timeZoneLocalesCache === null) {
+      timeZoneLocalesCache = artifactLocaleKeys(/^time-zones\/(.+)\.json$/).filter(
+        (key) => key !== "manifest",
+      );
+    }
+    return timeZoneLocalesCache;
   },
 
   /** The per-locale CLDR delimiters (rhoella-cldr >= 0.2.7, rhoella#93):
@@ -905,6 +991,20 @@ function artifactLocaleKeys(pattern: RegExp): string[] {
     if (m) keys.push(m[1]);
   }
   return keys;
+}
+
+function timeZoneWidthKind(width: string, kind: string): [string, string] {
+  const w = String(width);
+  if (!TIME_ZONE_WIDTHS.includes(w)) {
+    throw new CldrError(`unknown time zone width ${JSON.stringify(w)} (long, short)`);
+  }
+  const k = String(kind);
+  if (!TIME_ZONE_KINDS.includes(k)) {
+    throw new CldrError(
+      `unknown time zone kind ${JSON.stringify(k)} (generic, standard, daylight)`,
+    );
+  }
+  return [w, k];
 }
 
 /** ListPattern composition (CLDR): two items use the "2" pair

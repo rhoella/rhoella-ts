@@ -32,4 +32,9 @@ export const NATIVE_CLDR_METHODS = {
   durationPattern: "cldrDurationPattern",
   coordinateUnitName: "cldrCoordinateUnitName",
   coordinateUnitPattern: "cldrCoordinateUnitPattern",
+  timeZoneName: "cldrTimeZoneName",
+  timeZoneExemplarCity: "cldrTimeZoneExemplarCity",
+  metazoneName: "cldrMetazoneName",
+  timeZoneFormats: "cldrTimeZoneFormats",
+  timeZoneMetazone: "cldrTimeZoneMetazone",
 } as const;

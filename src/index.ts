@@ -1873,6 +1873,84 @@ export function calendarSymbols(
   return Cldr.calendarSymbols(locale, calendar);
 }
 
+/** The localized name for a time zone (rhoella/rhoella#184): the zone's
+ * own table name when the locale carries one (CLDR 49: Etc/UTC), else
+ * the name of the zone's current metazone. Null for a zone or locale
+ * the package lacks; an unknown width or kind throws CldrError. */
+export function timeZoneName(
+  zone: string,
+  locale = "en-US",
+  width = "long",
+  kind = "generic",
+): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.timeZoneName];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, zone, locale, width, kind) as string | null;
+  }
+  return Cldr.timeZoneName(zone, locale, width, kind);
+}
+
+/** The locale's exemplar city for a time zone (rhoella/rhoella#184). */
+export function timeZoneExemplarCity(zone: string, locale = "en-US"): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.timeZoneExemplarCity];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, zone, locale) as string | null;
+  }
+  return Cldr.timeZoneExemplarCity(zone, locale);
+}
+
+/** The localized name of a CLDR metazone (rhoella/rhoella#184). */
+export function metazoneName(
+  metazone: string,
+  locale = "en-US",
+  width = "long",
+  kind = "generic",
+): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.metazoneName];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, metazone, locale, width, kind) as string | null;
+  }
+  return Cldr.metazoneName(metazone, locale, width, kind);
+}
+
+/** The locale's time zone format templates (rhoella/rhoella#184). */
+export function timeZoneFormats(locale = "en-US"): Record<string, string> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.timeZoneFormats];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, locale) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, string>);
+  }
+  return Cldr.timeZoneFormats(locale);
+}
+
+/** The current metazone of a time zone (rhoella/rhoella#184): the
+ * derived zone → metazone map. Null for a zone the package does not
+ * map. */
+export function timeZoneMetazone(zone: string): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.timeZoneMetazone];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, zone) as string | null;
+  }
+  return Cldr.timeZoneMetazone(zone);
+}
+
 /** The per-locale CLDR delimiters (rhoella-cldr >= 0.2.7, rhoella#93):
  * quotation_start/end and alternate_quotation_start/end — the
  * punctuation profiles' quotes basis. Null for locales the package
