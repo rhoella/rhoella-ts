@@ -250,6 +250,13 @@ pub fn cldr_week_data(locale: String) -> napi::Result<Option<String>> {
 }
 
 #[napi]
+pub fn cldr_currency_fraction(code: String) -> napi::Result<String> {
+  rhoella::cldr_data::currency_fraction(&code)
+    .map(|value| value.to_string())
+    .map_err(cldr_error)
+}
+
+#[napi]
 pub fn calendar_symbols(
   locale: String,
   calendar: Option<String>,

@@ -200,6 +200,18 @@ export const Cldr = {
     return key !== null ? locales[key] ?? null : null;
   },
 
+  /** The currency fraction metadata for a code (rhoella/rhoella#193): the
+   * resolved record — digits, rounding, cash_digits, cash_rounding — from
+   * the global currency-fractions.json table; a code the table does not
+   * list falls to the default record (the TR35 default rule). */
+  currencyFraction(code: string): Record<string, number> {
+    const artifact = loadArtifact("currency-fractions.json") as {
+      default: Record<string, number>;
+      fractions: Record<string, Record<string, number>>;
+    };
+    return artifact.fractions[code] ?? artifact.default;
+  },
+
   /** The symbol tables for a calendar in a locale (rhoella/rhoella#169):
    * months, days, dayPeriods, quarters, eras — gregorian by default,
    * plus the sixteen non-gregorian CLDR calendars. Null for a locale the

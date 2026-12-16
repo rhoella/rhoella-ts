@@ -2192,6 +2192,23 @@ export function weekData(locale = "en-US"): Record<string, unknown> | null {
   return Cldr.weekData(locale);
 }
 
+/** The currency fraction metadata for a code (rhoella/rhoella#193): the
+ * resolved record — digits, rounding, cash_digits, cash_rounding. A code
+ * the table does not list falls to the default record; never null. */
+export function currencyFraction(code: string): Record<string, number> {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.currencyFraction];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, code) as string | null;
+    return raw === null || raw === undefined
+      ? {}
+      : (JSON.parse(raw) as Record<string, number>);
+  }
+  return Cldr.currencyFraction(code);
+}
+
 /** Join already-localized items with the locale's baked listPattern
  * (the host localizes; rhoella only joins). */
 export function list(
