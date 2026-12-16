@@ -204,9 +204,9 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "rhoella"
-version = "0.3.31"
+version = "0.3.32"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7dd6f09c5e7c04a2093e57a5296bb76b7c09cab606f221554c79a8afc064b9f9"
+checksum = "a715636370f734c71b6782edbf9756179269707944b252f1d158d4f707a5209c"
 dependencies = [
  "serde",
  "serde_json",

@@ -243,6 +243,13 @@ pub fn cldr_plural_range(start: String, end: String, locale: String) -> napi::Re
 }
 
 #[napi]
+pub fn cldr_week_data(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::week_data(&locale)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
 pub fn calendar_symbols(
   locale: String,
   calendar: Option<String>,
