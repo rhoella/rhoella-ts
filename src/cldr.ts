@@ -212,6 +212,31 @@ export const Cldr = {
     return artifact.fractions[code] ?? artifact.default;
   },
 
+  /** The calendar preference list for a locale (rhoella/rhoella#196): the
+   * territory's ordered list of commonly used CLDR calendars. Null for a
+   * locale the package lacks. */
+  calendarPreference(locale = "en-US"): string[] | null {
+    const artifact = loadArtifact("calendar-preferences.json") as {
+      locales?: Record<string, string[]>;
+    };
+    const locales = artifact.locales ?? {};
+    const key = resolve(locale, Object.keys(locales));
+    return key !== null ? locales[key] ?? null : null;
+  },
+
+  /** The hour-cycle preference record for a locale (rhoella/rhoella#196):
+   * {preferred, allowed} — the hour cycle the 'j' skeleton symbol selects
+   * and the allowed tokens in preference order. Null for a locale the
+   * package lacks. */
+  timeData(locale = "en-US"): Record<string, unknown> | null {
+    const artifact = loadArtifact("time-data.json") as {
+      locales?: Record<string, Record<string, unknown>>;
+    };
+    const locales = artifact.locales ?? {};
+    const key = resolve(locale, Object.keys(locales));
+    return key !== null ? locales[key] ?? null : null;
+  },
+
   /** The symbol tables for a calendar in a locale (rhoella/rhoella#169):
    * months, days, dayPeriods, quarters, eras — gregorian by default,
    * plus the sixteen non-gregorian CLDR calendars. Null for a locale the

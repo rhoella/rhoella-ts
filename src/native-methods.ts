@@ -40,4 +40,6 @@ export const NATIVE_CLDR_METHODS = {
   pluralRange: "cldrPluralRange",
   weekData: "cldrWeekData",
   currencyFraction: "cldrCurrencyFraction",
+  calendarPreference: "cldrCalendarPreference",
+  timeData: "cldrTimeData",
 } as const;

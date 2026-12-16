@@ -20,7 +20,7 @@ engine API:
 
     import {
       spellout, ordinal, list, pluralCategory, pluralRange, calendarSymbols,
-      weekData, currencyFraction,
+      weekData, currencyFraction, calendarPreference, timeData,
       unitName, unitPattern, unitCompoundPattern, rbnfRulesets,
       currencyName, currencySymbol, currencyPattern, datePattern, dateSkeleton,
       dateFieldName, relativeDate, relativeTimePattern,
@@ -33,6 +33,8 @@ engine API:
     pluralRange(1, 2, "ru");               // few — 1–2 дня (plural ranges)
     weekData("en-GB").first_day;           // mon — the week starts Monday (week data)
     currencyFraction("JPY").digits;        // 0 — zero fraction digits (currency fractions)
+    calendarPreference("ja");              // ["gregorian", "japanese"] (calendar preference)
+    timeData("en").preferred;              // "h" — the 12-hour cycle (time data)
     calendarSymbols("en");                 // months / days / dayPeriods
     calendarSymbols("en", "hebrew");       // non-gregorian calendar tables
     timeZoneName("America/New_York");      // Eastern Time (time zone names)

@@ -2209,6 +2209,37 @@ export function currencyFraction(code: string): Record<string, number> {
   return Cldr.currencyFraction(code);
 }
 
+/** The calendar preference list for a locale (rhoella/rhoella#196): the
+ * territory's ordered list of commonly used CLDR calendars. Null for a
+ * locale the package lacks. */
+export function calendarPreference(locale = "en-US"): string[] | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.calendarPreference];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, locale) as string | null;
+    return raw === null || raw === undefined ? null : (JSON.parse(raw) as string[]);
+  }
+  return Cldr.calendarPreference(locale);
+}
+
+/** The hour-cycle preference record for a locale (rhoella/rhoella#196):
+ * {preferred, allowed}. Null for a locale the package lacks. */
+export function timeData(locale = "en-US"): Record<string, unknown> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.timeData];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, locale) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, unknown>);
+  }
+  return Cldr.timeData(locale);
+}
+
 /** Join already-localized items with the locale's baked listPattern
  * (the host localizes; rhoella only joins). */
 export function list(
