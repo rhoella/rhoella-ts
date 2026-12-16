@@ -2154,6 +2154,26 @@ export function pluralCategory(
   return PluralRules.category(number, locale, type);
 }
 
+/** The CLDR plural category for a range (rhoella/rhoella#187): the
+ * TR35 plural-ranges table maps a <start, end> plural-category pair
+ * to the category of the range; each of start/end is a number (the
+ * category derives through the plural rules) or a category name; a
+ * missing pair falls to the TR35 default — the end category. */
+export function pluralRange(
+  start: string | number,
+  end: string | number,
+  locale = "en-US",
+): string {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.pluralRange];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, String(start), String(end), locale) as string;
+  }
+  return Cldr.pluralRange(start, end, locale);
+}
+
 /** Join already-localized items with the locale's baked listPattern
  * (the host localizes; rhoella only joins). */
 export function list(
