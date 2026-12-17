@@ -219,6 +219,20 @@ export const Cldr = {
     return key !== null ? locales[key] ?? null : null;
   },
 
+  /** The measurement vocabulary for a locale (rhoella/rhoella#212): the
+   * territory-resolved measurementData record — region, measurement_system
+   * (metric/US/UK), temperature_system (the temperature-category override
+   * where CLDR gives one) and paper_size (A4/US-Letter) — through the
+   * locale ladder. Null for a locale the package lacks. */
+  measurementData(locale = "en-US"): Record<string, unknown> | null {
+    const artifact = loadArtifact("measurement-data.json") as {
+      locales?: Record<string, Record<string, unknown>>;
+    };
+    const locales = artifact.locales ?? {};
+    const key = resolve(locale, Object.keys(locales));
+    return key !== null ? locales[key] ?? null : null;
+  },
+
   /** The currency fraction metadata for a code (rhoella/rhoella#193): the
    * resolved record — digits, rounding, cash_digits, cash_rounding — from
    * the global currency-fractions.json table; a code the table does not

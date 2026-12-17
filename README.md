@@ -24,6 +24,7 @@ engine API:
       dayPeriod, dayPeriodRules, unitPreferences, unitPreference,
       parentLocale, collationParent,
       maximizeLocale, minimizeLocale,
+      measurementData,
       unitName, unitPattern, unitCompoundPattern, rbnfRulesets,
       currencyName, currencySymbol, currencyPattern, datePattern, dateSkeleton,
       dateFieldName, relativeDate, relativeTimePattern,
@@ -46,6 +47,8 @@ engine API:
     collationParent("yue");                // "zh-Hant" (collation component)
     maximizeLocale("zh-TW");               // "zh-Hant-TW" (likely subtags)
     minimizeLocale("zh-Hant-TW");          // "zh-TW"
+    measurementData("en-GB").measurement_system;  // "UK" (measurement system)
+    measurementData("en-CA").paper_size;          // "US-Letter"
     calendarSymbols("en");                 // months / days / dayPeriods
     calendarSymbols("en", "hebrew");       // non-gregorian calendar tables
     timeZoneName("America/New_York");      // Eastern Time (time zone names)
