@@ -311,6 +311,16 @@ pub fn cldr_collation_parent(locale: String) -> napi::Result<Option<String>> {
 }
 
 #[napi]
+pub fn cldr_maximize_locale(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::maximize_locale(&locale).map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_minimize_locale(locale: String, favor: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::minimize_locale(&locale, &favor).map_err(cldr_error)
+}
+
+#[napi]
 pub fn calendar_symbols(
   locale: String,
   calendar: Option<String>,

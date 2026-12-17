@@ -48,4 +48,6 @@ export const NATIVE_CLDR_METHODS = {
   unitPreference: "cldrUnitPreference",
   parentLocale: "cldrParentLocale",
   collationParent: "cldrCollationParent",
+  maximizeLocale: "cldrMaximizeLocale",
+  minimizeLocale: "cldrMinimizeLocale",
 } as const;

@@ -378,6 +378,44 @@ export const Cldr = {
     return Object.prototype.hasOwnProperty.call(table, id) ? table[id] : null;
   },
 
+  /** The CLDR likely subtags for a locale (rhoella/rhoella#209): TR35's
+   * Add Likely Subtags — the most likely full lang-Script-Region form
+   * (zh-TW -> zh-Hant-TW, und-Arab-AF -> fa-Arab-AF, en-ZZ ->
+   * en-Latn-US). Null when no lookup entry matches. */
+  maximizeLocale(locale = "en-US"): string | null {
+    const artifact = loadArtifact("likely-subtags.json") as {
+      likely_subtags?: Record<string, string>;
+    };
+    return maximizeLocaleIn(artifact.likely_subtags ?? {}, String(locale));
+  },
+
+  /** The CLDR likely subtags minimized (rhoella/rhoella#209): TR35's
+   * Remove Likely Subtags — the shortest trial (language, then
+   * language-region, then language-script; favor "script" flips the last
+   * two) that maximizes back to the locale's maximum. An unknown favor
+   * throws CldrError; null when the locale has no likely entry. */
+  minimizeLocale(locale = "en-US", favor = "region"): string | null {
+    const name = String(favor);
+    if (name !== "region" && name !== "script") {
+      throw new CldrError(`unknown minimize favor ${JSON.stringify(name)} (region, script)`);
+    }
+    const artifact = loadArtifact("likely-subtags.json") as {
+      likely_subtags?: Record<string, string>;
+    };
+    const table = artifact.likely_subtags ?? {};
+    const maximum = maximizeLocaleIn(table, String(locale));
+    if (maximum === null) return null;
+    const [language, script, region] = maximum.split("-");
+    const trials =
+      name === "script"
+        ? [language, `${language}-${script}`, `${language}-${region}`]
+        : [language, `${language}-${region}`, `${language}-${script}`];
+    for (const trial of trials) {
+      if (maximizeLocaleIn(table, trial) === maximum) return trial;
+    }
+    return maximum;
+  },
+
   /** The symbol tables for a calendar in a locale (rhoella/rhoella#169):
    * months, days, dayPeriods, quarters, eras — gregorian by default,
    * plus the sixteen non-gregorian CLDR calendars. Null for a locale the
@@ -1227,6 +1265,47 @@ function unitPreferenceUsage(
   return Object.prototype.hasOwnProperty.call(usages, "default")
     ? usages["default"]
     : null;
+}
+
+function parseLocaleId(locale: string): [string, string | null, string | null] {
+  const parts = locale.replace(/_/g, "-").split("-");
+  const language = (parts[0] ?? "").toLowerCase();
+  let script: string | null = null;
+  let region: string | null = null;
+  for (const part of parts.slice(1)) {
+    if (script === null && /^[A-Za-z]{4}$/.test(part)) {
+      script = part[0].toUpperCase() + part.slice(1).toLowerCase();
+    } else if (region === null && (/^[A-Za-z]{2}$/.test(part) || /^[0-9]{3}$/.test(part))) {
+      region = part.toUpperCase();
+    }
+  }
+  if (script === "Zzzz") script = null;
+  if (region === "ZZ") region = null;
+  return [language, script, region];
+}
+
+function maximizeLocaleIn(table: Record<string, string>, locale: string): string | null {
+  const [language, script, region] = parseLocaleId(locale);
+  if (language === "") return null;
+  if (language !== "und" && script !== null && region !== null) {
+    return `${language}-${script}-${region}`;
+  }
+  const keys: string[] = [];
+  if (script !== null && region !== null) keys.push(`${language}-${script}-${region}`);
+  if (script !== null) keys.push(`${language}-${script}`);
+  if (region !== null) keys.push(`${language}-${region}`);
+  keys.push(language);
+  let match: string | undefined;
+  for (const key of keys) {
+    if (Object.prototype.hasOwnProperty.call(table, key)) {
+      match = table[key];
+      break;
+    }
+  }
+  if (match === undefined) return null;
+  const [mLanguage, mScript, mRegion] = match.split("-");
+  const outLanguage = language === "und" ? mLanguage : language;
+  return `${outLanguage}-${script ?? mScript}-${region ?? mRegion}`;
 }
 
 function timeZoneWidthKind(width: string, kind: string): [string, string] {

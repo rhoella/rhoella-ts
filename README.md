@@ -23,6 +23,7 @@ engine API:
       weekData, currencyFraction, calendarPreference, timeData,
       dayPeriod, dayPeriodRules, unitPreferences, unitPreference,
       parentLocale, collationParent,
+      maximizeLocale, minimizeLocale,
       unitName, unitPattern, unitCompoundPattern, rbnfRulesets,
       currencyName, currencySymbol, currencyPattern, datePattern, dateSkeleton,
       dateFieldName, relativeDate, relativeTimePattern,
@@ -43,6 +44,8 @@ engine API:
     unitPreference("length", "en", "road");  // mile >= 0.5, foot >= 100, ...
     parentLocale("en-AU");                 // "en-001" (the CLDR parent override)
     collationParent("yue");                // "zh-Hant" (collation component)
+    maximizeLocale("zh-TW");               // "zh-Hant-TW" (likely subtags)
+    minimizeLocale("zh-Hant-TW");          // "zh-TW"
     calendarSymbols("en");                 // months / days / dayPeriods
     calendarSymbols("en", "hebrew");       // non-gregorian calendar tables
     timeZoneName("America/New_York");      // Eastern Time (time zone names)
