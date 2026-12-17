@@ -21,7 +21,7 @@ engine API:
     import {
       spellout, ordinal, list, pluralCategory, pluralRange, calendarSymbols,
       weekData, currencyFraction, calendarPreference, timeData,
-      dayPeriod, dayPeriodRules,
+      dayPeriod, dayPeriodRules, unitPreferences, unitPreference,
       unitName, unitPattern, unitCompoundPattern, rbnfRulesets,
       currencyName, currencySymbol, currencyPattern, datePattern, dateSkeleton,
       dateFieldName, relativeDate, relativeTimePattern,
@@ -38,6 +38,8 @@ engine API:
     timeData("en").preferred;              // "h" — the 12-hour cycle (time data)
     dayPeriod("15:00", "en");              // "afternoon1" (day-period rules)
     dayPeriod("12:00", "en");              // "noon" — the fixed at point
+    unitPreference("length", "en");        // [{unit: "mile"}, {unit: "foot"}, {unit: "inch"}]
+    unitPreference("length", "en", "road");  // mile >= 0.5, foot >= 100, ...
     calendarSymbols("en");                 // months / days / dayPeriods
     calendarSymbols("en", "hebrew");       // non-gregorian calendar tables
     timeZoneName("America/New_York");      // Eastern Time (time zone names)
