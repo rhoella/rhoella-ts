@@ -145,6 +145,25 @@ export const CALENDARS: string[] = [
 export const TIME_ZONE_WIDTHS: string[] = ["long", "short"];
 export const TIME_ZONE_KINDS: string[] = ["generic", "standard", "daylight"];
 
+/** The unit preference categories the package bakes (rhoella/rhoella#202). */
+export const UNIT_PREFERENCE_CATEGORIES: string[] = [
+  "area",
+  "concentration",
+  "consumption",
+  "duration",
+  "energy",
+  "force",
+  "length",
+  "mass",
+  "mass-density",
+  "power",
+  "pressure",
+  "speed",
+  "temperature",
+  "volume",
+  "year-duration",
+];
+
 export const Cldr = {
   /** The pinned CLDR release the package was baked from. */
   release(): string {
@@ -282,6 +301,43 @@ export const Cldr = {
       if (hit) return name;
     }
     return fallback();
+  },
+
+  /** The territory unit preference record for a locale
+   * (rhoella/rhoella#202): category -> usage -> ranked unit list, from
+   * the global unit-preferences.json map through the locale ladder.
+   * Null for a locale the package lacks. */
+  unitPreferences(
+    locale = "en-US",
+  ): Record<string, Record<string, Record<string, unknown>[]>> | null {
+    const artifact = loadArtifact("unit-preferences.json") as {
+      locales?: Record<string, Record<string, Record<string, Record<string, unknown>[]>>>;
+    };
+    const locales = artifact.locales ?? {};
+    const key = resolve(locale, Object.keys(locales));
+    return key !== null ? locales[key] ?? null : null;
+  },
+
+  /** The ranked unit list for a category and usage (rhoella/rhoella#202):
+   * a usage name the record lacks truncates at its last dash toward
+   * "default" (TR35). An unknown category throws CldrError; a locale the
+   * package lacks returns null. */
+  unitPreference(
+    category: string,
+    locale = "en-US",
+    usage = "default",
+  ): Record<string, unknown>[] | null {
+    const name = String(category);
+    if (!UNIT_PREFERENCE_CATEGORIES.includes(name)) {
+      throw new CldrError(
+        `unknown unit category ${JSON.stringify(name)} (${UNIT_PREFERENCE_CATEGORIES.join(", ")})`,
+      );
+    }
+    const record = Cldr.unitPreferences(locale);
+    if (!record) return null;
+    const usages = record[name];
+    if (!usages) return null;
+    return unitPreferenceUsage(usages, String(usage));
   },
 
   /** The symbol tables for a calendar in a locale (rhoella/rhoella#169):
@@ -1118,6 +1174,21 @@ function dayPeriodMinutes(time: string, allow24 = false): number {
     }
   }
   throw new CldrError(`invalid time ${JSON.stringify(time)} (HH:MM, 00:00-23:59)`);
+}
+
+function unitPreferenceUsage(
+  usages: Record<string, Record<string, unknown>[]>,
+  usage: string,
+): Record<string, unknown>[] | null {
+  let name = usage;
+  while (name !== "default") {
+    if (Object.prototype.hasOwnProperty.call(usages, name)) return usages[name];
+    const dash = name.lastIndexOf("-");
+    name = dash >= 0 ? name.slice(0, dash) : "default";
+  }
+  return Object.prototype.hasOwnProperty.call(usages, "default")
+    ? usages["default"]
+    : null;
 }
 
 function timeZoneWidthKind(width: string, kind: string): [string, string] {

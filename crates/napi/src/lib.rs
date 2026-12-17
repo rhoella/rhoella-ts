@@ -283,6 +283,24 @@ pub fn cldr_day_period(time: String, locale: String, rule_type: String) -> napi:
 }
 
 #[napi]
+pub fn cldr_unit_preferences(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::unit_preferences(&locale)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_unit_preference(
+  category: String,
+  locale: String,
+  usage: String,
+) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::unit_preference(&category, &locale, &usage)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
 pub fn calendar_symbols(
   locale: String,
   calendar: Option<String>,

@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.36](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.36) — 2026-12-17
+
+The unit preferences (rhoella/rhoella#202): `unitPreferences(locale = "en-US")` reads the territory-resolved record — category → usage → ranked unit list (`{unit, geq}`) — for 15 categories and 41 category-usage pairs, and `unitPreference(category, locale = "en-US", usage = "default")` returns one ranked list. A usage name the record lacks truncates at the last dash toward `"default"` (TR35: `land-agriculture-grain` → `land`); an unknown category is loud; an unknown locale is null. Fixture to rhoella-cldr v0.2.23; the napi addon through the Rust core 0.3.36; the 3,972-case oracle (`test_unit_preferences.ts`) pins the surfaces.
+
 ## [v0.3.35](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.35) — 2026-12-17
 
 The day-period rules (rhoella/rhoella#199): `dayPeriodRules(locale = "en-US")` reads the `{format, selection}` rule table record, and `dayPeriod(time, locale = "en-US", type = "format")` maps a `"HH:MM"` 24-hour time to its day period — the fixed `at` points first (noon, midnight), then the covering `from`/`before` interval (midnight-spanning allowed); a locale without a rule table (or an unknown locale) takes the TR35 fallback: `am` before 12:00, `pm` from 12:00. Fixture to rhoella-cldr v0.2.22; the napi addon through the Rust core 0.3.35; the 1,523-case oracle (`test_day_periods.ts`) pins the surfaces.

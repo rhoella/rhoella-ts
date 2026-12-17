@@ -44,4 +44,6 @@ export const NATIVE_CLDR_METHODS = {
   timeData: "cldrTimeData",
   dayPeriodRules: "cldrDayPeriodRules",
   dayPeriod: "cldrDayPeriod",
+  unitPreferences: "cldrUnitPreferences",
+  unitPreference: "cldrUnitPreference",
 } as const;

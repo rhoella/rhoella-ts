@@ -2271,6 +2271,48 @@ export function dayPeriod(time: string, locale = "en-US", type = "format"): stri
   return Cldr.dayPeriod(time, locale, type);
 }
 
+/** The territory unit preference record for a locale (rhoella/rhoella#202):
+ * category -> usage -> ranked unit list. Null for a locale the package
+ * lacks. */
+export function unitPreferences(
+  locale = "en-US",
+): Record<string, Record<string, Record<string, unknown>[]>> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.unitPreferences];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, locale) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, Record<string, Record<string, unknown>[]>>);
+  }
+  return Cldr.unitPreferences(locale);
+}
+
+/** The ranked unit list for a category and usage (rhoella/rhoella#202); a
+ * usage name the record lacks truncates at its last dash toward "default"
+ * (TR35). An unknown category is loud; an unknown locale is null. */
+export function unitPreference(
+  category: string,
+  locale = "en-US",
+  usage = "default",
+): Record<string, unknown>[] | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.unitPreference];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, String(category), locale, String(usage)) as
+      | string
+      | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, unknown>[]);
+  }
+  return Cldr.unitPreference(category, locale, usage);
+}
+
 /** Join already-localized items with the locale's baked listPattern
  * (the host localizes; rhoella only joins). */
 export function list(
