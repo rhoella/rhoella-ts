@@ -257,6 +257,11 @@ pub fn cldr_measurement_data(locale: String) -> napi::Result<Option<String>> {
 }
 
 #[napi]
+pub fn cldr_canonical_locale(locale: String) -> napi::Result<String> {
+  rhoella::cldr_data::canonical_locale(&locale).map_err(cldr_error)
+}
+
+#[napi]
 pub fn cldr_currency_fraction(code: String) -> napi::Result<String> {
   rhoella::cldr_data::currency_fraction(&code)
     .map(|value| value.to_string())

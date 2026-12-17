@@ -2209,6 +2209,20 @@ export function measurementData(locale = "en-US"): Record<string, unknown> | nul
   return Cldr.measurementData(locale);
 }
 
+/** The canonicalized locale id (rhoella/rhoella#215): TR35 Annex C — the
+ * syntax canonicalization, the BCP47 legacy-rule replacement, the ordered
+ * Alias Rules loop and the Territory Exception. */
+export function canonicalLocale(locale = "en-US"): string {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.canonicalLocale];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, locale) as string;
+  }
+  return Cldr.canonicalLocale(locale);
+}
+
 /** The currency fraction metadata for a code (rhoella/rhoella#193): the
  * resolved record — digits, rounding, cash_digits, cash_rounding. A code
  * the table does not list falls to the default record; never null. */

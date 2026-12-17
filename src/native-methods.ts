@@ -40,6 +40,7 @@ export const NATIVE_CLDR_METHODS = {
   pluralRange: "cldrPluralRange",
   weekData: "cldrWeekData",
   measurementData: "cldrMeasurementData",
+  canonicalLocale: "cldrCanonicalLocale",
   currencyFraction: "cldrCurrencyFraction",
   calendarPreference: "cldrCalendarPreference",
   timeData: "cldrTimeData",

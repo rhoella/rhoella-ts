@@ -233,6 +233,35 @@ export const Cldr = {
     return key !== null ? locales[key] ?? null : null;
   },
 
+  /** The canonicalized locale id (rhoella/rhoella#215): TR35 Annex C —
+   * the syntax canonicalization, the BCP47 legacy-rule replacement, the
+   * ordered Alias Rules loop (iw -> he, sh -> sr-Latn, en-UK -> en-GB,
+   * ...) and the Territory Exception. The plain
+   * language-script-region-variants id; extensions are out of scope. */
+  canonicalLocale(locale = "en-US"): string {
+    const artifact = loadArtifact("locale-aliases.json") as {
+      legacy?: Record<string, string>;
+      rules?: Array<{ type: Record<string, string[]>; repl: Record<string, string[]> }>;
+    };
+    const raw = String(locale).replace(/_/g, "-");
+    const legacy = artifact.legacy ?? {};
+    const lowered = raw.toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(legacy, lowered)) return legacy[lowered];
+    const fields = canonicalFields(raw);
+    if (fields === null) return raw;
+    const likelyArtifact = loadArtifact("likely-subtags.json") as {
+      likely_subtags?: Record<string, string>;
+    };
+    const likely = likelyArtifact.likely_subtags ?? {};
+    const rules = artifact.rules ?? [];
+    for (let i = 0; i < 20; i += 1) {
+      const rule = rules.find((candidate) => aliasRuleMatches(candidate, fields));
+      if (!rule) break;
+      applyAliasRule(rule, fields, likely);
+    }
+    return canonicalId(fields);
+  },
+
   /** The currency fraction metadata for a code (rhoella/rhoella#193): the
    * resolved record — digits, rounding, cash_digits, cash_rounding — from
    * the global currency-fractions.json table; a code the table does not
@@ -1320,6 +1349,121 @@ function maximizeLocaleIn(table: Record<string, string>, locale: string): string
   const [mLanguage, mScript, mRegion] = match.split("-");
   const outLanguage = language === "und" ? mLanguage : language;
   return `${outLanguage}-${script ?? mScript}-${region ?? mRegion}`;
+}
+
+interface AliasFields {
+  l: string[];
+  s: string[];
+  r: string[];
+  v: string[];
+}
+
+function aliasScriptSubtag(part: string): boolean {
+  return /^[A-Za-z]{4}$/.test(part);
+}
+
+function aliasRegionSubtag(part: string): boolean {
+  return /^[A-Za-z]{2}$/.test(part) || /^[0-9]{3}$/.test(part);
+}
+
+function canonicalFields(id: string): AliasFields | null {
+  if (id === "") return null;
+  const parts = id.split("-");
+  const fields: AliasFields = { l: [], s: [], r: [], v: [] };
+  let index = 0;
+  if (parts[0].toLowerCase() === "root") {
+    fields.l.push(parts[0]);
+    index = 1;
+  } else if (aliasScriptSubtag(parts[0])) {
+    index = 0;
+  } else {
+    fields.l.push(parts[0].toLowerCase());
+    index = 1;
+  }
+  for (const part of parts.slice(index)) {
+    if (fields.s.length === 0 && aliasScriptSubtag(part)) {
+      fields.s.push(part[0].toUpperCase() + part.slice(1).toLowerCase());
+    } else if (fields.r.length === 0 && aliasRegionSubtag(part)) {
+      fields.r.push(part.toUpperCase());
+    } else {
+      fields.v.push(part.toLowerCase());
+    }
+  }
+  fields.v = Array.from(new Set(fields.v)).sort();
+  if (fields.l.length === 1 && fields.l[0] === "und") fields.l = [];
+  return fields;
+}
+
+function aliasRuleMatches(
+  rule: { type: Record<string, string[]> },
+  fields: AliasFields,
+): boolean {
+  const keys = ["l", "s", "r", "v"] as const;
+  return keys.every((field) =>
+    (rule.type[field] ?? []).every((value) => fields[field].includes(value)),
+  );
+}
+
+function applyAliasRule(
+  rule: { type: Record<string, string[]>; repl: Record<string, string[]> },
+  fields: AliasFields,
+  likely: Record<string, string>,
+): void {
+  for (const field of ["l", "s", "v"] as const) {
+    const typeValues = rule.type[field] ?? [];
+    const replValues = rule.repl[field] ?? [];
+    if (typeValues.length > 0) {
+      const next = fields[field].filter((value) => !typeValues.includes(value));
+      for (const replacement of replValues) {
+        if (!next.includes(replacement)) next.push(replacement);
+      }
+      fields[field] = next;
+    } else if (fields[field].length === 0 && replValues.length > 0) {
+      fields[field] = [...replValues];
+    }
+  }
+  const typeRegions = rule.type.r ?? [];
+  const replRegions = rule.repl.r ?? [];
+  let candidates: string[];
+  if (typeRegions.length > 0) {
+    const next = fields.r.filter((value) => !typeRegions.includes(value));
+    for (const replacement of replRegions) {
+      if (!next.includes(replacement)) next.push(replacement);
+    }
+    candidates = next;
+  } else if (fields.r.length === 0 && replRegions.length > 0) {
+    candidates = [...replRegions];
+  } else {
+    candidates = [...fields.r];
+  }
+  if (candidates.length > 1) {
+    candidates = [aliasTerritoryException(candidates, fields, likely)];
+  }
+  fields.r = candidates;
+}
+
+function aliasTerritoryException(
+  candidates: string[],
+  fields: AliasFields,
+  likely: Record<string, string>,
+): string {
+  const language = fields.l[0];
+  if (language === undefined) return candidates[0];
+  const key = fields.s[0] !== undefined ? `${language}-${fields.s[0]}` : language;
+  const resolved = likely[key] ?? likely[language];
+  if (resolved !== undefined) {
+    const region = resolved.split("-")[2];
+    if (region !== undefined && candidates.includes(region)) return region;
+  }
+  return candidates[0];
+}
+
+function canonicalId(fields: AliasFields): string {
+  const parts: string[] = [fields.l[0] ?? "und"];
+  if (fields.s.length > 0) parts.push(fields.s[0]);
+  if (fields.r.length > 0) parts.push(fields.r[0]);
+  parts.push(...[...fields.v].sort());
+  return parts.join("-");
 }
 
 function timeZoneWidthKind(width: string, kind: string): [string, string] {
