@@ -2341,6 +2341,35 @@ export function collationParent(locale = "en-US"): string | null {
   return Cldr.collationParent(locale);
 }
 
+/** The CLDR likely subtags for a locale (rhoella/rhoella#209): TR35's Add
+ * Likely Subtags — the most likely full lang-Script-Region form, or null
+ * when no lookup entry matches. */
+export function maximizeLocale(locale = "en-US"): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.maximizeLocale];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, locale) as string | null | undefined;
+    return raw === null || raw === undefined ? null : raw;
+  }
+  return Cldr.maximizeLocale(locale);
+}
+
+/** The CLDR likely subtags minimized (rhoella/rhoella#209): TR35's Remove
+ * Likely Subtags — favor "region" (default) or "script". */
+export function minimizeLocale(locale = "en-US", favor = "region"): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.minimizeLocale];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, locale, String(favor)) as string | null | undefined;
+    return raw === null || raw === undefined ? null : raw;
+  }
+  return Cldr.minimizeLocale(locale, favor);
+}
+
 /** Join already-localized items with the locale's baked listPattern
  * (the host localizes; rhoella only joins). */
 export function list(
