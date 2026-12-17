@@ -262,6 +262,32 @@ pub fn cldr_canonical_locale(locale: String) -> napi::Result<String> {
 }
 
 #[napi]
+pub fn cldr_numbering_system(code: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::numbering_system(&code)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_numbering_systems() -> napi::Result<String> {
+  rhoella::cldr_data::numbering_systems()
+    .map(|value| value.to_string())
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_default_numbering_system(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::default_numbering_system(&locale).map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_other_numbering_systems(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::other_numbering_systems(&locale)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
 pub fn cldr_currency_fraction(code: String) -> napi::Result<String> {
   rhoella::cldr_data::currency_fraction(&code)
     .map(|value| value.to_string())

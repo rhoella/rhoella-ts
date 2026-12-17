@@ -25,6 +25,7 @@ engine API:
       parentLocale, collationParent,
       maximizeLocale, minimizeLocale,
       measurementData, canonicalLocale,
+      numberingSystem, numberingSystems, defaultNumberingSystem, otherNumberingSystems,
       unitName, unitPattern, unitCompoundPattern, rbnfRulesets,
       currencyName, currencySymbol, currencyPattern, datePattern, dateSkeleton,
       dateFieldName, relativeDate, relativeTimePattern,
@@ -50,6 +51,9 @@ engine API:
     measurementData("en-GB").measurement_system;  // "UK" (measurement system)
     measurementData("en-CA").paper_size;          // "US-Letter"
     canonicalLocale("iw");                 // "he" (locale aliases)
+    numberingSystem("arab").digits;        // "٠١٢٣٤٥٦٧٨٩" (numbering systems)
+    defaultNumberingSystem("bn");          // "beng"
+    otherNumberingSystems("zh").finance;   // "hansfin"
     calendarSymbols("en");                 // months / days / dayPeriods
     calendarSymbols("en", "hebrew");       // non-gregorian calendar tables
     timeZoneName("America/New_York");      // Eastern Time (time zone names)

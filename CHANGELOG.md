@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.41](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.41) — 2026-12-17
+
+The numbering systems (rhoella/rhoella#218): `numberingSystem(code)` returns the registry record — `{type: "numeric", digits: "0123456789"}` (`latn`, `arab` → `٠١٢٣٤٥٦٧٨٩`, the astral-plane systems `adlm`/`ahom`/…) or `{type: "algorithmic", rules: "roman-upper"}` (`roman`, `hans` → `zh/SpelloutRules/spellout-cardinal`, …) — from the 97-system registry (`numberingSystems()`: 78 numeric, 19 algorithmic); `defaultNumberingSystem(locale)` returns the locale's default numbering-system id (`bn` → `beng`, `fa` → `arabext`, `mr` → `deva`, `my` → `mymr`; others `latn`) and `otherNumberingSystems(locale)` the `native`/`traditional`/`finance` map (`zh` → native `hanidec`, traditional `hans`, finance `hansfin`) — through the subtag ladder, `null` for unknown. Fixture to rhoella-cldr v0.2.28; the napi addon through the Rust core 0.3.41; the 312-case oracle (`test_numbering_systems.ts`) pins the surface.
+
 ## [v0.3.40](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.40) — 2026-12-17
 
 The locale aliases (rhoella/rhoella#215): `canonicalLocale(locale = "en-US")` returns the canonicalized locale id per TR35 Annex C — the canonical syntax (case, variant order, the initial script subtag), the BCP47 legacy-rule replacement (`i-mingo` → `see-x-i-mingo`, `zh-cmn-Hans` → `zh-Hans`, `no-bok` → `nb`), the ordered Alias Rules loop (`iw` → `he`, `sh` → `sr-Latn`, `en-UK` → `en-GB`, `zh-guoyu` → `zh`, `heploc` → `alalc97`) and the Territory Exception (a multi-replacement territory resolves via the language's likely territory — `ru-SU` → `ru-RU`, `en-SU` → `en-RU`). Fixture to rhoella-cldr v0.2.27; the napi addon through the Rust core 0.3.40; the 891-case oracle (`test_locale_aliases.ts`) pins the surface.
