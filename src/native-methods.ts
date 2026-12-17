@@ -42,4 +42,6 @@ export const NATIVE_CLDR_METHODS = {
   currencyFraction: "cldrCurrencyFraction",
   calendarPreference: "cldrCalendarPreference",
   timeData: "cldrTimeData",
+  dayPeriodRules: "cldrDayPeriodRules",
+  dayPeriod: "cldrDayPeriod",
 } as const;

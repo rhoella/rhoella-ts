@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.35](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.35) — 2026-12-17
+
+The day-period rules (rhoella/rhoella#199): `dayPeriodRules(locale = "en-US")` reads the `{format, selection}` rule table record, and `dayPeriod(time, locale = "en-US", type = "format")` maps a `"HH:MM"` 24-hour time to its day period — the fixed `at` points first (noon, midnight), then the covering `from`/`before` interval (midnight-spanning allowed); a locale without a rule table (or an unknown locale) takes the TR35 fallback: `am` before 12:00, `pm` from 12:00. Fixture to rhoella-cldr v0.2.22; the napi addon through the Rust core 0.3.35; the 1,523-case oracle (`test_day_periods.ts`) pins the surfaces.
+
 ## [v0.3.34](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.34) — 2026-12-17
 
 The supplemental calendar vocabulary (rhoella/rhoella#196): `calendarPreference(locale = "en-US")` reads the territory's ordered list of commonly used CLDR calendars, and `timeData(locale = "en-US")` reads the hour-cycle preference record — `preferred` (the `j` symbol's hour cycle) and `allowed` (the tokens in preference order). Null for a locale the package lacks. Fixture to rhoella-cldr v0.2.21; the napi addon through the Rust core 0.3.34; the 210-case oracle (`test_calendar_supplemental.ts`) pins the surfaces.

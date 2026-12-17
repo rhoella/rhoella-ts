@@ -21,6 +21,7 @@ engine API:
     import {
       spellout, ordinal, list, pluralCategory, pluralRange, calendarSymbols,
       weekData, currencyFraction, calendarPreference, timeData,
+      dayPeriod, dayPeriodRules,
       unitName, unitPattern, unitCompoundPattern, rbnfRulesets,
       currencyName, currencySymbol, currencyPattern, datePattern, dateSkeleton,
       dateFieldName, relativeDate, relativeTimePattern,
@@ -35,6 +36,8 @@ engine API:
     currencyFraction("JPY").digits;        // 0 — zero fraction digits (currency fractions)
     calendarPreference("ja");              // ["gregorian", "japanese"] (calendar preference)
     timeData("en").preferred;              // "h" — the 12-hour cycle (time data)
+    dayPeriod("15:00", "en");              // "afternoon1" (day-period rules)
+    dayPeriod("12:00", "en");              // "noon" — the fixed at point
     calendarSymbols("en");                 // months / days / dayPeriods
     calendarSymbols("en", "hebrew");       // non-gregorian calendar tables
     timeZoneName("America/New_York");      // Eastern Time (time zone names)
