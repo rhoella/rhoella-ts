@@ -271,6 +271,18 @@ pub fn cldr_time_data(locale: String) -> napi::Result<Option<String>> {
 }
 
 #[napi]
+pub fn cldr_day_period_rules(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::day_period_rules(&locale)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_day_period(time: String, locale: String, rule_type: String) -> napi::Result<String> {
+  rhoella::cldr_data::day_period(&time, &locale, &rule_type).map_err(cldr_error)
+}
+
+#[napi]
 pub fn calendar_symbols(
   locale: String,
   calendar: Option<String>,

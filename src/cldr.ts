@@ -237,6 +237,53 @@ export const Cldr = {
     return key !== null ? locales[key] ?? null : null;
   },
 
+  /** The day-period rule tables for a locale (rhoella/rhoella#199): the
+   * {format, selection} record. Null for a locale the package lacks. */
+  dayPeriodRules(locale = "en-US"): Record<string, unknown> | null {
+    const artifact = loadArtifact("day-period-rules.json") as {
+      locales?: Record<string, Record<string, unknown>>;
+    };
+    const locales = artifact.locales ?? {};
+    const key = resolve(locale, Object.keys(locales));
+    return key !== null ? locales[key] ?? null : null;
+  },
+
+  /** The day period for a time of day (rhoella/rhoella#199): a "HH:MM"
+   * 24-hour time mapped through the locale's rule table — the fixed `at`
+   * points first (noon, midnight), then the covering `from`/`before`
+   * interval (midnight-spanning allowed); a locale with no rule table
+   * takes the TR35 fallback: am before 12:00, pm from 12:00. `type`
+   * selects the format (default) or selection table. */
+  dayPeriod(time: string, locale = "en-US", type = "format"): string {
+    const kind = String(type);
+    if (kind !== "format" && kind !== "selection") {
+      throw new CldrError(
+        `unknown day period rule type ${JSON.stringify(kind)} (format, selection)`,
+      );
+    }
+    const minutes = dayPeriodMinutes(String(time));
+    const rules = Cldr.dayPeriodRules(locale) as
+      | Record<string, Record<string, Record<string, string>>>
+      | null;
+    const table = rules?.[kind];
+    const fallback = () => (minutes < 720 ? "am" : "pm");
+    if (!table) return fallback();
+    for (const [name, rule] of Object.entries(table)) {
+      if (rule.at !== undefined && dayPeriodMinutes(rule.at) === minutes) return name;
+    }
+    for (const [name, rule] of Object.entries(table)) {
+      if (rule.from === undefined || rule.before === undefined) continue;
+      const from = dayPeriodMinutes(rule.from);
+      const before = dayPeriodMinutes(rule.before, true);
+      const hit =
+        before > from
+          ? minutes >= from && minutes < before
+          : minutes >= from || minutes < before;
+      if (hit) return name;
+    }
+    return fallback();
+  },
+
   /** The symbol tables for a calendar in a locale (rhoella/rhoella#169):
    * months, days, dayPeriods, quarters, eras — gregorian by default,
    * plus the sixteen non-gregorian CLDR calendars. Null for a locale the
@@ -1059,6 +1106,18 @@ function artifactLocaleKeys(pattern: RegExp): string[] {
     if (m) keys.push(m[1]);
   }
   return keys;
+}
+
+function dayPeriodMinutes(time: string, allow24 = false): number {
+  const match = /^(\d{2}):(\d{2})$/.exec(time);
+  if (match) {
+    const hour = Number(match[1]);
+    const minute = Number(match[2]);
+    if (minute <= 59 && (hour <= 23 || (allow24 && hour === 24 && minute === 0))) {
+      return hour * 60 + minute;
+    }
+  }
+  throw new CldrError(`invalid time ${JSON.stringify(time)} (HH:MM, 00:00-23:59)`);
 }
 
 function timeZoneWidthKind(width: string, kind: string): [string, string] {

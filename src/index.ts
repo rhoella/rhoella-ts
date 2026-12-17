@@ -2240,6 +2240,37 @@ export function timeData(locale = "en-US"): Record<string, unknown> | null {
   return Cldr.timeData(locale);
 }
 
+/** The day-period rule tables for a locale (rhoella/rhoella#199): the
+ * {format, selection} record. Null for a locale the package lacks. */
+export function dayPeriodRules(locale = "en-US"): Record<string, unknown> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.dayPeriodRules];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, locale) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, unknown>);
+  }
+  return Cldr.dayPeriodRules(locale);
+}
+
+/** The day period for a time of day (rhoella/rhoella#199): a "HH:MM"
+ * 24-hour time mapped through the locale's rule table — the fixed `at`
+ * points first, then the covering interval; a locale without a rule
+ * table takes the TR35 am/pm fallback. */
+export function dayPeriod(time: string, locale = "en-US", type = "format"): string {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.dayPeriod];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, String(time), locale, String(type)) as string;
+  }
+  return Cldr.dayPeriod(time, locale, type);
+}
+
 /** Join already-localized items with the locale's baked listPattern
  * (the host localizes; rhoella only joins). */
 export function list(
