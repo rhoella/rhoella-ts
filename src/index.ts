@@ -2192,6 +2192,23 @@ export function weekData(locale = "en-US"): Record<string, unknown> | null {
   return Cldr.weekData(locale);
 }
 
+/** The measurement vocabulary for a locale (rhoella/rhoella#212): the
+ * territory-resolved measurementData record — region, measurement_system,
+ * temperature_system, paper_size. Null for a locale the package lacks. */
+export function measurementData(locale = "en-US"): Record<string, unknown> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.measurementData];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, locale) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, unknown>);
+  }
+  return Cldr.measurementData(locale);
+}
+
 /** The currency fraction metadata for a code (rhoella/rhoella#193): the
  * resolved record — digits, rounding, cash_digits, cash_rounding. A code
  * the table does not list falls to the default record; never null. */

@@ -39,6 +39,7 @@ export const NATIVE_CLDR_METHODS = {
   timeZoneMetazone: "cldrTimeZoneMetazone",
   pluralRange: "cldrPluralRange",
   weekData: "cldrWeekData",
+  measurementData: "cldrMeasurementData",
   currencyFraction: "cldrCurrencyFraction",
   calendarPreference: "cldrCalendarPreference",
   timeData: "cldrTimeData",
