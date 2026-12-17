@@ -22,6 +22,7 @@ engine API:
       spellout, ordinal, list, pluralCategory, pluralRange, calendarSymbols,
       weekData, currencyFraction, calendarPreference, timeData,
       dayPeriod, dayPeriodRules, unitPreferences, unitPreference,
+      parentLocale, collationParent,
       unitName, unitPattern, unitCompoundPattern, rbnfRulesets,
       currencyName, currencySymbol, currencyPattern, datePattern, dateSkeleton,
       dateFieldName, relativeDate, relativeTimePattern,
@@ -40,6 +41,8 @@ engine API:
     dayPeriod("12:00", "en");              // "noon" — the fixed at point
     unitPreference("length", "en");        // [{unit: "mile"}, {unit: "foot"}, {unit: "inch"}]
     unitPreference("length", "en", "road");  // mile >= 0.5, foot >= 100, ...
+    parentLocale("en-AU");                 // "en-001" (the CLDR parent override)
+    collationParent("yue");                // "zh-Hant" (collation component)
     calendarSymbols("en");                 // months / days / dayPeriods
     calendarSymbols("en", "hebrew");       // non-gregorian calendar tables
     timeZoneName("America/New_York");      // Eastern Time (time zone names)

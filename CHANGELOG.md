@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.37](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.37) — 2026-12-17
+
+The parent locales (rhoella/rhoella#206): `parentLocale(locale = "en-US")` returns the CLDR parent of a locale per the TR35 inheritance — the explicit parentLocale override when one is registered (`en-AU` → `en-001`, `zh-Hant-MO` → `zh-Hant-HK`, `hi-Latn` → `en-IN`), else the nonlikelyScript rule (`ru-Latn` → `und`), else the default truncation (`en-Latn-US` → `en-Latn`, `en` → `und`); always a string. `collationParent(locale)` reads the collation-component overrides (`yue` → `zh-Hant`) or null. Fixture to rhoella-cldr v0.2.24; the napi addon through the Rust core 0.3.37; the 359-case oracle (`test_parent_locales.ts`) pins the surfaces.
+
 ## [v0.3.36](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.36) — 2026-12-17
 
 The unit preferences (rhoella/rhoella#202): `unitPreferences(locale = "en-US")` reads the territory-resolved record — category → usage → ranked unit list (`{unit, geq}`) — for 15 categories and 41 category-usage pairs, and `unitPreference(category, locale = "en-US", usage = "default")` returns one ranked list. A usage name the record lacks truncates at the last dash toward `"default"` (TR35: `land-agriculture-grain` → `land`); an unknown category is loud; an unknown locale is null. Fixture to rhoella-cldr v0.2.23; the napi addon through the Rust core 0.3.36; the 3,972-case oracle (`test_unit_preferences.ts`) pins the surfaces.

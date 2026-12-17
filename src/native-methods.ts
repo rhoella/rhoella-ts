@@ -46,4 +46,6 @@ export const NATIVE_CLDR_METHODS = {
   dayPeriod: "cldrDayPeriod",
   unitPreferences: "cldrUnitPreferences",
   unitPreference: "cldrUnitPreference",
+  parentLocale: "cldrParentLocale",
+  collationParent: "cldrCollationParent",
 } as const;

@@ -301,6 +301,16 @@ pub fn cldr_unit_preference(
 }
 
 #[napi]
+pub fn cldr_parent_locale(locale: String) -> napi::Result<String> {
+  rhoella::cldr_data::parent_locale(&locale).map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_collation_parent(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::collation_parent(&locale).map_err(cldr_error)
+}
+
+#[napi]
 pub fn calendar_symbols(
   locale: String,
   calendar: Option<String>,
