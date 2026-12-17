@@ -2223,6 +2223,69 @@ export function canonicalLocale(locale = "en-US"): string {
   return Cldr.canonicalLocale(locale);
 }
 
+/** The numbering-system registry record for a code (rhoella/rhoella#218):
+ * {type: "numeric", digits} for the numeric systems or
+ * {type: "algorithmic", rules} for the algorithmic ones. Null for an
+ * unknown code. */
+export function numberingSystem(code: string): Record<string, unknown> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.numberingSystem];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, code) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, unknown>);
+  }
+  return Cldr.numberingSystem(code);
+}
+
+/** The whole numbering-system registry (rhoella/rhoella#218): the 97 CLDR
+ * systems keyed by code (78 numeric, 19 algorithmic). */
+export function numberingSystems(): Record<string, Record<string, unknown>> {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.numberingSystems];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound) as string;
+    return JSON.parse(raw) as Record<string, Record<string, unknown>>;
+  }
+  return Cldr.numberingSystems();
+}
+
+/** The locale's default numbering system (rhoella/rhoella#218): the
+ * defaultNumberingSystem id through the locale ladder. Null for a locale
+ * the package lacks. */
+export function defaultNumberingSystem(locale = "en-US"): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.defaultNumberingSystem];
+  if (typeof bound === "function") {
+    return (nativeCldrCall(bound, locale) as string | null) ?? null;
+  }
+  return Cldr.defaultNumberingSystem(locale);
+}
+
+/** The locale's alternative numbering systems (rhoella/rhoella#218): the
+ * otherNumberingSystems map (native / traditional / finance). Null for a
+ * locale the package lacks. */
+export function otherNumberingSystems(locale = "en-US"): Record<string, string> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.otherNumberingSystems];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, locale) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, string>);
+  }
+  return Cldr.otherNumberingSystems(locale);
+}
+
 /** The currency fraction metadata for a code (rhoella/rhoella#193): the
  * resolved record — digits, rounding, cash_digits, cash_rounding. A code
  * the table does not list falls to the default record; never null. */

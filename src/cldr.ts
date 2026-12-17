@@ -262,6 +262,55 @@ export const Cldr = {
     return canonicalId(fields);
   },
 
+  /** The numbering-system registry record for a code (rhoella/rhoella#218):
+   * {type: "numeric", digits} for the numeric systems or
+   * {type: "algorithmic", rules} for the algorithmic ones. Null for an
+   * unknown code. */
+  numberingSystem(code: string): Record<string, unknown> | null {
+    const artifact = loadArtifact("numbering-systems.json") as {
+      systems?: Record<string, Record<string, unknown>>;
+    };
+    const systems = artifact.systems ?? {};
+    return Object.prototype.hasOwnProperty.call(systems, code) ? systems[code] ?? null : null;
+  },
+
+  /** The whole numbering-system registry (rhoella/rhoella#218): the 97
+   * CLDR systems keyed by code (78 numeric, 19 algorithmic). */
+  numberingSystems(): Record<string, Record<string, unknown>> {
+    const artifact = loadArtifact("numbering-systems.json") as {
+      systems?: Record<string, Record<string, unknown>>;
+    };
+    return artifact.systems ?? {};
+  },
+
+  /** The locale's default numbering system (rhoella/rhoella#218): the
+   * defaultNumberingSystem id through the locale ladder. Null for a locale
+   * the package lacks. */
+  defaultNumberingSystem(locale = "en-US"): string | null {
+    const artifact = loadArtifact("numbering-systems.json") as {
+      locales?: Record<string, Record<string, unknown>>;
+    };
+    const locales = artifact.locales ?? {};
+    const key = resolve(locale, Object.keys(locales));
+    const record = key !== null ? locales[key] : undefined;
+    return record ? ((record.default_numbering_system as string) ?? null) : null;
+  },
+
+  /** The locale's alternative numbering systems (rhoella/rhoella#218): the
+   * otherNumberingSystems map (native / traditional / finance). Null for a
+   * locale the package lacks. */
+  otherNumberingSystems(locale = "en-US"): Record<string, string> | null {
+    const artifact = loadArtifact("numbering-systems.json") as {
+      locales?: Record<string, Record<string, unknown>>;
+    };
+    const locales = artifact.locales ?? {};
+    const key = resolve(locale, Object.keys(locales));
+    const record = key !== null ? locales[key] : undefined;
+    return record
+      ? ((record.other_numbering_systems as Record<string, string>) ?? null)
+      : null;
+  },
+
   /** The currency fraction metadata for a code (rhoella/rhoella#193): the
    * resolved record — digits, rounding, cash_digits, cash_rounding — from
    * the global currency-fractions.json table; a code the table does not
