@@ -2313,6 +2313,34 @@ export function unitPreference(
   return Cldr.unitPreference(category, locale, usage);
 }
 
+/** The CLDR parent of a locale (rhoella/rhoella#206): the explicit
+ * parentLocale override, else the nonlikelyScript rule, else the default
+ * truncation. Always a string (the chain reaches und). */
+export function parentLocale(locale = "en-US"): string {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.parentLocale];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, locale) as string;
+  }
+  return Cldr.parentLocale(locale);
+}
+
+/** The collation-component parent override of a locale
+ * (rhoella/rhoella#206), or null. */
+export function collationParent(locale = "en-US"): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.collationParent];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, locale) as string | null | undefined;
+    return raw === null || raw === undefined ? null : raw;
+  }
+  return Cldr.collationParent(locale);
+}
+
 /** Join already-localized items with the locale's baked listPattern
  * (the host localizes; rhoella only joins). */
 export function list(

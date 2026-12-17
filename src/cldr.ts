@@ -340,6 +340,44 @@ export const Cldr = {
     return unitPreferenceUsage(usages, String(usage));
   },
 
+  /** The CLDR parent of a locale (rhoella/rhoella#206): the explicit
+   * parentLocale override when one is registered (en-AU -> en-001,
+   * zh-Hant-MO -> zh-Hant-HK, hi-Latn -> en-IN), else the nonlikelyScript
+   * rule (a lang-script locale whose script is not the language's likely
+   * script has und), else the default truncation (a single-subtag
+   * locale's parent is und). Always a string. */
+  parentLocale(locale = "en-US"): string {
+    const artifact = loadArtifact("parent-locales.json") as {
+      parent_locales?: Record<string, string>;
+      nonlikely_script: string;
+      likely_scripts?: Record<string, string>;
+    };
+    const id = String(locale).replace(/_/g, "-");
+    const parents = artifact.parent_locales ?? {};
+    if (Object.prototype.hasOwnProperty.call(parents, id)) return parents[id];
+    const root = artifact.nonlikely_script;
+    const parts = id.split("-");
+    if (parts.length === 2 && /^[A-Za-z]{4}$/.test(parts[1])) {
+      const likely = (artifact.likely_scripts ?? {})[parts[0]];
+      if (likely !== undefined && likely.toLowerCase() !== parts[1].toLowerCase()) {
+        return root;
+      }
+    }
+    if (parts.length <= 1) return root;
+    return parts.slice(0, -1).join("-");
+  },
+
+  /** The collation-component parent override of a locale
+   * (rhoella/rhoella#206), or null. */
+  collationParent(locale = "en-US"): string | null {
+    const artifact = loadArtifact("parent-locales.json") as {
+      collations?: Record<string, string>;
+    };
+    const id = String(locale).replace(/_/g, "-");
+    const table = artifact.collations ?? {};
+    return Object.prototype.hasOwnProperty.call(table, id) ? table[id] : null;
+  },
+
   /** The symbol tables for a calendar in a locale (rhoella/rhoella#169):
    * months, days, dayPeriods, quarters, eras — gregorian by default,
    * plus the sixteen non-gregorian CLDR calendars. Null for a locale the
