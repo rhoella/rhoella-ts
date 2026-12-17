@@ -288,6 +288,30 @@ pub fn cldr_other_numbering_systems(locale: String) -> napi::Result<Option<Strin
 }
 
 #[napi]
+pub fn cldr_territory_containment(code: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::territory_containment(&code)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_territory_contains(code: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::territory_contains(&code)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_territory_containers(code: String) -> napi::Result<String> {
+  rhoella::cldr_data::territory_containers(&code)
+    .map(|items| {
+      serde_json::Value::Array(items.into_iter().map(serde_json::Value::String).collect())
+        .to_string()
+    })
+    .map_err(cldr_error)
+}
+
+#[napi]
 pub fn cldr_currency_fraction(code: String) -> napi::Result<String> {
   rhoella::cldr_data::currency_fraction(&code)
     .map(|value| value.to_string())

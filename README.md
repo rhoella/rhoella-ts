@@ -26,6 +26,7 @@ engine API:
       maximizeLocale, minimizeLocale,
       measurementData, canonicalLocale,
       numberingSystem, numberingSystems, defaultNumberingSystem, otherNumberingSystems,
+      territoryContainment, territoryContains, territoryContainers,
       unitName, unitPattern, unitCompoundPattern, rbnfRulesets,
       currencyName, currencySymbol, currencyPattern, datePattern, dateSkeleton,
       dateFieldName, relativeDate, relativeTimePattern,
@@ -54,6 +55,9 @@ engine API:
     numberingSystem("arab").digits;        // "٠١٢٣٤٥٦٧٨٩" (numbering systems)
     defaultNumberingSystem("bn");          // "beng"
     otherNumberingSystems("zh").finance;   // "hansfin"
+    territoryContainment("001").contains;  // ["019", "002", ...] (territory containment)
+    territoryContains("021");              // ["BM", "CA", "GL", "PM", "US"]
+    territoryContainers("US");             // ["021", "UN"]
     calendarSymbols("en");                 // months / days / dayPeriods
     calendarSymbols("en", "hebrew");       // non-gregorian calendar tables
     timeZoneName("America/New_York");      // Eastern Time (time zone names)

@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.42](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.42) — 2026-12-18
+
+The territory containment (rhoella/rhoella#221): `territoryContainment(code)` returns the container record — `contains`, the `grouping` / `deprecated` status child lists and `is_grouping` on the six grouping containers (`003`, `202`, `419`, `EU`, `EZ`, `UN`) — from the 35-container hierarchy (`001` World → `019 002 150 142 009`; `021` Northern America → `BM CA GL PM US`); `territoryContains(code)` returns its `contains` list; `territoryContainers(code)` the inverse — the containers whose `contains` lists include the code, sorted (`US` → `021`, `UN`; `005` → `019`, `419`). Fixture to rhoella-cldr v0.2.29; the napi addon through the Rust core 0.3.42; the 371-case oracle (`test_territory_containment.ts`) pins the surface.
+
 ## [v0.3.41](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.41) — 2026-12-17
 
 The numbering systems (rhoella/rhoella#218): `numberingSystem(code)` returns the registry record — `{type: "numeric", digits: "0123456789"}` (`latn`, `arab` → `٠١٢٣٤٥٦٧٨٩`, the astral-plane systems `adlm`/`ahom`/…) or `{type: "algorithmic", rules: "roman-upper"}` (`roman`, `hans` → `zh/SpelloutRules/spellout-cardinal`, …) — from the 97-system registry (`numberingSystems()`: 78 numeric, 19 algorithmic); `defaultNumberingSystem(locale)` returns the locale's default numbering-system id (`bn` → `beng`, `fa` → `arabext`, `mr` → `deva`, `my` → `mymr`; others `latn`) and `otherNumberingSystems(locale)` the `native`/`traditional`/`finance` map (`zh` → native `hanidec`, traditional `hans`, finance `hansfin`) — through the subtag ladder, `null` for unknown. Fixture to rhoella-cldr v0.2.28; the napi addon through the Rust core 0.3.41; the 312-case oracle (`test_numbering_systems.ts`) pins the surface.

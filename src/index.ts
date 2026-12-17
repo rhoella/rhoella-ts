@@ -2286,6 +2286,55 @@ export function otherNumberingSystems(locale = "en-US"): Record<string, string> 
   return Cldr.otherNumberingSystems(locale);
 }
 
+/** The territory containment record for a code (rhoella/rhoella#221): the
+ * container record — contains, the grouping/deprecated status child lists
+ * and is_grouping on the six grouping containers. Null for a code that is
+ * not a container. */
+export function territoryContainment(code: string): Record<string, unknown> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.territoryContainment];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, code) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, unknown>);
+  }
+  return Cldr.territoryContainment(code);
+}
+
+/** The codes a territory container contains (rhoella/rhoella#221): the
+ * record's contains list. Null for a code that is not a container. */
+export function territoryContains(code: string): string[] | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.territoryContains];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, code) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as string[]);
+  }
+  return Cldr.territoryContains(code);
+}
+
+/** The containers a territory code is contained in (rhoella/rhoella#221):
+ * the inverse of the containment map, sorted; empty for a code no
+ * container carries. */
+export function territoryContainers(code: string): string[] {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.territoryContainers];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, code) as string;
+    return JSON.parse(raw) as string[];
+  }
+  return Cldr.territoryContainers(code);
+}
+
 /** The currency fraction metadata for a code (rhoella/rhoella#193): the
  * resolved record — digits, rounding, cash_digits, cash_rounding. A code
  * the table does not list falls to the default record; never null. */
