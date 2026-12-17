@@ -311,6 +311,46 @@ export const Cldr = {
       : null;
   },
 
+  /** The territory containment record for a code (rhoella/rhoella#221): the
+   * container record — contains, the grouping/deprecated status child lists
+   * and is_grouping on the six grouping containers (003, 202, 419, EU, EZ,
+   * UN). Null for a code that is not a container. */
+  territoryContainment(code: string): Record<string, unknown> | null {
+    const artifact = loadArtifact("territory-containment.json") as {
+      containers?: Record<string, Record<string, unknown>>;
+    };
+    const containers = artifact.containers ?? {};
+    return Object.prototype.hasOwnProperty.call(containers, code)
+      ? containers[code] ?? null
+      : null;
+  },
+
+  /** The codes a territory container contains (rhoella/rhoella#221): the
+   * record's contains list. Null for a code that is not a container. */
+  territoryContains(code: string): string[] | null {
+    const artifact = loadArtifact("territory-containment.json") as {
+      containers?: Record<string, Record<string, unknown>>;
+    };
+    const containers = artifact.containers ?? {};
+    const record = Object.prototype.hasOwnProperty.call(containers, code)
+      ? containers[code]
+      : undefined;
+    return record ? ((record.contains as string[]) ?? null) : null;
+  },
+
+  /** The containers a territory code is contained in (rhoella/rhoella#221):
+   * the inverse of the containment map, sorted; empty for a code no
+   * container carries. */
+  territoryContainers(code: string): string[] {
+    const artifact = loadArtifact("territory-containment.json") as {
+      containers?: Record<string, { contains?: string[] }>;
+    };
+    const containers = artifact.containers ?? {};
+    return Object.keys(containers)
+      .filter((key) => (containers[key].contains ?? []).includes(code))
+      .sort();
+  },
+
   /** The currency fraction metadata for a code (rhoella/rhoella#193): the
    * resolved record — digits, rounding, cash_digits, cash_rounding — from
    * the global currency-fractions.json table; a code the table does not
