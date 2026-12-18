@@ -2377,6 +2377,47 @@ export function windowsZoneName(ianaId: string): string | null {
   return Cldr.windowsZoneName(ianaId);
 }
 
+/** The subdivision containment record for a code (rhoella/rhoella#227): the
+ * container code's contained subdivision codes. Null for an unknown code. */
+export function subdivisionContains(code: string): string[] | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.subdivisionContains];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, code) as string | null;
+    return raw === null || raw === undefined ? null : (JSON.parse(raw) as string[]);
+  }
+  return Cldr.subdivisionContains(code);
+}
+
+/** The container of a subdivision code (rhoella/rhoella#227): the unique
+ * reverse lookup. Null for an unknown subdivision code. */
+export function subdivisionContainer(code: string): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.subdivisionContainer];
+  if (typeof bound === "function") {
+    return (nativeCldrCall(bound, code) as string | null) ?? null;
+  }
+  return Cldr.subdivisionContainer(code);
+}
+
+/** The whole subdivision containment registry (rhoella/rhoella#227): container
+ * code → [subdivision codes] over the 413 containers. */
+export function subdivisionContainment(): Record<string, string[]> {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.subdivisionContainment];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound) as string;
+    return JSON.parse(raw) as Record<string, string[]>;
+  }
+  return Cldr.subdivisionContainment();
+}
+
 /** The currency fraction metadata for a code (rhoella/rhoella#193): the
  * resolved record — digits, rounding, cash_digits, cash_rounding. A code
  * the table does not list falls to the default record; never null. */

@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.44](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.44) — 2026-12-18
+
+The subdivision containment (rhoella/rhoella#227): `subdivisionContains(code)` returns a container's contained subdivision codes — `GB` → `gbeng gbnir gbsct gbwls`; `US` → 57 subdivisions; the nested `aznx` → `azbab azcul azkan aznv azord azsad azsah azsar`; `null` for an unknown code. `subdivisionContainer(code)` returns the unique container of a subdivision (`usak` → `US`; `azbab` → `aznx`; `aznx` → `AZ`; `null` for a code no container carries) and `subdivisionContainment()` the whole 413-container map (5,046 subdivisions). Fixture to rhoella-cldr v0.2.31; the napi addon through the Rust core 0.3.44; the 5,464-case oracle (`test_subdivision_containment.ts`) pins the surface.
+
 ## [v0.3.43](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.43) — 2026-12-18
 
 The Windows time zone mapping (rhoella/rhoella#224): `windowsZone(windowsId, territory = "001")` returns the IANA time zone ids for the territory — the zone's territory entry when present (`Eastern Standard Time` / `CA` → `America/Toronto`, `America/Iqaluit`; `US` → `America/New_York`, `America/Detroit`, …), else the `001` default (`Eastern Standard Time` → `America/New_York`); `null` for an unknown Windows zone name. `windowsZones()` returns the whole 142-zone registry (505 territory entries), and `windowsZoneName(ianaId)` the reverse — the Windows zone name for an IANA id (`America/New_York` → `Eastern Standard Time`; `null` unknown). Fixture to rhoella-cldr v0.2.30; the napi addon through the Rust core 0.3.43; the 1,102-case oracle (`test_windows_zones.ts`) pins the surface.
