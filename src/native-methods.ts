@@ -62,6 +62,8 @@ export const NATIVE_CLDR_METHODS = {
   grammaticalFeatures: "cldrGrammaticalFeatures",
   grammaticalDerivations: "cldrGrammaticalDerivations",
   personListGender: "cldrPersonListGender",
+  emojiAnnotation: "cldrEmojiAnnotation",
+  emojiAnnotations: "cldrEmojiAnnotations",
   currencyFraction: "cldrCurrencyFraction",
   calendarPreference: "cldrCalendarPreference",
   timeData: "cldrTimeData",

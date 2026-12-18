@@ -402,6 +402,20 @@ pub fn cldr_person_list_gender(locale: String) -> napi::Result<Option<String>> {
 }
 
 #[napi]
+pub fn cldr_emoji_annotation(emoji: String, locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::emoji_annotation(&emoji, &locale)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_emoji_annotations(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::emoji_annotations(&locale)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
 pub fn cldr_currency_fraction(code: String) -> napi::Result<String> {
   rhoella::cldr_data::currency_fraction(&code)
     .map(|value| value.to_string())
