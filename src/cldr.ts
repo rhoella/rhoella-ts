@@ -62,6 +62,7 @@ let delimiterLocales: string[] | null = null;
 let displayNamesLocales: string[] | null = null;
 let annotationLocalesCache: string[] | null = null;
 let personNameLocalesCache: string[] | null = null;
+let annotationDerivedLocalesCache: string[] | null = null;
 let unitLocalesCache: string[] | null = null;
 let currencyLocalesCache: string[] | null = null;
 let dateFormatLocalesCache: string[] | null = null;
@@ -84,6 +85,7 @@ export function useCldrData(read: CldrReader | null): void {
   displayNamesLocales = null;
   annotationLocalesCache = null;
   personNameLocalesCache = null;
+  annotationDerivedLocalesCache = null;
   unitLocalesCache = null;
   currencyLocalesCache = null;
   dateFormatLocalesCache = null;
@@ -681,6 +683,127 @@ export const Cldr = {
       node = (node as Record<string, unknown>)[part];
     }
     return typeof node === "string" ? node : null;
+  },
+
+  /** The Unicode locale extension (-u-) keywords of a locale id
+   * (rhoella/rhoella#248): the keyword map (a valueless key maps to
+   * true; multi-subtag values join with "-"). Null when the locale
+   * carries no -u- extension. */
+  localeKeywords(locale = "en-US"): Record<string, string | boolean> | null {
+    const parts = String(locale).replace(/_/g, "-").split("-");
+    let start = -1;
+    for (let i = 1; i < parts.length; i += 1) {
+      if (parts[i].length === 1) {
+        start = i;
+        break;
+      }
+    }
+    if (start < 0 || parts[start].toLowerCase() !== "u") return null;
+    const keywords: Record<string, string | boolean> = {};
+    let key: string | null = null;
+    let value: string | null = null;
+    const flush = () => {
+      if (key !== null) {
+        keywords[key] = value === null ? true : value;
+        key = null;
+        value = null;
+      }
+    };
+    for (let i = start + 1; i < parts.length; i += 1) {
+      const part = parts[i];
+      if (part.length === 1) break;
+      if (part.length === 2) {
+        flush();
+        key = part;
+        value = null;
+      } else if (key !== null) {
+        value = value === null ? part : `${value}-${part}`;
+      }
+    }
+    flush();
+    return keywords;
+  },
+
+  /** The segmentation metadata for a locale (rhoella/rhoella#249). */
+  segmentations(locale = "en-US"): Record<string, unknown> | null {
+    const artifact = loadArtifact("segmentations.json") as {
+      locales?: Record<string, Record<string, unknown>>;
+    };
+    const locales = artifact.locales ?? {};
+    const key = resolve(locale, Object.keys(locales));
+    return key !== null ? locales[key] ?? null : null;
+  },
+
+  /** The SentenceBreak suppression list for a locale (rhoella/rhoella#249). */
+  sentenceSuppressions(locale = "en-US"): string[] | null {
+    const record = Cldr.segmentations(locale);
+    const sentence = (record?.SentenceBreak ?? null) as { standard?: string[] } | null;
+    return sentence?.standard ?? null;
+  },
+
+  /** The unit's grammatical gender (rhoella/rhoella#250). */
+  unitGender(unit: string, locale = "en-US", form: "long" | "short" | "narrow" = "long"): string | null {
+    const entry = Cldr.unitEntry(unit, locale, form);
+    if (!entry) return null;
+    const gender = (entry as { gender?: string }).gender;
+    return gender ?? null;
+  },
+
+  /** The case-qualified unit pattern (rhoella/rhoella#250). */
+  unitGrammaticalPattern(
+    unit: string,
+    count: string | number,
+    grammaticalCase: string,
+    locale = "en-US",
+    form: "long" | "short" | "narrow" = "long",
+  ): string | null {
+    const entry = Cldr.unitEntry(unit, locale, form);
+    if (!entry) return null;
+    const grammatical = (entry as { grammatical?: Record<string, Record<string, string>> }).grammatical ?? {};
+    const table = grammatical[grammaticalCase];
+    if (!table) return null;
+    const category = Cldr.countCategory(count, locale);
+    return table[category] ?? table.other ?? null;
+  },
+
+  /** The derived-annotation locale keys from the manifest (the family
+   * manifest excluded). */
+  annotationDerivedLocales(): string[] {
+    if (annotationDerivedLocalesCache === null) {
+      annotationDerivedLocalesCache = artifactLocaleKeys(/^annotations-derived\/(.+)\.json$/)
+        .filter((key) => key !== "manifest");
+    }
+    return annotationDerivedLocalesCache;
+  },
+
+  /** The derived emoji annotation record for one emoji
+   * (rhoella/rhoella#251) with the per-key ladder fallback. */
+  emojiDerivedAnnotation(emoji: string, locale = "en-US"): Record<string, unknown> | null {
+    const code = String(emoji);
+    const parts = String(locale).replace(/_/g, "-").split("-");
+    const locales = Cldr.annotationDerivedLocales();
+    while (parts.length > 0) {
+      const candidate = parts.join("-");
+      if (locales.includes(candidate)) {
+        const artifact = loadArtifact(`annotations-derived/${candidate}.json`) as {
+          annotations?: Record<string, Record<string, unknown>>;
+        };
+        const table = artifact.annotations ?? {};
+        if (Object.prototype.hasOwnProperty.call(table, code)) return table[code] ?? null;
+      }
+      parts.pop();
+    }
+    return null;
+  },
+
+  /** The derived emoji annotation map for a locale (rhoella/rhoella#251). */
+  emojiDerivedAnnotations(locale = "en-US"): Record<string, Record<string, unknown>> | null {
+    const key = resolve(locale, Cldr.annotationDerivedLocales());
+    if (key === null) return null;
+    const artifact = loadArtifact(`annotations-derived/${key}.json`) as {
+      annotations?: Record<string, Record<string, unknown>>;
+    };
+    return artifact.annotations ?? null;
   },
 
   /** The currency fraction metadata for a code (rhoella/rhoella#193): the

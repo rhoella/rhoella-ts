@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.51](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.51) — 2026-12-18
+
+The last extension surfaces (rhoella/rhoella#248-#251): `localeKeywords(locale)` parses the BCP 47 `-u-` extension (`de-u-co-phonebk` → `{co: "phonebk"}`, valueless keys → `true`, multi-subtag values joined with `-`, `null` without a `-u-` extension); `segmentations(locale)` / `sentenceSuppressions(locale)` read the segmentation metadata (SentenceBreak suppressions; variables; segment_rules); `unitGender(unit, locale, form)` and `unitGrammaticalPattern(unit, count, grammaticalCase, locale, form)` expose the units grammatical variants (`length-kilometer`/`de` → `"masculine"`; dative/other → `"{0} Kilometern"`); `emojiDerivedAnnotation(emoji, locale)` / `emojiDerivedAnnotations(locale)` the derived emoji annotation maps (77 locales, per-key ladder fallback). Fixture to rhoella-cldr v0.2.38; the napi addon through the Rust core 0.3.51; the 123-case extensions oracle (`test_extensions.ts`) pins the surface.
+
 ## [v0.3.50](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.50) — 2026-12-18
 
 The person names (rhoella/rhoella#245): `personNames(locale)` returns the locale's personNames record through the subtag ladder — the `givenFirst` / `surnameFirst` lists, the default `formality` and `length`, the space replacements, the `initial` / `initialSequence` patterns, the `personName` pattern graph and `sampleName`; `personNameOrder(locale)` the locale's default name order (`givenFirst` or `surnameFirst`); `personNamePattern(locale, options)` one pattern from the graph (defaults: the locale's order / length / formality, the `referring` usage). Fixture to rhoella-cldr v0.2.37; the napi addon through the Rust core 0.3.50; the 287-case oracle (`test_person_names.ts`) pins the surface.

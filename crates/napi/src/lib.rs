@@ -474,6 +474,58 @@ pub fn cldr_person_name_pattern(
 }
 
 #[napi]
+pub fn cldr_locale_keywords(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::locale_keywords(&locale)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_segmentations(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::segmentations(&locale)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_sentence_suppressions(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::sentence_suppressions(&locale)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_unit_gender(unit: String, locale: String, form: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::unit_gender(&unit, &locale, &form).map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_unit_grammatical_pattern(
+  unit: String,
+  count: String,
+  locale: String,
+  form: String,
+  grammatical_case: String,
+) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::unit_grammatical_pattern(&unit, &count, &locale, &form, &grammatical_case)
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_emoji_derived_annotation(emoji: String, locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::emoji_derived_annotation(&emoji, &locale)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_emoji_derived_annotations(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::emoji_derived_annotations(&locale)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
 pub fn cldr_currency_fraction(code: String) -> napi::Result<String> {
   rhoella::cldr_data::currency_fraction(&code)
     .map(|value| value.to_string())

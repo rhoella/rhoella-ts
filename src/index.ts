@@ -2688,6 +2688,123 @@ export function personNamePattern(
   return Cldr.personNamePattern(locale, options);
 }
 
+/** The Unicode locale extension (-u-) keywords of a locale id
+ * (rhoella/rhoella#248). */
+export function localeKeywords(locale = "en-US"): Record<string, string | boolean> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.localeKeywords];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, locale) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, string | boolean>);
+  }
+  return Cldr.localeKeywords(locale);
+}
+
+/** The segmentation metadata for a locale (rhoella/rhoella#249). */
+export function segmentations(locale = "en-US"): Record<string, unknown> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.segmentations];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, locale) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, unknown>);
+  }
+  return Cldr.segmentations(locale);
+}
+
+/** The SentenceBreak suppression list for a locale (rhoella/rhoella#249). */
+export function sentenceSuppressions(locale = "en-US"): string[] | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.sentenceSuppressions];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, locale) as string | null;
+    return raw === null || raw === undefined ? null : (JSON.parse(raw) as string[]);
+  }
+  return Cldr.sentenceSuppressions(locale);
+}
+
+/** The unit's grammatical gender (rhoella/rhoella#250). */
+export function unitGender(
+  unit: string,
+  locale = "en-US",
+  form: "long" | "short" | "narrow" = "long",
+): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.unitGender];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, unit, locale, form) as string | null;
+    return raw === null || raw === undefined ? null : raw;
+  }
+  return Cldr.unitGender(unit, locale, form);
+}
+
+/** The case-qualified unit pattern (rhoella/rhoella#250). */
+export function unitGrammaticalPattern(
+  unit: string,
+  count: string | number,
+  grammaticalCase: string,
+  locale = "en-US",
+  form: "long" | "short" | "narrow" = "long",
+): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.unitGrammaticalPattern];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, unit, String(count), locale, form, grammaticalCase) as
+      | string
+      | null;
+    return raw === null || raw === undefined ? null : raw;
+  }
+  return Cldr.unitGrammaticalPattern(unit, count, grammaticalCase, locale, form);
+}
+
+/** The derived emoji annotation record for one emoji (rhoella/rhoella#251). */
+export function emojiDerivedAnnotation(
+  emoji: string,
+  locale = "en-US",
+): Record<string, unknown> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.emojiDerivedAnnotation];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, emoji, locale) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, unknown>);
+  }
+  return Cldr.emojiDerivedAnnotation(emoji, locale);
+}
+
+/** The derived emoji annotation map for a locale (rhoella/rhoella#251). */
+export function emojiDerivedAnnotations(
+  locale = "en-US",
+): Record<string, Record<string, unknown>> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.emojiDerivedAnnotations];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, locale) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, Record<string, unknown>>);
+  }
+  return Cldr.emojiDerivedAnnotations(locale);
+}
+
 /** The currency fraction metadata for a code (rhoella/rhoella#193): the
  * resolved record — digits, rounding, cash_digits, cash_rounding. A code
  * the table does not list falls to the default record; never null. */
