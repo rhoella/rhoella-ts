@@ -27,6 +27,7 @@ engine API:
       measurementData, canonicalLocale,
       numberingSystem, numberingSystems, defaultNumberingSystem, otherNumberingSystems,
       territoryContainment, territoryContains, territoryContainers,
+      windowsZone, windowsZones, windowsZoneName,
       unitName, unitPattern, unitCompoundPattern, rbnfRulesets,
       currencyName, currencySymbol, currencyPattern, datePattern, dateSkeleton,
       dateFieldName, relativeDate, relativeTimePattern,
@@ -58,6 +59,8 @@ engine API:
     territoryContainment("001").contains;  // ["019", "002", ...] (territory containment)
     territoryContains("021");              // ["BM", "CA", "GL", "PM", "US"]
     territoryContainers("US");             // ["021", "UN"]
+    windowsZone("Eastern Standard Time", "CA");  // ["America/Toronto", "America/Iqaluit"]
+    windowsZoneName("America/New_York");   // "Eastern Standard Time"
     calendarSymbols("en");                 // months / days / dayPeriods
     calendarSymbols("en", "hebrew");       // non-gregorian calendar tables
     timeZoneName("America/New_York");      // Eastern Time (time zone names)

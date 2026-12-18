@@ -2335,6 +2335,48 @@ export function territoryContainers(code: string): string[] {
   return Cldr.territoryContainers(code);
 }
 
+/** The Windows time zone mapping for a Windows zone id (rhoella/rhoella#224):
+ * the IANA time zone ids for the territory — the territory's entry when
+ * present, else the 001 default. Null for an unknown Windows zone name. */
+export function windowsZone(windowsId: string, territory = "001"): string[] | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.windowsZone];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, windowsId, territory) as string | null;
+    return raw === null || raw === undefined ? null : (JSON.parse(raw) as string[]);
+  }
+  return Cldr.windowsZone(windowsId, territory);
+}
+
+/** The whole Windows time zone mapping registry (rhoella/rhoella#224):
+ * Windows zone name → {territory → [IANA ids]} over the 142 zones. */
+export function windowsZones(): Record<string, Record<string, string[]>> {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.windowsZones];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound) as string;
+    return JSON.parse(raw) as Record<string, Record<string, string[]>>;
+  }
+  return Cldr.windowsZones();
+}
+
+/** The Windows zone name of an IANA time zone id (rhoella/rhoella#224): the
+ * reverse of the mapping. Null for an unknown IANA id. */
+export function windowsZoneName(ianaId: string): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.windowsZoneName];
+  if (typeof bound === "function") {
+    return (nativeCldrCall(bound, ianaId) as string | null) ?? null;
+  }
+  return Cldr.windowsZoneName(ianaId);
+}
+
 /** The currency fraction metadata for a code (rhoella/rhoella#193): the
  * resolved record — digits, rounding, cash_digits, cash_rounding. A code
  * the table does not list falls to the default record; never null. */
