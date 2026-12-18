@@ -2636,6 +2636,58 @@ export function zoneAlias(zoneId: string): Record<string, unknown> | null {
   return Cldr.zoneAlias(zoneId);
 }
 
+/** The person-names record for a locale (rhoella/rhoella#245). */
+export function personNames(locale = "en-US"): Record<string, unknown> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.personNames];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, locale) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, unknown>);
+  }
+  return Cldr.personNames(locale);
+}
+
+/** The locale's default name order (rhoella/rhoella#245): "givenFirst"
+ * or "surnameFirst". */
+export function personNameOrder(locale = "en-US"): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.personNameOrder];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, locale) as string | null;
+    return raw === null || raw === undefined ? null : raw;
+  }
+  return Cldr.personNameOrder(locale);
+}
+
+/** One person-name pattern from the locale's graph (rhoella/rhoella#245). */
+export function personNamePattern(
+  locale = "en-US",
+  options: { order?: string; length?: string; usage?: string; formality?: string } = {},
+): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.personNamePattern];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(
+      bound,
+      locale,
+      options.order ?? null,
+      options.length ?? null,
+      options.usage ?? null,
+      options.formality ?? null,
+    ) as string | null;
+    return raw === null || raw === undefined ? null : raw;
+  }
+  return Cldr.personNamePattern(locale, options);
+}
+
 /** The currency fraction metadata for a code (rhoella/rhoella#193): the
  * resolved record — digits, rounding, cash_digits, cash_rounding. A code
  * the table does not list falls to the default record; never null. */
