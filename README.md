@@ -33,6 +33,7 @@ engine API:
       languageMatching, languageMatchDistance,
       grammaticalData, grammaticalFeatures, grammaticalDerivations, personListGender,
       emojiAnnotation, emojiAnnotations,
+      bcp47Keyword, bcp47Keywords, subdivisionAlias, zoneAlias,
       unitName, unitPattern, unitCompoundPattern, rbnfRulesets,
       currencyName, currencySymbol, currencyPattern, datePattern, dateSkeleton,
       dateFieldName, relativeDate, relativeTimePattern,
@@ -82,6 +83,9 @@ engine API:
     emojiAnnotation("😀", "en-AU");        // the en fallback (😀 is not in the en-AU override)
     emojiAnnotations("en");                // the 1,975-entry map
     emojiAnnotations("en-AU");             // the 310-entry partial override map
+    bcp47Keyword("ca").values.gregory.alias;  // "gregorian" (BCP 47 keywords)
+    subdivisionAlias("cn11");              // {replacement: "cnbj", reason: "deprecated"}
+    zoneAlias("Africa/Timbuktu");          // {replacement: "Africa/Bamako", ...}
     calendarSymbols("en");                 // months / days / dayPeriods
     calendarSymbols("en", "hebrew");       // non-gregorian calendar tables
     timeZoneName("America/New_York");      // Eastern Time (time zone names)

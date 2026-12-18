@@ -581,6 +581,47 @@ export const Cldr = {
     return artifact.annotations ?? null;
   },
 
+  /** The whole BCP 47 extension keyword registry (rhoella/rhoella#242):
+   * the u and t extension tables (29 u keys, 8 t keys, 1,080 values). */
+  bcp47Keywords(): Record<string, Record<string, Record<string, unknown>>> {
+    const artifact = loadArtifact("bcp47-keywords.json") as {
+      keywords?: Record<string, Record<string, Record<string, unknown>>>;
+    };
+    return artifact.keywords ?? {};
+  },
+
+  /** The BCP 47 keyword record for a key (rhoella/rhoella#242): the
+   * {description, alias?, value_type?, values} record; the key is looked
+   * up across the u then t extension tables. Null for an unknown key. */
+  bcp47Keyword(key: string): Record<string, unknown> | null {
+    const keywords = Cldr.bcp47Keywords();
+    for (const extension of ["u", "t"]) {
+      const table = keywords[extension] ?? {};
+      if (Object.prototype.hasOwnProperty.call(table, key)) return table[key] ?? null;
+    }
+    return null;
+  },
+
+  /** The subdivision alias record for a code (rhoella/rhoella#242):
+   * {replacement, reason}; null for an unknown code. */
+  subdivisionAlias(code: string): Record<string, unknown> | null {
+    const artifact = loadArtifact("subdivision-zone-aliases.json") as {
+      subdivision_aliases?: Record<string, Record<string, unknown>>;
+    };
+    const table = artifact.subdivision_aliases ?? {};
+    return Object.prototype.hasOwnProperty.call(table, code) ? table[code] ?? null : null;
+  },
+
+  /** The time zone alias record for a zone id (rhoella/rhoella#242):
+   * {replacement, reason}; null for an unknown zone. */
+  zoneAlias(zoneId: string): Record<string, unknown> | null {
+    const artifact = loadArtifact("subdivision-zone-aliases.json") as {
+      zone_aliases?: Record<string, Record<string, unknown>>;
+    };
+    const table = artifact.zone_aliases ?? {};
+    return Object.prototype.hasOwnProperty.call(table, zoneId) ? table[zoneId] ?? null : null;
+  },
+
   /** The currency fraction metadata for a code (rhoella/rhoella#193): the
    * resolved record — digits, rounding, cash_digits, cash_rounding — from
    * the global currency-fractions.json table; a code the table does not
