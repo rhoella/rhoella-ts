@@ -35,6 +35,8 @@ engine API:
       emojiAnnotation, emojiAnnotations,
       bcp47Keyword, bcp47Keywords, subdivisionAlias, zoneAlias,
       personNames, personNameOrder, personNamePattern,
+      localeKeywords, segmentations, sentenceSuppressions, unitGender, unitGrammaticalPattern,
+      emojiDerivedAnnotation, emojiDerivedAnnotations,
       unitName, unitPattern, unitCompoundPattern, rbnfRulesets,
       currencyName, currencySymbol, currencyPattern, datePattern, dateSkeleton,
       dateFieldName, relativeDate, relativeTimePattern,
@@ -89,6 +91,11 @@ engine API:
     zoneAlias("Africa/Timbuktu");          // {replacement: "Africa/Bamako", ...}
     personNameOrder("ja");                 // "surnameFirst" (person names)
     personNamePattern("en");               // "{given-informal} {surname}"
+    localeKeywords("de-u-co-phonebk");     // { co: "phonebk" } (BCP 47 -u- keywords)
+    sentenceSuppressions("en").length;     // 151 (SentenceBreak suppressions)
+    unitGender("length-kilometer", "de");  // "masculine"
+    unitGrammaticalPattern("length-kilometer", "other", "dative", "de");  // "{0} Kilometern"
+    emojiDerivedAnnotation("👋🏻").tts;      // ["waving hand: light skin tone"]
     calendarSymbols("en");                 // months / days / dayPeriods
     calendarSymbols("en", "hebrew");       // non-gregorian calendar tables
     timeZoneName("America/New_York");      // Eastern Time (time zone names)
