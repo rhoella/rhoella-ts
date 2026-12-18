@@ -31,6 +31,7 @@ engine API:
       subdivisionContains, subdivisionContainer, subdivisionContainment,
       characterFallback, characterFallbacks,
       languageMatching, languageMatchDistance,
+      grammaticalData, grammaticalFeatures, grammaticalDerivations, personListGender,
       unitName, unitPattern, unitCompoundPattern, rbnfRulesets,
       currencyName, currencySymbol, currencyPattern, datePattern, dateSkeleton,
       dateFieldName, relativeDate, relativeTimePattern,
@@ -71,6 +72,11 @@ engine API:
     languageMatchDistance("en-AU", "en-GB");  // 3 (language matching)
     languageMatchDistance("en-US", "en-GB");  // 5
     languageMatching().language_match.length; // 381
+    grammaticalFeatures("de").grammatical_case.length;  // 4 (grammatical features)
+    grammaticalFeatures("ru").units.grammatical_case.length;  // 6
+    grammaticalDerivations("de").derive_compound.gender.times;  // "1"
+    personListGender("es");                // "maleTaints"
+    grammaticalData().locales.en;          // {}
     calendarSymbols("en");                 // months / days / dayPeriods
     calendarSymbols("en", "hebrew");       // non-gregorian calendar tables
     timeZoneName("America/New_York");      // Eastern Time (time zone names)

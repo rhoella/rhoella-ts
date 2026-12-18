@@ -376,6 +376,32 @@ pub fn cldr_language_match_distance(desired: String, supported: String) -> napi:
 }
 
 #[napi]
+pub fn cldr_grammatical_data() -> napi::Result<String> {
+  rhoella::cldr_data::grammatical_data()
+    .map(|value| value.to_string())
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_grammatical_features(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::grammatical_features(&locale)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_grammatical_derivations(locale: String) -> napi::Result<String> {
+  rhoella::cldr_data::grammatical_derivations(&locale)
+    .map(|value| value.to_string())
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_person_list_gender(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::person_list_gender(&locale).map_err(cldr_error)
+}
+
+#[napi]
 pub fn cldr_currency_fraction(code: String) -> napi::Result<String> {
   rhoella::cldr_data::currency_fraction(&code)
     .map(|value| value.to_string())
