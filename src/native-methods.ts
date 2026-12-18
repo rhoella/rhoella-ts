@@ -54,6 +54,8 @@ export const NATIVE_CLDR_METHODS = {
   subdivisionContains: "cldrSubdivisionContains",
   subdivisionContainer: "cldrSubdivisionContainer",
   subdivisionContainment: "cldrSubdivisionContainment",
+  characterFallback: "cldrCharacterFallback",
+  characterFallbacks: "cldrCharacterFallbacks",
   currencyFraction: "cldrCurrencyFraction",
   calendarPreference: "cldrCalendarPreference",
   timeData: "cldrTimeData",

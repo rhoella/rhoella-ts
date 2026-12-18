@@ -2418,6 +2418,35 @@ export function subdivisionContainment(): Record<string, string[]> {
   return Cldr.subdivisionContainment();
 }
 
+/** The character fallback record for a code point (rhoella/rhoella#230): the
+ * ordered substitute strings for a U+XXXX code point. Null for an unknown
+ * code point. */
+export function characterFallback(code: string): string[] | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.characterFallback];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, code) as string | null;
+    return raw === null || raw === undefined ? null : (JSON.parse(raw) as string[]);
+  }
+  return Cldr.characterFallback(code);
+}
+
+/** The whole character fallback registry (rhoella/rhoella#230): the 169 code
+ * points → ordered substitute strings. */
+export function characterFallbacks(): Record<string, string[]> {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.characterFallbacks];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound) as string;
+    return JSON.parse(raw) as Record<string, string[]>;
+  }
+  return Cldr.characterFallbacks();
+}
+
 /** The currency fraction metadata for a code (rhoella/rhoella#193): the
  * resolved record — digits, rounding, cash_digits, cash_rounding. A code
  * the table does not list falls to the default record; never null. */
