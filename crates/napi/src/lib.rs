@@ -331,6 +331,25 @@ pub fn cldr_windows_zone_name(iana_id: String) -> napi::Result<Option<String>> {
 }
 
 #[napi]
+pub fn cldr_subdivision_contains(code: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::subdivision_contains(&code)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_subdivision_container(code: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::subdivision_container(&code).map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_subdivision_containment() -> napi::Result<String> {
+  rhoella::cldr_data::subdivision_containment()
+    .map(|value| value.to_string())
+    .map_err(cldr_error)
+}
+
+#[napi]
 pub fn cldr_currency_fraction(code: String) -> napi::Result<String> {
   rhoella::cldr_data::currency_fraction(&code)
     .map(|value| value.to_string())

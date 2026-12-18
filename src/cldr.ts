@@ -391,6 +391,42 @@ export const Cldr = {
     return null;
   },
 
+  /** The subdivision containment record for a code (rhoella/rhoella#227):
+   * the container code's contained subdivision codes — GB → [gbeng, gbnir,
+   * gbsct, gbwls]; aznx → [azbab, ...]. Null for an unknown code. */
+  subdivisionContains(code: string): string[] | null {
+    const artifact = loadArtifact("subdivision-containment.json") as {
+      containers?: Record<string, string[]>;
+    };
+    const containers = artifact.containers ?? {};
+    return Object.prototype.hasOwnProperty.call(containers, code)
+      ? containers[code] ?? null
+      : null;
+  },
+
+  /** The container of a subdivision code (rhoella/rhoella#227): the unique
+   * reverse lookup — usak → US; azbab → aznx. Null for an unknown
+   * subdivision code. */
+  subdivisionContainer(code: string): string | null {
+    const artifact = loadArtifact("subdivision-containment.json") as {
+      containers?: Record<string, string[]>;
+    };
+    const containers = artifact.containers ?? {};
+    for (const [container, subdivisions] of Object.entries(containers)) {
+      if (subdivisions.includes(code)) return container;
+    }
+    return null;
+  },
+
+  /** The whole subdivision containment registry (rhoella/rhoella#227):
+   * container code → [subdivision codes] over the 413 containers. */
+  subdivisionContainment(): Record<string, string[]> {
+    const artifact = loadArtifact("subdivision-containment.json") as {
+      containers?: Record<string, string[]>;
+    };
+    return artifact.containers ?? {};
+  },
+
   /** The currency fraction metadata for a code (rhoella/rhoella#193): the
    * resolved record — digits, rounding, cash_digits, cash_rounding — from
    * the global currency-fractions.json table; a code the table does not
