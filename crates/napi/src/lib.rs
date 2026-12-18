@@ -312,6 +312,25 @@ pub fn cldr_territory_containers(code: String) -> napi::Result<String> {
 }
 
 #[napi]
+pub fn cldr_windows_zone(windows_id: String, territory: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::windows_zone(&windows_id, &territory)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_windows_zones() -> napi::Result<String> {
+  rhoella::cldr_data::windows_zones()
+    .map(|value| value.to_string())
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_windows_zone_name(iana_id: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::windows_zone_name(&iana_id).map_err(cldr_error)
+}
+
+#[napi]
 pub fn cldr_currency_fraction(code: String) -> napi::Result<String> {
   rhoella::cldr_data::currency_fraction(&code)
     .map(|value| value.to_string())

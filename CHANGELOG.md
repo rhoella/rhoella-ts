@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.43](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.43) — 2026-12-18
+
+The Windows time zone mapping (rhoella/rhoella#224): `windowsZone(windowsId, territory = "001")` returns the IANA time zone ids for the territory — the zone's territory entry when present (`Eastern Standard Time` / `CA` → `America/Toronto`, `America/Iqaluit`; `US` → `America/New_York`, `America/Detroit`, …), else the `001` default (`Eastern Standard Time` → `America/New_York`); `null` for an unknown Windows zone name. `windowsZones()` returns the whole 142-zone registry (505 territory entries), and `windowsZoneName(ianaId)` the reverse — the Windows zone name for an IANA id (`America/New_York` → `Eastern Standard Time`; `null` unknown). Fixture to rhoella-cldr v0.2.30; the napi addon through the Rust core 0.3.43; the 1,102-case oracle (`test_windows_zones.ts`) pins the surface.
+
 ## [v0.3.42](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.42) — 2026-12-18
 
 The territory containment (rhoella/rhoella#221): `territoryContainment(code)` returns the container record — `contains`, the `grouping` / `deprecated` status child lists and `is_grouping` on the six grouping containers (`003`, `202`, `419`, `EU`, `EZ`, `UN`) — from the 35-container hierarchy (`001` World → `019 002 150 142 009`; `021` Northern America → `BM CA GL PM US`); `territoryContains(code)` returns its `contains` list; `territoryContainers(code)` the inverse — the containers whose `contains` lists include the code, sorted (`US` → `021`, `UN`; `005` → `019`, `419`). Fixture to rhoella-cldr v0.2.29; the napi addon through the Rust core 0.3.42; the 371-case oracle (`test_territory_containment.ts`) pins the surface.

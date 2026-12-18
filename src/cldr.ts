@@ -351,6 +351,46 @@ export const Cldr = {
       .sort();
   },
 
+  /** The Windows time zone mapping for a Windows zone id (rhoella/rhoella#224):
+   * the IANA time zone ids for the territory — the territory's entry when
+   * present, else the 001 default. Null for an unknown Windows zone name. */
+  windowsZone(windowsId: string, territory = "001"): string[] | null {
+    const artifact = loadArtifact("windows-zones.json") as {
+      zones?: Record<string, Record<string, string[]>>;
+    };
+    const zones = artifact.zones ?? {};
+    const records = Object.prototype.hasOwnProperty.call(zones, windowsId)
+      ? zones[windowsId]
+      : undefined;
+    if (!records) return null;
+    return records[territory] ?? records["001"] ?? null;
+  },
+
+  /** The whole Windows time zone mapping registry (rhoella/rhoella#224):
+   * Windows zone name → {territory → [IANA ids]} over the 142 zones. */
+  windowsZones(): Record<string, Record<string, string[]>> {
+    const artifact = loadArtifact("windows-zones.json") as {
+      zones?: Record<string, Record<string, string[]>>;
+    };
+    return artifact.zones ?? {};
+  },
+
+  /** The Windows zone name of an IANA time zone id (rhoella/rhoella#224):
+   * the reverse of the mapping — America/New_York → Eastern Standard Time.
+   * Null for an unknown IANA id. */
+  windowsZoneName(ianaId: string): string | null {
+    const artifact = loadArtifact("windows-zones.json") as {
+      zones?: Record<string, Record<string, string[]>>;
+    };
+    const zones = artifact.zones ?? {};
+    for (const [windowsId, records] of Object.entries(zones)) {
+      for (const ids of Object.values(records)) {
+        if (ids.includes(ianaId)) return windowsId;
+      }
+    }
+    return null;
+  },
+
   /** The currency fraction metadata for a code (rhoella/rhoella#193): the
    * resolved record — digits, rounding, cash_digits, cash_rounding — from
    * the global currency-fractions.json table; a code the table does not
