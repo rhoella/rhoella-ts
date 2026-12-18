@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.45](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.45) — 2026-12-18
+
+The character fallbacks (rhoella/rhoella#230): `characterFallback(code)` returns the ordered substitute strings for a `U+XXXX` code point — `U+00AD` → `-`, `U+2015` → `—` then `-`, `U+00A9` → `(C)`, `U+058F` → `AMD`, `U+FF9E` → `゛`, `U+3000` → two spaces, `U+20B5` → `¢`, `Ȼ`, `GHS`; `null` for an unknown code point. `characterFallbacks()` returns the whole 169-entry map (179 substitute strings). Fixture to rhoella-cldr v0.2.32; the napi addon through the Rust core 0.3.45; the 173-case oracle (`test_character_fallbacks.ts`) pins the surface.
+
 ## [v0.3.44](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.44) — 2026-12-18
 
 The subdivision containment (rhoella/rhoella#227): `subdivisionContains(code)` returns a container's contained subdivision codes — `GB` → `gbeng gbnir gbsct gbwls`; `US` → 57 subdivisions; the nested `aznx` → `azbab azcul azkan aznv azord azsad azsah azsar`; `null` for an unknown code. `subdivisionContainer(code)` returns the unique container of a subdivision (`usak` → `US`; `azbab` → `aznx`; `aznx` → `AZ`; `null` for a code no container carries) and `subdivisionContainment()` the whole 413-container map (5,046 subdivisions). Fixture to rhoella-cldr v0.2.31; the napi addon through the Rust core 0.3.44; the 5,464-case oracle (`test_subdivision_containment.ts`) pins the surface.

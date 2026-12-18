@@ -427,6 +427,29 @@ export const Cldr = {
     return artifact.containers ?? {};
   },
 
+  /** The character fallback record for a code point (rhoella/rhoella#230):
+   * the ordered substitute strings for a U+XXXX code point — U+00AD →
+   * ["-"]; U+2015 → ["—", "-"]; U+00A9 → ["(C)"]. Null for an unknown
+   * code point. */
+  characterFallback(code: string): string[] | null {
+    const artifact = loadArtifact("character-fallbacks.json") as {
+      fallbacks?: Record<string, string[]>;
+    };
+    const fallbacks = artifact.fallbacks ?? {};
+    return Object.prototype.hasOwnProperty.call(fallbacks, code)
+      ? fallbacks[code] ?? null
+      : null;
+  },
+
+  /** The whole character fallback registry (rhoella/rhoella#230): the 169
+   * code points → ordered substitute strings. */
+  characterFallbacks(): Record<string, string[]> {
+    const artifact = loadArtifact("character-fallbacks.json") as {
+      fallbacks?: Record<string, string[]>;
+    };
+    return artifact.fallbacks ?? {};
+  },
+
   /** The currency fraction metadata for a code (rhoella/rhoella#193): the
    * resolved record — digits, rounding, cash_digits, cash_rounding — from
    * the global currency-fractions.json table; a code the table does not

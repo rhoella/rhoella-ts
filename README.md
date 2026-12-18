@@ -29,6 +29,7 @@ engine API:
       territoryContainment, territoryContains, territoryContainers,
       windowsZone, windowsZones, windowsZoneName,
       subdivisionContains, subdivisionContainer, subdivisionContainment,
+      characterFallback, characterFallbacks,
       unitName, unitPattern, unitCompoundPattern, rbnfRulesets,
       currencyName, currencySymbol, currencyPattern, datePattern, dateSkeleton,
       dateFieldName, relativeDate, relativeTimePattern,
@@ -64,6 +65,8 @@ engine API:
     windowsZoneName("America/New_York");   // "Eastern Standard Time"
     subdivisionContains("GB");             // ["gbeng", "gbnir", "gbsct", "gbwls"]
     subdivisionContainer("usak");          // "US"
+    characterFallback("U+2015");           // ["—", "-"]
+    characterFallbacks()["U+00AD"];        // ["-"]
     calendarSymbols("en");                 // months / days / dayPeriods
     calendarSymbols("en", "hebrew");       // non-gregorian calendar tables
     timeZoneName("America/New_York");      // Eastern Time (time zone names)

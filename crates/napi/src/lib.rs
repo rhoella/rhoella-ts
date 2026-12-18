@@ -350,6 +350,20 @@ pub fn cldr_subdivision_containment() -> napi::Result<String> {
 }
 
 #[napi]
+pub fn cldr_character_fallback(code: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::character_fallback(&code)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_character_fallbacks() -> napi::Result<String> {
+  rhoella::cldr_data::character_fallbacks()
+    .map(|value| value.to_string())
+    .map_err(cldr_error)
+}
+
+#[napi]
 pub fn cldr_currency_fraction(code: String) -> napi::Result<String> {
   rhoella::cldr_data::currency_fraction(&code)
     .map(|value| value.to_string())
