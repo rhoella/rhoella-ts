@@ -487,6 +487,53 @@ export const Cldr = {
     return distance;
   },
 
+  /** The grammatical-features data record (rhoella/rhoella#236): the whole
+   * baked grammatical-features resource — the 61 nominal-target locale
+   * records, the three derivation records (und, de, fr) and the 55-locale
+   * person-list gender policy. */
+  grammaticalData(): Record<string, unknown> {
+    return loadArtifact("grammatical-features.json") as Record<string, unknown>;
+  },
+
+  /** The nominal grammatical-feature record for a locale
+   * (rhoella/rhoella#236): grammatical_case / grammatical_gender /
+   * grammatical_definiteness value lists and the units scope restricted
+   * lists under units, through the locale ladder. Null for an unknown
+   * locale; {} for the featureless locales. */
+  grammaticalFeatures(locale = "en-US"): Record<string, unknown> | null {
+    const artifact = loadArtifact("grammatical-features.json") as {
+      locales?: Record<string, Record<string, unknown>>;
+    };
+    const locales = artifact.locales ?? {};
+    const key = resolve(locale, Object.keys(locales));
+    return key !== null ? locales[key] ?? null : null;
+  },
+
+  /** The grammatical derivation rules for a locale (rhoella/rhoella#236):
+   * derive_compound / derive_component — the locale's own record where
+   * CLDR carries one (de, fr), else the root und record. */
+  grammaticalDerivations(locale = "en-US"): Record<string, unknown> {
+    const artifact = loadArtifact("grammatical-features.json") as {
+      derivations?: Record<string, Record<string, unknown>>;
+    };
+    const derivations = artifact.derivations ?? {};
+    const key = resolve(locale, Object.keys(derivations));
+    const record = key !== null ? derivations[key] : derivations["und"];
+    return record ?? derivations["und"] ?? {};
+  },
+
+  /** The person-list gender policy for a locale (rhoella/rhoella#236):
+   * neutral / mixedNeutral / maleTaints through the locale ladder
+   * (zh-Hant included). Null for a locale the table lacks. */
+  personListGender(locale = "en-US"): string | null {
+    const artifact = loadArtifact("grammatical-features.json") as {
+      person_list_gender?: Record<string, string>;
+    };
+    const table = artifact.person_list_gender ?? {};
+    const key = resolve(locale, Object.keys(table));
+    return key !== null ? table[key] ?? null : null;
+  },
+
   /** The currency fraction metadata for a code (rhoella/rhoella#193): the
    * resolved record — digits, rounding, cash_digits, cash_rounding — from
    * the global currency-fractions.json table; a code the table does not

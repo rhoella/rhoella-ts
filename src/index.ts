@@ -2476,6 +2476,69 @@ export function languageMatchDistance(desired: string, supported: string): numbe
   return Cldr.languageMatchDistance(desired, supported);
 }
 
+/** The grammatical-features data record (rhoella/rhoella#236): the whole
+ * baked grammatical-features resource — the 61 nominal-target locale
+ * records, the three derivation records (und, de, fr) and the 55-locale
+ * person-list gender policy. */
+export function grammaticalData(): Record<string, unknown> {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.grammaticalData];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound) as string;
+    return JSON.parse(raw) as Record<string, unknown>;
+  }
+  return Cldr.grammaticalData();
+}
+
+/** The nominal grammatical-feature record for a locale (rhoella/rhoella#236):
+ * the grammatical_case / grammatical_gender / grammatical_definiteness
+ * value lists and the units scope restricted lists, through the locale
+ * ladder. Null for an unknown locale. */
+export function grammaticalFeatures(locale = "en-US"): Record<string, unknown> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.grammaticalFeatures];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, locale) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, unknown>);
+  }
+  return Cldr.grammaticalFeatures(locale);
+}
+
+/** The grammatical derivation rules for a locale (rhoella/rhoella#236):
+ * derive_compound / derive_component — the locale's own record where CLDR
+ * carries one (de, fr), else the root und record. */
+export function grammaticalDerivations(locale = "en-US"): Record<string, unknown> {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.grammaticalDerivations];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, locale) as string;
+    return JSON.parse(raw) as Record<string, unknown>;
+  }
+  return Cldr.grammaticalDerivations(locale);
+}
+
+/** The person-list gender policy for a locale (rhoella/rhoella#236):
+ * neutral / mixedNeutral / maleTaints, through the locale ladder. */
+export function personListGender(locale = "en-US"): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.personListGender];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, locale) as string | null;
+    return raw === null || raw === undefined ? null : raw;
+  }
+  return Cldr.personListGender(locale);
+}
+
 /** The currency fraction metadata for a code (rhoella/rhoella#193): the
  * resolved record — digits, rounding, cash_digits, cash_rounding. A code
  * the table does not list falls to the default record; never null. */
