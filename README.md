@@ -32,6 +32,7 @@ engine API:
       characterFallback, characterFallbacks,
       languageMatching, languageMatchDistance,
       grammaticalData, grammaticalFeatures, grammaticalDerivations, personListGender,
+      emojiAnnotation, emojiAnnotations,
       unitName, unitPattern, unitCompoundPattern, rbnfRulesets,
       currencyName, currencySymbol, currencyPattern, datePattern, dateSkeleton,
       dateFieldName, relativeDate, relativeTimePattern,
@@ -77,6 +78,10 @@ engine API:
     grammaticalDerivations("de").derive_compound.gender.times;  // "1"
     personListGender("es");                // "maleTaints"
     grammaticalData().locales.en;          // {}
+    emojiAnnotation("😀").tts;             // ["grinning face"] (emoji annotations)
+    emojiAnnotation("😀", "en-AU");        // the en fallback (😀 is not in the en-AU override)
+    emojiAnnotations("en");                // the 1,975-entry map
+    emojiAnnotations("en-AU");             // the 310-entry partial override map
     calendarSymbols("en");                 // months / days / dayPeriods
     calendarSymbols("en", "hebrew");       // non-gregorian calendar tables
     timeZoneName("America/New_York");      // Eastern Time (time zone names)

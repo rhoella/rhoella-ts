@@ -2539,6 +2539,45 @@ export function personListGender(locale = "en-US"): string | null {
   return Cldr.personListGender(locale);
 }
 
+/** The emoji annotation record for one emoji (rhoella/rhoella#239): the
+ * {default: [keywords], tts: [name]} record for the emoji — the locale's
+ * own annotation map first, then its parent subtag maps (en-AU -> en);
+ * null when no candidate carries the key. */
+export function emojiAnnotation(
+  emoji: string,
+  locale = "en-US",
+): Record<string, unknown> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.emojiAnnotation];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, emoji, locale) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, unknown>);
+  }
+  return Cldr.emojiAnnotation(emoji, locale);
+}
+
+/** The emoji annotation map for a locale (rhoella/rhoella#239): through
+ * the subtag ladder; null for a locale the package lacks. */
+export function emojiAnnotations(
+  locale = "en-US",
+): Record<string, Record<string, unknown>> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.emojiAnnotations];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, locale) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, Record<string, unknown>>);
+  }
+  return Cldr.emojiAnnotations(locale);
+}
+
 /** The currency fraction metadata for a code (rhoella/rhoella#193): the
  * resolved record — digits, rounding, cash_digits, cash_rounding. A code
  * the table does not list falls to the default record; never null. */

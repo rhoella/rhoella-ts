@@ -60,6 +60,7 @@ let calendarLocales: string[] | null = null;
 let timeZoneLocalesCache: string[] | null = null;
 let delimiterLocales: string[] | null = null;
 let displayNamesLocales: string[] | null = null;
+let annotationLocalesCache: string[] | null = null;
 let unitLocalesCache: string[] | null = null;
 let currencyLocalesCache: string[] | null = null;
 let dateFormatLocalesCache: string[] | null = null;
@@ -80,6 +81,7 @@ export function useCldrData(read: CldrReader | null): void {
   timeZoneLocalesCache = null;
   delimiterLocales = null;
   displayNamesLocales = null;
+  annotationLocalesCache = null;
   unitLocalesCache = null;
   currencyLocalesCache = null;
   dateFormatLocalesCache = null;
@@ -532,6 +534,51 @@ export const Cldr = {
     const table = artifact.person_list_gender ?? {};
     const key = resolve(locale, Object.keys(table));
     return key !== null ? table[key] ?? null : null;
+  },
+
+  /** The annotation locale keys from the manifest (the family manifest
+   * excluded). */
+  annotationLocales(): string[] {
+    if (annotationLocalesCache === null) {
+      annotationLocalesCache = artifactLocaleKeys(/^annotations\/(.+)\.json$/)
+        .filter((key) => key !== "manifest");
+    }
+    return annotationLocalesCache;
+  },
+
+  /** The emoji annotation record for one emoji (rhoella/rhoella#239): the
+   * {default: [keywords], tts: [name]} record for the emoji — the
+   * locale's own annotation map first, then its parent subtag maps
+   * (en-AU -> en); null when no candidate carries the key. */
+  emojiAnnotation(emoji: string, locale = "en-US"): Record<string, unknown> | null {
+    const code = String(emoji);
+    const parts = String(locale).replace(/_/g, "-").split("-");
+    const locales = Cldr.annotationLocales();
+    while (parts.length > 0) {
+      const candidate = parts.join("-");
+      if (locales.includes(candidate)) {
+        const artifact = loadArtifact(`annotations/${candidate}.json`) as {
+          annotations?: Record<string, Record<string, unknown>>;
+        };
+        const table = artifact.annotations ?? {};
+        if (Object.prototype.hasOwnProperty.call(table, code)) return table[code] ?? null;
+      }
+      parts.pop();
+    }
+    return null;
+  },
+
+  /** The emoji annotation map for a locale (rhoella/rhoella#239): the
+   * locale's own annotations/<locale>.json map through the subtag ladder
+   * — the 78 baked CLDR annotation locales (some partial override maps).
+   * Null for a locale the package lacks. */
+  emojiAnnotations(locale = "en-US"): Record<string, Record<string, unknown>> | null {
+    const key = resolve(locale, Cldr.annotationLocales());
+    if (key === null) return null;
+    const artifact = loadArtifact(`annotations/${key}.json`) as {
+      annotations?: Record<string, Record<string, unknown>>;
+    };
+    return artifact.annotations ?? null;
   },
 
   /** The currency fraction metadata for a code (rhoella/rhoella#193): the
