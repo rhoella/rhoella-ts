@@ -2578,6 +2578,64 @@ export function emojiAnnotations(
   return Cldr.emojiAnnotations(locale);
 }
 
+/** The whole BCP 47 extension keyword registry (rhoella/rhoella#242). */
+export function bcp47Keywords(): Record<string, Record<string, Record<string, unknown>>> {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.bcp47Keywords];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound) as string;
+    return JSON.parse(raw) as Record<string, Record<string, Record<string, unknown>>>;
+  }
+  return Cldr.bcp47Keywords();
+}
+
+/** The BCP 47 keyword record for a key (rhoella/rhoella#242). */
+export function bcp47Keyword(key: string): Record<string, unknown> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.bcp47Keyword];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, key) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, unknown>);
+  }
+  return Cldr.bcp47Keyword(key);
+}
+
+/** The subdivision alias record for a code (rhoella/rhoella#242). */
+export function subdivisionAlias(code: string): Record<string, unknown> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.subdivisionAlias];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, code) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, unknown>);
+  }
+  return Cldr.subdivisionAlias(code);
+}
+
+/** The time zone alias record for a zone id (rhoella/rhoella#242). */
+export function zoneAlias(zoneId: string): Record<string, unknown> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.zoneAlias];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, zoneId) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, unknown>);
+  }
+  return Cldr.zoneAlias(zoneId);
+}
+
 /** The currency fraction metadata for a code (rhoella/rhoella#193): the
  * resolved record — digits, rounding, cash_digits, cash_rounding. A code
  * the table does not list falls to the default record; never null. */

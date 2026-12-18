@@ -416,6 +416,34 @@ pub fn cldr_emoji_annotations(locale: String) -> napi::Result<Option<String>> {
 }
 
 #[napi]
+pub fn cldr_bcp47_keywords() -> napi::Result<String> {
+  rhoella::cldr_data::bcp47_keywords()
+    .map(|value| value.to_string())
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_bcp47_keyword(key: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::bcp47_keyword(&key)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_subdivision_alias(code: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::subdivision_alias(&code)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_zone_alias(zone_id: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::zone_alias(&zone_id)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
 pub fn cldr_currency_fraction(code: String) -> napi::Result<String> {
   rhoella::cldr_data::currency_fraction(&code)
     .map(|value| value.to_string())
