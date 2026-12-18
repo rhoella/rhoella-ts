@@ -444,6 +444,36 @@ pub fn cldr_zone_alias(zone_id: String) -> napi::Result<Option<String>> {
 }
 
 #[napi]
+pub fn cldr_person_names(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::person_names(&locale)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_person_name_order(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::person_name_order(&locale).map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_person_name_pattern(
+  locale: String,
+  order: Option<String>,
+  length: Option<String>,
+  usage: Option<String>,
+  formality: Option<String>,
+) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::person_name_pattern(
+    &locale,
+    order.as_deref(),
+    length.as_deref(),
+    usage.as_deref(),
+    formality.as_deref(),
+  )
+  .map_err(cldr_error)
+}
+
+#[napi]
 pub fn cldr_currency_fraction(code: String) -> napi::Result<String> {
   rhoella::cldr_data::currency_fraction(&code)
     .map(|value| value.to_string())

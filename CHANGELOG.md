@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.50](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.50) — 2026-12-18
+
+The person names (rhoella/rhoella#245): `personNames(locale)` returns the locale's personNames record through the subtag ladder — the `givenFirst` / `surnameFirst` lists, the default `formality` and `length`, the space replacements, the `initial` / `initialSequence` patterns, the `personName` pattern graph and `sampleName`; `personNameOrder(locale)` the locale's default name order (`givenFirst` or `surnameFirst`); `personNamePattern(locale, options)` one pattern from the graph (defaults: the locale's order / length / formality, the `referring` usage). Fixture to rhoella-cldr v0.2.37; the napi addon through the Rust core 0.3.50; the 287-case oracle (`test_person_names.ts`) pins the surface.
+
 ## [v0.3.49](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.49) — 2026-12-18
 
 The BCP 47 keyword registry and the subdivision/zone aliases (rhoella/rhoella#242): `bcp47Keyword(key)` returns one extension keyword record (description, optional alias/value_type, the value table — `ca` → calendar: `buddhist` "Thai Buddhist calendar", `gregory` alias `gregorian`; `m0` the transform mechanism) across the `u` and `t` tables, `bcp47Keywords()` the whole baked registry (29 `u` keys, 8 `t` keys, 1,080 values). `subdivisionAlias(code)` returns the subdivision alias record (`cn11` → `cnbj`, `lud` → `lucl ludi lurd luvd luwi`) and `zoneAlias(zoneId)` the time zone alias record (`Africa/Timbuktu` → `Africa/Bamako`, `CST6CDT` → `America/Chicago`); `null` for unknown codes. Fixture to rhoella-cldr v0.2.36; the napi addon through the Rust core 0.3.49; the 232-case oracle (`test_bcp47.ts`) pins the surface.

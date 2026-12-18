@@ -34,6 +34,7 @@ engine API:
       grammaticalData, grammaticalFeatures, grammaticalDerivations, personListGender,
       emojiAnnotation, emojiAnnotations,
       bcp47Keyword, bcp47Keywords, subdivisionAlias, zoneAlias,
+      personNames, personNameOrder, personNamePattern,
       unitName, unitPattern, unitCompoundPattern, rbnfRulesets,
       currencyName, currencySymbol, currencyPattern, datePattern, dateSkeleton,
       dateFieldName, relativeDate, relativeTimePattern,
@@ -86,6 +87,8 @@ engine API:
     bcp47Keyword("ca").values.gregory.alias;  // "gregorian" (BCP 47 keywords)
     subdivisionAlias("cn11");              // {replacement: "cnbj", reason: "deprecated"}
     zoneAlias("Africa/Timbuktu");          // {replacement: "Africa/Bamako", ...}
+    personNameOrder("ja");                 // "surnameFirst" (person names)
+    personNamePattern("en");               // "{given-informal} {surname}"
     calendarSymbols("en");                 // months / days / dayPeriods
     calendarSymbols("en", "hebrew");       // non-gregorian calendar tables
     timeZoneName("America/New_York");      // Eastern Time (time zone names)

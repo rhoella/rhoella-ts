@@ -61,6 +61,7 @@ let timeZoneLocalesCache: string[] | null = null;
 let delimiterLocales: string[] | null = null;
 let displayNamesLocales: string[] | null = null;
 let annotationLocalesCache: string[] | null = null;
+let personNameLocalesCache: string[] | null = null;
 let unitLocalesCache: string[] | null = null;
 let currencyLocalesCache: string[] | null = null;
 let dateFormatLocalesCache: string[] | null = null;
@@ -82,6 +83,7 @@ export function useCldrData(read: CldrReader | null): void {
   delimiterLocales = null;
   displayNamesLocales = null;
   annotationLocalesCache = null;
+  personNameLocalesCache = null;
   unitLocalesCache = null;
   currencyLocalesCache = null;
   dateFormatLocalesCache = null;
@@ -620,6 +622,65 @@ export const Cldr = {
     };
     const table = artifact.zone_aliases ?? {};
     return Object.prototype.hasOwnProperty.call(table, zoneId) ? table[zoneId] ?? null : null;
+  },
+
+  /** The person-name locale keys from the manifest (the family manifest
+   * excluded). */
+  personNameLocales(): string[] {
+    if (personNameLocalesCache === null) {
+      personNameLocalesCache = artifactLocaleKeys(/^person-names\/(.+)\.json$/)
+        .filter((key) => key !== "manifest");
+    }
+    return personNameLocalesCache;
+  },
+
+  /** The person-names record for a locale (rhoella/rhoella#245): the
+   * personNames record through the subtag ladder. Null for a locale the
+   * package lacks. */
+  personNames(locale = "en-US"): Record<string, unknown> | null {
+    const key = resolve(locale, Cldr.personNameLocales());
+    if (key === null) return null;
+    const artifact = loadArtifact(`person-names/${key}.json`) as {
+      person_names?: Record<string, unknown>;
+    };
+    return artifact.person_names ?? null;
+  },
+
+  /** The locale's default name order (rhoella/rhoella#245): "surnameFirst"
+   * or "givenFirst". Null for a locale the package lacks. */
+  personNameOrder(locale = "en-US"): string | null {
+    const key = resolve(locale, Cldr.personNameLocales());
+    if (key === null) return null;
+    const record = Cldr.personNames(key);
+    if (record === null) return null;
+    const language = key.split("-")[0];
+    const surnameFirst = (record.surnameFirst as string[] | undefined) ?? [];
+    return surnameFirst.includes(language) ? "surnameFirst" : "givenFirst";
+  },
+
+  /** One person-name pattern from the personName graph
+   * (rhoella/rhoella#245); the options default to the locale's own
+   * order / length / formality and the "referring" usage. */
+  personNamePattern(
+    locale = "en-US",
+    options: { order?: string; length?: string; usage?: string; formality?: string } = {},
+  ): string | null {
+    const key = resolve(locale, Cldr.personNameLocales());
+    if (key === null) return null;
+    const record = Cldr.personNames(key);
+    if (record === null) return null;
+    const order = options.order ?? Cldr.personNameOrder(key);
+    const length = options.length ?? (record.length as string | undefined);
+    const usage = options.usage ?? "referring";
+    const formality = options.formality ?? (record.formality as string | undefined);
+    let node: unknown = record.personName;
+    for (const part of [order, length, usage, formality]) {
+      if (typeof node !== "object" || node === null || part === null || part === undefined) {
+        return null;
+      }
+      node = (node as Record<string, unknown>)[part];
+    }
+    return typeof node === "string" ? node : null;
   },
 
   /** The currency fraction metadata for a code (rhoella/rhoella#193): the
