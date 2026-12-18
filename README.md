@@ -30,6 +30,7 @@ engine API:
       windowsZone, windowsZones, windowsZoneName,
       subdivisionContains, subdivisionContainer, subdivisionContainment,
       characterFallback, characterFallbacks,
+      languageMatching, languageMatchDistance,
       unitName, unitPattern, unitCompoundPattern, rbnfRulesets,
       currencyName, currencySymbol, currencyPattern, datePattern, dateSkeleton,
       dateFieldName, relativeDate, relativeTimePattern,
@@ -67,6 +68,9 @@ engine API:
     subdivisionContainer("usak");          // "US"
     characterFallback("U+2015");           // ["—", "-"]
     characterFallbacks()["U+00AD"];        // ["-"]
+    languageMatchDistance("en-AU", "en-GB");  // 3 (language matching)
+    languageMatchDistance("en-US", "en-GB");  // 5
+    languageMatching().language_match.length; // 381
     calendarSymbols("en");                 // months / days / dayPeriods
     calendarSymbols("en", "hebrew");       // non-gregorian calendar tables
     timeZoneName("America/New_York");      // Eastern Time (time zone names)

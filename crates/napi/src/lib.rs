@@ -364,6 +364,18 @@ pub fn cldr_character_fallbacks() -> napi::Result<String> {
 }
 
 #[napi]
+pub fn cldr_language_matching() -> napi::Result<String> {
+  rhoella::cldr_data::language_matching()
+    .map(|value| value.to_string())
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_language_match_distance(desired: String, supported: String) -> napi::Result<i64> {
+  rhoella::cldr_data::language_match_distance(&desired, &supported).map_err(cldr_error)
+}
+
+#[napi]
 pub fn cldr_currency_fraction(code: String) -> napi::Result<String> {
   rhoella::cldr_data::currency_fraction(&code)
     .map(|value| value.to_string())

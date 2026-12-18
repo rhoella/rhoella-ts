@@ -2447,6 +2447,35 @@ export function characterFallbacks(): Record<string, string[]> {
   return Cldr.characterFallbacks();
 }
 
+/** The language-matching data record (rhoella/rhoella#233): the whole baked
+ * language-matching resource — paradigm_locales, match_variables,
+ * match_variable_regions and the 381 language_match rules. */
+export function languageMatching(): Record<string, unknown> {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.languageMatching];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound) as string;
+    return JSON.parse(raw) as Record<string, unknown>;
+  }
+  return Cldr.languageMatching();
+}
+
+/** The language-matching distance (rhoella/rhoella#233): TR35's matching
+ * distance (MD) between a desired and a supported locale over the written
+ * language-matching table. */
+export function languageMatchDistance(desired: string, supported: string): number {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.languageMatchDistance];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, desired, supported) as number;
+  }
+  return Cldr.languageMatchDistance(desired, supported);
+}
+
 /** The currency fraction metadata for a code (rhoella/rhoella#193): the
  * resolved record — digits, rounding, cash_digits, cash_rounding. A code
  * the table does not list falls to the default record; never null. */
