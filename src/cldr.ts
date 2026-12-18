@@ -450,6 +450,43 @@ export const Cldr = {
     return artifact.fallbacks ?? {};
   },
 
+  /** The language-matching data record (rhoella/rhoella#233): the whole
+   * baked language-matching resource — paradigm_locales, match_variables,
+   * match_variable_regions and the 381 language_match rules. */
+  languageMatching(): Record<string, unknown> {
+    return loadArtifact("language-matching.json") as Record<string, unknown>;
+  },
+
+  /** The language-matching distance (rhoella/rhoella#233): TR35's matching
+   * distance (MD) between a desired and a supported locale over the
+   * written language-matching table — the maximized locales compared per
+   * subtag (language, script, region). */
+  languageMatchDistance(desired: string, supported: string): number {
+    const data = loadArtifact("language-matching.json") as {
+      language_match?: Array<Record<string, unknown>>;
+      match_variable_regions?: Record<string, string[]>;
+    };
+    const likelyArtifact = loadArtifact("likely-subtags.json") as {
+      likely_subtags?: Record<string, string>;
+    };
+    const likely = likelyArtifact.likely_subtags ?? {};
+    const desiredFields = languageMatchFields(desired, likely);
+    const supportedFields = languageMatchFields(supported, likely);
+    const rules = data.language_match ?? [];
+    const regions = data.match_variable_regions ?? {};
+    let distance = 0;
+    for (let level = 0; level < 3; level += 1) {
+      if (desiredFields[level] === supportedFields[level]) continue;
+      const rule = rules.find(
+        (candidate) =>
+          String(candidate.desired ?? "").split("-").length - 1 === level &&
+          languageMatchRuleMatches(candidate, desiredFields, supportedFields, regions),
+      );
+      if (rule) distance += Number(rule.distance ?? 0);
+    }
+    return distance;
+  },
+
   /** The currency fraction metadata for a code (rhoella/rhoella#193): the
    * resolved record — digits, rounding, cash_digits, cash_rounding — from
    * the global currency-fractions.json table; a code the table does not
@@ -1537,6 +1574,68 @@ function maximizeLocaleIn(table: Record<string, string>, locale: string): string
   const [mLanguage, mScript, mRegion] = match.split("-");
   const outLanguage = language === "und" ? mLanguage : language;
   return `${outLanguage}-${script ?? mScript}-${region ?? mRegion}`;
+}
+
+type LanguageMatchFields = [string, string | null, string | null];
+
+function languageMatchFields(
+  locale: string,
+  likely: Record<string, string>,
+): LanguageMatchFields {
+  const [language, script, region] = parseLocaleId(locale);
+  if (language !== "und") {
+    const maximum = maximizeLocaleIn(likely, locale);
+    if (maximum !== null) return parseLocaleId(maximum);
+  }
+  return [language, script, region];
+}
+
+function languageMatchRuleMatches(
+  rule: Record<string, unknown>,
+  desiredFields: LanguageMatchFields,
+  supportedFields: LanguageMatchFields,
+  regions: Record<string, string[]>,
+): boolean {
+  const desiredPattern = String(rule.desired ?? "").split("-");
+  const supportedPattern = String(rule.supported ?? "").split("-");
+  if (
+    languageMatchPattern(desiredPattern, desiredFields, regions) &&
+    languageMatchPattern(supportedPattern, supportedFields, regions)
+  ) {
+    return true;
+  }
+  if (rule.oneway === true) return false;
+  return (
+    languageMatchPattern(desiredPattern, supportedFields, regions) &&
+    languageMatchPattern(supportedPattern, desiredFields, regions)
+  );
+}
+
+function languageMatchPattern(
+  pattern: string[],
+  fields: LanguageMatchFields,
+  regions: Record<string, string[]>,
+): boolean {
+  return pattern.every((part, index) =>
+    languageMatchField(part, fields[index] ?? null, regions),
+  );
+}
+
+function languageMatchField(
+  part: string,
+  value: string | null,
+  regions: Record<string, string[]>,
+): boolean {
+  if (part === "*") return true;
+  if (part.startsWith("$!")) {
+    const items = regions[`$${part.slice(2)}`] ?? [];
+    return value === null || !items.includes(value);
+  }
+  if (part.startsWith("$")) {
+    const items = regions[part] ?? [];
+    return value !== null && items.includes(value);
+  }
+  return value === part;
 }
 
 interface AliasFields {
