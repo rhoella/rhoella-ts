@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.55](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.55) — 2026-12-19
+
+Differential fuzzing (rhoella/rhoella#264): `test_fuzz_corpus.ts` (the reference-generated corpus: construction errors, hasMessage answers, format results) and `test_cldr_sweep.ts` (31 locale surfaces × 96 baked locales). Fix found by the fuzzer: the construction-error list now records every junk line separately (the reference's shape) rather than coalescing a consecutive junk run into one record.
+
 ## [v0.3.54](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.54) — 2026-12-19
 
 The rgScope supplemental (rhoella/rhoella#261): `rgScope()` returns the 16 ordered rgPath XPath declarations from the CLDR repository's supplemental rgScope.xml (an XML-only supplemental, not projected into cldr-json). Fixture to rhoella-cldr v0.2.41; napi to rhoella 0.3.54; the rg-scope oracle pins the surface.
