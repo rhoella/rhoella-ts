@@ -98,4 +98,8 @@ export const NATIVE_CLDR_METHODS = {
   typographicNames: "cldrTypographicNames",
   typographicName: "cldrTypographicName",
   exemplarCharacters: "cldrExemplarCharacters",
+  compactDecimalFormats: "cldrCompactDecimalFormats",
+  compactDecimalPattern: "cldrCompactDecimalPattern",
+  currencySpacing: "cldrCurrencySpacing",
+  numberSymbolsFor: "cldrNumberSymbolsFor",
 } as const;

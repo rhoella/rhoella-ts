@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.53](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.53) — 2026-12-19
+
+The numbers.json families (rhoella/rhoella#254, #260, #262): `compactDecimalFormats(locale)` returns the short/long compact decimal magnitude maps; `compactDecimalPattern(locale, magnitude, count, style)` one pattern (the count falls back to other; `en` 1000 short -> "0K", `fr` 1000 long count "1" -> "mille"; null for an unknown style, magnitude or locale); `currencySpacing(locale)` the before_currency / after_currency rules; `numberSymbolsFor(locale, numberingSystem)` the per-numbering-system symbol record (`ar`/`arab`, `hi`/`deva`, `zh`/`hanidec`, ...). Fixture to rhoella-cldr v0.2.40; napi to rhoella 0.3.53; the 738-case numbers-families oracle pins the surface.
+
 ## [v0.3.52](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.52) — 2026-12-19
 
 The cldr-misc families (rhoella/rhoella#255-#259): `localeLayout(locale)` returns the locale's text-direction facts (`character_order` left-to-right / right-to-left, `line_order` top-to-bottom) through the subtag ladder; `contextTransforms(locale)` / `contextTransform(locale, usage, context)` the usage -> context -> transform maps (`fr` languages/ui_list_or_menu -> "titlecase-firstword"; the data-less locales take `{}`); `characterLabels(locale)` / `characterLabel(locale, key)` / `characterLabelPattern(locale, key)` the character-label maps (`digits` -> "digit", `strokes_count_one` -> "{0} stroke"); `typographicNames(locale)` / `typographicName(locale, code)` the axis/style/feature names (`ital` -> italic, `ital-subtype-1` -> cursive, `de` -> "Kursivstellung"); `exemplarCharacters(locale)` the characters record. Fixture to rhoella-cldr v0.2.39; napi to rhoella 0.3.52; the 3,681-case cldr-misc oracle pins the surface.

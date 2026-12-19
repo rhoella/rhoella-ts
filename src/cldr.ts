@@ -342,6 +342,59 @@ export const Cldr = {
     return key !== null ? locales[key] ?? null : null;
   },
 
+  /** The compact decimal patterns for a locale (rhoella/rhoella#254): the
+   * short/long magnitude maps — {style: {magnitude: {count: pattern}}}.
+   * Null for a locale the package lacks. */
+  compactDecimalFormats(locale = "en-US"): Record<string, unknown> | null {
+    const artifact = loadArtifact("compact-decimals.json") as {
+      locales?: Record<string, Record<string, unknown>>;
+    };
+    const locales = artifact.locales ?? {};
+    const key = resolve(locale, Object.keys(locales));
+    return key !== null ? locales[key] ?? null : null;
+  },
+
+  /** One compact decimal pattern (rhoella/rhoella#254): the pattern for a
+   * magnitude, a count key (a plural category or CLDR's literal "1"
+   * exception) and a style. The count falls back to other; null for an
+   * unknown style, magnitude or locale. */
+  compactDecimalPattern(
+    locale: string,
+    magnitude: string | number,
+    count = "other",
+    style = "short",
+  ): string | null {
+    const formats = Cldr.compactDecimalFormats(locale) as
+      | Record<string, Record<string, Record<string, string>>>
+      | null;
+    const entry = formats?.[style]?.[String(magnitude)];
+    if (!entry) return null;
+    return entry[count] ?? entry.other ?? null;
+  },
+
+  /** The currency spacing rules for a locale (rhoella/rhoella#260): the
+   * before_currency / after_currency records. Null for a locale the
+   * package lacks. */
+  currencySpacing(locale = "en-US"): Record<string, unknown> | null {
+    const artifact = loadArtifact("currency-spacing.json") as {
+      locales?: Record<string, Record<string, unknown>>;
+    };
+    const locales = artifact.locales ?? {};
+    const key = resolve(locale, Object.keys(locales));
+    return key !== null ? locales[key] ?? null : null;
+  },
+
+  /** The per-numbering-system symbol record for a locale
+   * (rhoella/rhoella#262). Null for an unknown system or locale. */
+  numberSymbolsFor(locale: string, numberingSystem = "latn"): Record<string, unknown> | null {
+    const artifact = loadArtifact("numbering-system-symbols.json") as {
+      locales?: Record<string, Record<string, Record<string, unknown>>>;
+    };
+    const locales = artifact.locales ?? {};
+    const key = resolve(locale, Object.keys(locales));
+    if (key === null) return null;
+    return locales[key]?.[numberingSystem] ?? null;
+  },
   /** The canonicalized locale id (rhoella/rhoella#215): TR35 Annex C —
    * the syntax canonicalization, the BCP47 legacy-rule replacement, the
    * ordered Alias Rules loop (iw -> he, sh -> sr-Latn, en-UK -> en-GB,
