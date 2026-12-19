@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.54](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.54) — 2026-12-19
+
+The rgScope supplemental (rhoella/rhoella#261): `rgScope()` returns the 16 ordered rgPath XPath declarations from the CLDR repository's supplemental rgScope.xml (an XML-only supplemental, not projected into cldr-json). Fixture to rhoella-cldr v0.2.41; napi to rhoella 0.3.54; the rg-scope oracle pins the surface.
+
 ## [v0.3.53](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.53) — 2026-12-19
 
 The numbers.json families (rhoella/rhoella#254, #260, #262): `compactDecimalFormats(locale)` returns the short/long compact decimal magnitude maps; `compactDecimalPattern(locale, magnitude, count, style)` one pattern (the count falls back to other; `en` 1000 short -> "0K", `fr` 1000 long count "1" -> "mille"; null for an unknown style, magnitude or locale); `currencySpacing(locale)` the before_currency / after_currency rules; `numberSymbolsFor(locale, numberingSystem)` the per-numbering-system symbol record (`ar`/`arab`, `hi`/`deva`, `zh`/`hanidec`, ...). Fixture to rhoella-cldr v0.2.40; napi to rhoella 0.3.53; the 738-case numbers-families oracle pins the surface.

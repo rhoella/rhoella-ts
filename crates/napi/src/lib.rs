@@ -351,6 +351,13 @@ pub fn cldr_number_symbols_for(
 }
 
 #[napi]
+pub fn cldr_rg_scope() -> napi::Result<String> {
+  rhoella::cldr_data::rg_scope()
+    .map(|value| value.to_string())
+    .map_err(cldr_error)
+}
+
+#[napi]
 pub fn cldr_canonical_locale(locale: String) -> napi::Result<String> {
   rhoella::cldr_data::canonical_locale(&locale).map_err(cldr_error)
 }

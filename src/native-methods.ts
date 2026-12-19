@@ -102,4 +102,5 @@ export const NATIVE_CLDR_METHODS = {
   compactDecimalPattern: "cldrCompactDecimalPattern",
   currencySpacing: "cldrCurrencySpacing",
   numberSymbolsFor: "cldrNumberSymbolsFor",
+  rgScope: "cldrRgScope",
 } as const;
