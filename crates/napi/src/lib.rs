@@ -316,6 +316,41 @@ pub fn cldr_exemplar_characters(locale: String) -> napi::Result<Option<String>> 
 }
 
 #[napi]
+pub fn cldr_compact_decimal_formats(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::compact_decimal_formats(&locale)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_compact_decimal_pattern(
+  locale: String,
+  magnitude: String,
+  count: String,
+  style: String,
+) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::compact_decimal_pattern(&locale, &magnitude, &count, &style)
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_currency_spacing(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::currency_spacing(&locale)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_number_symbols_for(
+  locale: String,
+  numbering_system: String,
+) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::number_symbols_for(&locale, &numbering_system)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
 pub fn cldr_canonical_locale(locale: String) -> napi::Result<String> {
   rhoella::cldr_data::canonical_locale(&locale).map_err(cldr_error)
 }

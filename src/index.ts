@@ -2344,6 +2344,74 @@ export function exemplarCharacters(locale = "en-US"): Record<string, unknown> | 
   return Cldr.exemplarCharacters(locale);
 }
 
+/** The compact decimal patterns for a locale (rhoella/rhoella#254): the
+ * short/long magnitude maps. Null for a locale the package lacks. */
+export function compactDecimalFormats(locale = "en-US"): Record<string, unknown> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.compactDecimalFormats];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, locale) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, unknown>);
+  }
+  return Cldr.compactDecimalFormats(locale);
+}
+
+/** One compact decimal pattern (rhoella/rhoella#254); null unknown. */
+export function compactDecimalPattern(
+  locale: string,
+  magnitude: string | number,
+  count = "other",
+  style = "short",
+): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.compactDecimalPattern];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, locale, String(magnitude), count, style) as string | null;
+  }
+  return Cldr.compactDecimalPattern(locale, magnitude, count, style);
+}
+
+/** The currency spacing rules for a locale (rhoella/rhoella#260): the
+ * before_currency / after_currency records. Null unknown. */
+export function currencySpacing(locale = "en-US"): Record<string, unknown> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.currencySpacing];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, locale) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, unknown>);
+  }
+  return Cldr.currencySpacing(locale);
+}
+
+/** The per-numbering-system symbol record for a locale
+ * (rhoella/rhoella#262). Null for an unknown system or locale. */
+export function numberSymbolsFor(
+  locale: string,
+  numberingSystem = "latn",
+): Record<string, unknown> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.numberSymbolsFor];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, locale, numberingSystem) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, unknown>);
+  }
+  return Cldr.numberSymbolsFor(locale, numberingSystem);
+}
+
 /** The canonicalized locale id (rhoella/rhoella#215): TR35 Annex C — the
  * syntax canonicalization, the BCP47 legacy-rule replacement, the ordered
  * Alias Rules loop and the Territory Exception. */
