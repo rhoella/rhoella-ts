@@ -1000,13 +1000,17 @@ export function parseWithJunk(source: string): ParseResult {
   const errors: BundleError[] = [];
   let block: Block | null = null;
   // Junk runs consumed outside any message: consecutive junk lines
-  // form one entry; blank lines and comments end the run.
+  // form one introspection entry; blank lines and comments end the run.
+  // The construction-error list records every junk line separately, as
+  // the reference does (rhoella/rhoella#264 — the fuzz corpus pins it).
   let junkRun: string[] | null = null;
   const flushJunk = (): void => {
     if (junkRun) {
       const source = junkRun.join("\n");
       junk.push({ id: null, source });
-      errors.push({ type: "Parser", desc: `junk line ${JSON.stringify(source)}` });
+      for (const line of junkRun) {
+        errors.push({ type: "Parser", desc: `junk line ${JSON.stringify(line)}` });
+      }
       junkRun = null;
     }
   };
