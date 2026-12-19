@@ -395,7 +395,14 @@ export const Cldr = {
     if (key === null) return null;
     return locales[key]?.[numberingSystem] ?? null;
   },
-  /** The canonicalized locale id (rhoella/rhoella#215): TR35 Annex C —
+
+  /** The CLDR regional-grouping scope table (rhoella/rhoella#261): the
+   * ordered rgPath declarations from the supplemental rgScope.xml (an
+   * XML-only supplemental, not in cldr-json). */
+  rgScope(): string[] {
+    const artifact = loadArtifact("rg-scope.json") as { paths?: string[] };
+    return artifact.paths ?? [];
+  },  /** The canonicalized locale id (rhoella/rhoella#215): TR35 Annex C —
    * the syntax canonicalization, the BCP47 legacy-rule replacement, the
    * ordered Alias Rules loop (iw -> he, sh -> sr-Latn, en-UK -> en-GB,
    * ...) and the Territory Exception. The plain

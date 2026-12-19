@@ -2412,6 +2412,19 @@ export function numberSymbolsFor(
   return Cldr.numberSymbolsFor(locale, numberingSystem);
 }
 
+/** The CLDR regional-grouping scope table (rhoella/rhoella#261): the
+ * ordered rgPath declarations from the supplemental rgScope.xml. */
+export function rgScope(): string[] {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.rgScope];
+  if (typeof bound === "function") {
+    return JSON.parse(nativeCldrCall(bound) as string) as string[];
+  }
+  return Cldr.rgScope();
+}
+
 /** The canonicalized locale id (rhoella/rhoella#215): TR35 Annex C — the
  * syntax canonicalization, the BCP47 legacy-rule replacement, the ordered
  * Alias Rules loop and the Territory Exception. */
