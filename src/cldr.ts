@@ -239,6 +239,109 @@ export const Cldr = {
     return key !== null ? locales[key] ?? null : null;
   },
 
+  /** The locale layout facts (rhoella/rhoella#259): character_order
+   * (left-to-right / right-to-left) and line_order (top-to-bottom),
+   * through the locale ladder. Null for a locale the package lacks. */
+  localeLayout(locale = "en-US"): Record<string, unknown> | null {
+    const artifact = loadArtifact("layout.json") as {
+      locales?: Record<string, Record<string, unknown>>;
+    };
+    const locales = artifact.locales ?? {};
+    const key = resolve(locale, Object.keys(locales));
+    return key !== null ? locales[key] ?? null : null;
+  },
+
+  /** The context transforms for a locale (rhoella/rhoella#256): the
+   * usage -> context -> transform map. The locales whose ladder declares
+   * none take {}; null for a locale the package lacks. */
+  contextTransforms(locale = "en-US"): Record<string, Record<string, string>> | null {
+    const artifact = loadArtifact("context-transforms.json") as {
+      locales?: Record<string, Record<string, Record<string, string>>>;
+    };
+    const locales = artifact.locales ?? {};
+    const key = resolve(locale, Object.keys(locales));
+    return key !== null ? locales[key] ?? null : null;
+  },
+
+  /** One context transform (rhoella/rhoella#256): the transform for a
+   * usage in a context ("stand_alone" / "ui_list_or_menu"). Null when
+   * the locale, usage or context has no entry. */
+  contextTransform(locale: string, usage: string, context: string): string | null {
+    const transforms = Cldr.contextTransforms(locale);
+    return transforms?.[usage]?.[context] ?? null;
+  },
+
+  /** The character labels for a locale (rhoella/rhoella#257): the
+   * {labels, patterns} record. Null for a locale the package lacks. */
+  characterLabels(locale = "en-US"): Record<string, unknown> | null {
+    const artifact = loadArtifact("character-labels.json") as {
+      locales?: Record<string, Record<string, unknown>>;
+    };
+    const locales = artifact.locales ?? {};
+    const key = resolve(locale, Object.keys(locales));
+    return key !== null ? locales[key] ?? null : null;
+  },
+
+  /** One character label (rhoella/rhoella#257); null for an unknown
+   * key or locale. */
+  characterLabel(locale: string, key: string): string | null {
+    const labels = Cldr.characterLabels(locale) as
+      | { labels?: Record<string, string> }
+      | null;
+    return labels?.labels?.[key] ?? null;
+  },
+
+  /** One character-label pattern (rhoella/rhoella#257); null unknown. */
+  characterLabelPattern(locale: string, key: string): string | null {
+    const labels = Cldr.characterLabels(locale) as
+      | { patterns?: Record<string, string> }
+      | null;
+    return labels?.patterns?.[key] ?? null;
+  },
+
+  /** The typographic names for a locale (rhoella/rhoella#258): the
+   * axis_names / style_names / feature_names record. Null for a locale
+   * the package lacks. */
+  typographicNames(locale = "en-US"): Record<string, unknown> | null {
+    const artifact = loadArtifact("typographic-names.json") as {
+      locales?: Record<string, Record<string, unknown>>;
+    };
+    const locales = artifact.locales ?? {};
+    const key = resolve(locale, Object.keys(locales));
+    return key !== null ? locales[key] ?? null : null;
+  },
+
+  /** One typographic name (rhoella/rhoella#258): an axis, style or
+   * feature code. Null for an unknown code or locale. */
+  typographicName(locale: string, code: string): string | null {
+    const names = Cldr.typographicNames(locale) as
+      | {
+          axis_names?: Record<string, string>;
+          style_names?: Record<string, string>;
+          feature_names?: Record<string, string>;
+        }
+      | null;
+    if (!names) return null;
+    return (
+      names.axis_names?.[code] ??
+      names.style_names?.[code] ??
+      names.feature_names?.[code] ??
+      null
+    );
+  },
+
+  /** The exemplar character sets for a locale (rhoella/rhoella#255):
+   * the characters record (exemplar_characters, auxiliary, index, …).
+   * Null for a locale the package lacks. */
+  exemplarCharacters(locale = "en-US"): Record<string, unknown> | null {
+    const artifact = loadArtifact("exemplar-characters.json") as {
+      locales?: Record<string, Record<string, unknown>>;
+    };
+    const locales = artifact.locales ?? {};
+    const key = resolve(locale, Object.keys(locales));
+    return key !== null ? locales[key] ?? null : null;
+  },
+
   /** The canonicalized locale id (rhoella/rhoella#215): TR35 Annex C —
    * the syntax canonicalization, the BCP47 legacy-rule replacement, the
    * ordered Alias Rules loop (iw -> he, sh -> sr-Latn, en-UK -> en-GB,
