@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.56](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.56) — 2026-12-19
+
+MessageFormat 2 — the v1 core subset (rhoella/rhoella#269): `mf2Format(source, params, locale)` and `Mf2SyntaxError` (`src/mf2.ts`, exported from the index) — patterns, escapes, placeholders, `.input`/`.local` declarations, the mapped `:number`/`:string`/`:spellout`/`:ordinal` registry and the fallbacks. `test_mf2.ts` replays the 67-case oracle (`fixtures/mf2-oracle.json`).
+
 ## [v0.3.55](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.55) — 2026-12-19
 
 Differential fuzzing (rhoella/rhoella#264): `test_fuzz_corpus.ts` (the reference-generated corpus: construction errors, hasMessage answers, format results) and `test_cldr_sweep.ts` (31 locale surfaces × 96 baked locales). Fix found by the fuzzer: the construction-error list now records every junk line separately (the reference's shape) rather than coalescing a consecutive junk run into one record.
