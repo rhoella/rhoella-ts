@@ -257,6 +257,65 @@ pub fn cldr_measurement_data(locale: String) -> napi::Result<Option<String>> {
 }
 
 #[napi]
+pub fn cldr_locale_layout(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::locale_layout(&locale)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_context_transforms(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::context_transforms(&locale)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_context_transform(
+  locale: String,
+  usage: String,
+  context: String,
+) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::context_transform(&locale, &usage, &context).map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_character_labels(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::character_labels(&locale)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_character_label(locale: String, key: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::character_label(&locale, &key).map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_character_label_pattern(locale: String, key: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::character_label_pattern(&locale, &key).map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_typographic_names(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::typographic_names(&locale)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_typographic_name(locale: String, code: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::typographic_name(&locale, &code).map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_exemplar_characters(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::exemplar_characters(&locale)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
 pub fn cldr_canonical_locale(locale: String) -> napi::Result<String> {
   rhoella::cldr_data::canonical_locale(&locale).map_err(cldr_error)
 }

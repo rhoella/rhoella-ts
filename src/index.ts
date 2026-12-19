@@ -2209,6 +2209,141 @@ export function measurementData(locale = "en-US"): Record<string, unknown> | nul
   return Cldr.measurementData(locale);
 }
 
+/** The locale layout facts (rhoella/rhoella#259): character_order and
+ * line_order. Null for a locale the package lacks. */
+export function localeLayout(locale = "en-US"): Record<string, unknown> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.localeLayout];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, locale) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, unknown>);
+  }
+  return Cldr.localeLayout(locale);
+}
+
+/** The context transforms for a locale (rhoella/rhoella#256): the
+ * usage -> context -> transform map. Null for a locale the package lacks. */
+export function contextTransforms(
+  locale = "en-US",
+): Record<string, Record<string, string>> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.contextTransforms];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, locale) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, Record<string, string>>);
+  }
+  return Cldr.contextTransforms(locale);
+}
+
+/** One context transform (rhoella/rhoella#256); null when unlisted. */
+export function contextTransform(
+  locale: string,
+  usage: string,
+  context: string,
+): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.contextTransform];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, locale, usage, context) as string | null;
+  }
+  return Cldr.contextTransform(locale, usage, context);
+}
+
+/** The character labels for a locale (rhoella/rhoella#257): the
+ * {labels, patterns} record. Null for a locale the package lacks. */
+export function characterLabels(locale = "en-US"): Record<string, unknown> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.characterLabels];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, locale) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, unknown>);
+  }
+  return Cldr.characterLabels(locale);
+}
+
+/** One character label (rhoella/rhoella#257); null for an unknown key. */
+export function characterLabel(locale: string, key: string): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.characterLabel];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, locale, key) as string | null;
+  }
+  return Cldr.characterLabel(locale, key);
+}
+
+/** One character-label pattern (rhoella/rhoella#257); null unknown. */
+export function characterLabelPattern(locale: string, key: string): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.characterLabelPattern];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, locale, key) as string | null;
+  }
+  return Cldr.characterLabelPattern(locale, key);
+}
+
+/** The typographic names for a locale (rhoella/rhoella#258): the
+ * axis_names / style_names / feature_names record. Null unknown. */
+export function typographicNames(locale = "en-US"): Record<string, unknown> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.typographicNames];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, locale) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, unknown>);
+  }
+  return Cldr.typographicNames(locale);
+}
+
+/** One typographic name (rhoella/rhoella#258): an axis, style or
+ * feature code. Null for an unknown code. */
+export function typographicName(locale: string, code: string): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.typographicName];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, locale, code) as string | null;
+  }
+  return Cldr.typographicName(locale, code);
+}
+
+/** The exemplar character sets for a locale (rhoella/rhoella#255): the
+ * characters record. Null for a locale the package lacks. */
+export function exemplarCharacters(locale = "en-US"): Record<string, unknown> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.exemplarCharacters];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, locale) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, unknown>);
+  }
+  return Cldr.exemplarCharacters(locale);
+}
+
 /** The canonicalized locale id (rhoella/rhoella#215): TR35 Annex C — the
  * syntax canonicalization, the BCP47 legacy-rule replacement, the ordered
  * Alias Rules loop and the Territory Exception. */

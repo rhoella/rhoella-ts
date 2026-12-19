@@ -89,4 +89,13 @@ export const NATIVE_CLDR_METHODS = {
   collationParent: "cldrCollationParent",
   maximizeLocale: "cldrMaximizeLocale",
   minimizeLocale: "cldrMinimizeLocale",
+  localeLayout: "cldrLocaleLayout",
+  contextTransforms: "cldrContextTransforms",
+  contextTransform: "cldrContextTransform",
+  characterLabels: "cldrCharacterLabels",
+  characterLabel: "cldrCharacterLabel",
+  characterLabelPattern: "cldrCharacterLabelPattern",
+  typographicNames: "cldrTypographicNames",
+  typographicName: "cldrTypographicName",
+  exemplarCharacters: "cldrExemplarCharacters",
 } as const;
