@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.58](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.58) — 2026-12-20
+
+The concrete syntax tree and the incremental parser (rhoella/rhoella#271): `cstParse(source)` is a lossless, span-carrying CST (contiguous entries: comment/blank trivia, message nodes with id/id_span/attributes, junk; code-point spans, 1-based line/column), `cstPrint` round-trips, `CstStream` (feed/finish) is the incremental parser (chunk boundaries never split a node; the emitted entries equal `cstParse` of the whole input), and `cstDiagnostics(source)` gives the parser's error records with line/column/span. `test_cst.ts` replays the oracle (fixtures/cst-oracle.json: 39 fixtures + 11 chunked stream runs + 4 diagnostics).
+
 ## [v0.3.57](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.57) — 2026-12-20
 
 Runtime collation options and collation search (rhoella/rhoella#270): `collationSortKey(input, locale?, options?)` / `collationCompare(a, b, locale?, options?)` accept the runtime options — `strength`, `caseFirst`, `caseLevel`, `numeric`, `ignorePunctuation` (the JSON options object goes to the rhoella 0.3.59 core) — and `collationSearch(haystack, needle, locale?, options?)` returns the first match as `[start, end]` code-point offsets (or null). `test_collation_options.ts` replays the ICU-gated oracle (fixtures/collation-options-oracle.json: 12 option sets x 1,540 pairs + 16 search vectors); the napi crate pins rhoella 0.3.59.
