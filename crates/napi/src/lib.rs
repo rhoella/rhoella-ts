@@ -30,6 +30,62 @@ pub fn collation_compare(a: String, b: String, locale: Option<String>) -> napi::
     .map_err(|e| napi::Error::from_reason(format!("{}", e)))
 }
 
+fn collation_options(options: Option<String>) -> napi::Result<rhoella::CollationOptions> {
+  match options {
+    None => Ok(rhoella::CollationOptions::default()),
+    Some(json) => rhoella::CollationOptions::from_json_str(&json)
+      .map_err(napi::Error::from_reason),
+  }
+}
+
+/// The UCA sort key bytes under the runtime collation options
+/// (rhoella/rhoella#270): `options` is the JSON options object
+/// ({strength, case_first, case_level, numeric, ignore_punctuation}).
+#[napi]
+pub fn collation_sort_key_with(
+  input: String,
+  locale: Option<String>,
+  options: Option<String>,
+) -> napi::Result<napi::bindgen_prelude::Buffer> {
+  let opts = collation_options(options)?;
+  rhoella::cldr_data::collation_sort_key_with(&input, locale.as_deref(), &opts)
+    .map(napi::bindgen_prelude::Buffer::from)
+    .map_err(|e| napi::Error::from_reason(format!("{}", e)))
+}
+
+/// Byte-level collation under the runtime collation options.
+#[napi]
+pub fn collation_compare_with(
+  a: String,
+  b: String,
+  locale: Option<String>,
+  options: Option<String>,
+) -> napi::Result<i8> {
+  use std::cmp::Ordering;
+  let opts = collation_options(options)?;
+  rhoella::cldr_data::collation_compare_with(&a, &b, locale.as_deref(), &opts)
+    .map(|order| match order {
+      Ordering::Less => -1,
+      Ordering::Equal => 0,
+      Ordering::Greater => 1,
+    })
+    .map_err(|e| napi::Error::from_reason(format!("{}", e)))
+}
+
+/// Collation-based substring search: [start, end] code-point offsets or null.
+#[napi]
+pub fn collation_search(
+  haystack: String,
+  needle: String,
+  locale: Option<String>,
+  options: Option<String>,
+) -> napi::Result<Option<Vec<u32>>> {
+  let opts = collation_options(options)?;
+  rhoella::cldr_data::collation_search(&haystack, &needle, locale.as_deref(), &opts)
+    .map(|found| found.map(|(start, end)| vec![start as u32, end as u32]))
+    .map_err(|e| napi::Error::from_reason(format!("{}", e)))
+}
+
 /// Point the core's CLDR loader at a sealed package directory.
 #[napi]
 pub fn set_cldr_data_dir(path: String) -> () {

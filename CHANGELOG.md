@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.57](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.57) — 2026-12-20
+
+Runtime collation options and collation search (rhoella/rhoella#270): `collationSortKey(input, locale?, options?)` / `collationCompare(a, b, locale?, options?)` accept the runtime options — `strength`, `caseFirst`, `caseLevel`, `numeric`, `ignorePunctuation` (the JSON options object goes to the rhoella 0.3.59 core) — and `collationSearch(haystack, needle, locale?, options?)` returns the first match as `[start, end]` code-point offsets (or null). `test_collation_options.ts` replays the ICU-gated oracle (fixtures/collation-options-oracle.json: 12 option sets x 1,540 pairs + 16 search vectors); the napi crate pins rhoella 0.3.59.
+
 ## [v0.3.56](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.56) — 2026-12-19
 
 MessageFormat 2 — the v1 core subset (rhoella/rhoella#269): `mf2Format(source, params, locale)` and `Mf2SyntaxError` (`src/mf2.ts`, exported from the index) — patterns, escapes, placeholders, `.input`/`.local` declarations, the mapped `:number`/`:string`/`:spellout`/`:ordinal` registry and the fallbacks. `test_mf2.ts` replays the 67-case oracle (`fixtures/mf2-oracle.json`).
