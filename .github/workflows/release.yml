@@ -4,7 +4,9 @@ name: release
 # (OIDC; npm 11.5.1+ auto-detects Actions OIDC — no auth token). The
 # npm package registers this repo, workflow filename and (blank)
 # environment as its trusted publisher. Versions are bumped by
-# maintainers before dispatching.
+# maintainers before dispatching. The one package carries the pure
+# TypeScript engine, the browser bundle and the WebAssembly core
+# (rhoella/wasm — the Rust core built with wasm-pack in prepack).
 
 on:
   workflow_dispatch:
@@ -17,13 +19,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: wasm32-unknown-unknown
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "24"
           registry-url: "https://registry.npmjs.org/"
+      - run: cargo install wasm-pack --locked
       # The prepack hook builds the dual output; devDependencies
       # (tsc, tsx) must be installed before publish.
       # No package-lock.json is committed in this repo (gitignored),
       # so npm ci is unavailable — plain install brings the devDeps in.
       - run: npm install --no-audit --no-fund
+      # Build once so the smoke runs against the same bytes npm publishes.
+      - run: npm run build && npm run build:browser && npm run build:wasm
+      - name: The wasm export smoke (init from bytes)
+        run: node crates/wasm/test-web.cjs "$PWD/dist/wasm"
       - run: npm publish

@@ -32,16 +32,21 @@ jobs:
 
   # Packaged-tarball gate: npm pack (which builds via prepack), then
   # install the tarball in a scratch dir and run a plain require() and
-  # a plain import() of both entry points. Packaging regressions fail
-  # here, before any publish (the release workflow publishes whatever
-  # this tree packs).
+  # a plain import() of the entry points plus the rhoella/wasm export
+  # (the WebAssembly core inside the package). Packaging regressions
+  # fail here, before any publish (the release workflow publishes
+  # whatever this tree packs).
   pack-smoke:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: wasm32-unknown-unknown
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
+      - run: cargo install wasm-pack --locked
       - run: npm install
       - name: Pack the tarball and smoke-test plain require() and import()
         run: npm run pack-smoke

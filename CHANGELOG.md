@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.59](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.59) — 2026-12-20
+
+The WebAssembly core ships inside the `rhoella` package as the `rhoella/wasm` export (rhoella/rhoella#266) — one package, one install: `crates/wasm` (wasm-bindgen, web target) is built during `prepack` into `dist/wasm`, carrying `WasmBundle` (Fluent bundles), `mf2_format` (MessageFormat 2 v1 core subset) and the CLDR data seam (`set_cldr_manifest` / `add_cldr_artifact` — the sealed package from host strings, checksum-verified); the separate `rhoella-wasm` npm package and its `wasm-release.yml` workflow are gone; the release workflow and the pack-smoke gate build and smoke the export (`scripts/smoke-wasm.mjs`).
+
 ## [v0.3.58](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.58) — 2026-12-20
 
 The concrete syntax tree and the incremental parser (rhoella/rhoella#271): `cstParse(source)` is a lossless, span-carrying CST (contiguous entries: comment/blank trivia, message nodes with id/id_span/attributes, junk; code-point spans, 1-based line/column), `cstPrint` round-trips, `CstStream` (feed/finish) is the incremental parser (chunk boundaries never split a node; the emitted entries equal `cstParse` of the whole input), and `cstDiagnostics(source)` gives the parser's error records with line/column/span. `test_cst.ts` replays the oracle (fixtures/cst-oracle.json: 39 fixtures + 11 chunked stream runs + 4 diagnostics).
