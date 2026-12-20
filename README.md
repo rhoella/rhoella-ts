@@ -131,3 +131,15 @@ Without data the locale functions raise the named `CldrError`
 unaffected. Every load verifies the artifact seals; a corrupted copy
 fails loudly with a checksum mismatch instead of serving wrong locale
 data.
+
+## WebAssembly
+
+`crates/wasm` (crate `rhoella-wasm`, npm package `rhoella-wasm`) compiles
+the same Rust core to WebAssembly with wasm-bindgen for browsers and edge
+runtimes: Fluent bundles (`WasmBundle`), MessageFormat 2 (`mf2_format`)
+and the CLDR data seam (`set_cldr_manifest` / `add_cldr_artifact` — the
+sealed package from host strings, checksum-verified). See
+`crates/wasm/README.md`.
+
+    wasm-pack build crates/wasm --target web   # or --target nodejs
+    node crates/wasm/test.cjs
