@@ -1,14 +1,18 @@
-# rhoella-wasm
+# rhoella/wasm — the WebAssembly core
 
 The rhoella localization engine compiled to WebAssembly with wasm-bindgen —
-the Rust core for browsers and edge runtimes, the same core the rhoella-ts
-native binding calls: Fluent (FTL) bundles and the MessageFormat 2
-v1 core subset, plus the CLDR data seam.
+the same Rust core the native binding calls, for browsers and edge runtimes:
+Fluent (FTL) bundles and the MessageFormat 2 v1 core subset, plus the CLDR
+data seam.
+
+It ships inside the `rhoella` npm package as the `rhoella/wasm` export
+(`dist/wasm/` in the tarball, built from `crates/wasm` in
+[rhoella/rhoella-ts](https://github.com/rhoella/rhoella-ts) during `prepack`).
 
 ## Usage
 
 ```js
-import init, { WasmBundle, mf2_format } from "rhoella-wasm";
+import init, { WasmBundle, mf2_format } from "rhoella/wasm";
 
 await init(); // fetch the wasm
 

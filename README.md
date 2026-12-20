@@ -134,12 +134,15 @@ data.
 
 ## WebAssembly
 
-`crates/wasm` (crate `rhoella-wasm`, npm package `rhoella-wasm`) compiles
-the same Rust core to WebAssembly with wasm-bindgen for browsers and edge
-runtimes: Fluent bundles (`WasmBundle`), MessageFormat 2 (`mf2_format`)
-and the CLDR data seam (`set_cldr_manifest` / `add_cldr_artifact` — the
-sealed package from host strings, checksum-verified). See
-`crates/wasm/README.md`.
+The same Rust core also compiles to WebAssembly with wasm-bindgen for
+browsers and edge runtimes, shipped inside this package as the
+`rhoella/wasm` export (`crates/wasm` is the source; `prepack` builds it
+to `dist/wasm`): Fluent bundles (`WasmBundle`), MessageFormat 2
+(`mf2_format`) and the CLDR data seam (`set_cldr_manifest` /
+`add_cldr_artifact` — the sealed package from host strings,
+checksum-verified). See `crates/wasm/README.md`.
+
+    import init, { WasmBundle, mf2_format } from "rhoella/wasm";
 
     wasm-pack build crates/wasm --target web   # or --target nodejs
     node crates/wasm/test.cjs
