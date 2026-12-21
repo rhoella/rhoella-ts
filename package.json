@@ -1,7 +1,7 @@
 {
   "name": "rhoella",
   "version": "0.3.59",
-  "description": "Rhoella \u2014 the localization engine for normative publishing: Fluent + sealed locale data + the CLDR number config (the Rust core via napi and WebAssembly)",
+  "description": "Rhoella — the localization engine for normative publishing: Fluent + sealed locale data + the CLDR number config (the Rust core via napi and WebAssembly)",
   "keywords": [
     "fluent",
     "ftl",
