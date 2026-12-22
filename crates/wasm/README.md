@@ -27,7 +27,9 @@ mf2_format("hello {$place}", { place: "world" }, "en-US"); // "hello world"
 
 - `WasmBundle(locale)` — `add_resource(source)`, `format(id, attribute, vars)`
   (string vars map; returns the rendered string, `null` for a no-value
-  message), `has_message(id)`, `errors()` (`[{ type, desc }]`).
+  message), `has_message(id)`, `message_ids()` (every accepted entry's id in
+  first-seen order; terms keep their leading `-`), `message_attributes(id)`
+  (the message's sorted attribute names), `errors()` (`[{ type, desc }]`).
 - `mf2_format(source, params, locale)` — a MessageFormat 2 message (the v1
   core subset: simple / complex messages, `.input` / `.local`, placeholders,
   `:number` / `:string` / `:spellout` / `:ordinal`; no `.match` selection).

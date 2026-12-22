@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.60](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.60) — 2026-12-22
+
+The WebAssembly catalog inventory (rhoella/rhoella#296 #32): `WasmBundle` gains `message_ids()` — every accepted entry's id in first-seen order, terms keeping their leading `-` — and `message_attributes(id)` — the message's sorted attribute names, an empty array for an unknown id. The wasm bench on www.rhoella.org now takes its message and attribute pickers and its highlight catalog from the wasm engine itself instead of the pure `Bundle`. `crates/wasm/test.cjs`, `test-web.cjs` and the package smoke pin the listing.
+
 ## [v0.3.59](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.59) — 2026-12-20
 
 The WebAssembly core ships inside the `rhoella` package as the `rhoella/wasm` export (rhoella/rhoella#266) — one package, one install: `crates/wasm` (wasm-bindgen, web target) is built during `prepack` into `dist/wasm`, carrying `WasmBundle` (Fluent bundles), `mf2_format` (MessageFormat 2 v1 core subset) and the CLDR data seam (`set_cldr_manifest` / `add_cldr_artifact` — the sealed package from host strings, checksum-verified); the separate `rhoella-wasm` npm package and its `wasm-release.yml` workflow are gone; the release workflow and the pack-smoke gate build and smoke the export (`scripts/smoke-wasm.mjs`).
