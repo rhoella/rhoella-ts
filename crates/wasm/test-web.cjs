@@ -18,6 +18,8 @@ const { pathToFileURL } = require("node:url");
   bundle.add_resource("hello = Hello, { $name }!\n");
   assert.equal(bundle.format("hello", null, { name: "world" }), "Hello, world!");
   assert.equal(bundle.has_message("hello"), true);
+  assert.deepEqual(Array.from(bundle.message_ids()), ["hello"]);
+  assert.deepEqual(Array.from(bundle.message_attributes("hello")), []);
   bundle.free();
 
   assert.equal(mod.mf2_format("hello {$place}", { place: "world" }, "en-US"), "hello world");

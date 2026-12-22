@@ -28,9 +28,18 @@ assert.equal(bundle.format("items-kind", null, { kind: "zzz" }), "Other kind");
 assert.equal(bundle.format("uses-term", null, null), "with care");
 assert.equal(bundle.errors().length, 0);
 
+// The catalog inventory (rhoella/rhoella#296 #32): message_ids lists every
+// accepted entry in first-seen order — terms keep their leading '-' — and
+// message_attributes gives a message's sorted attribute names.
+assert.deepEqual(bundle.message_ids(), ["hello", "hello-attr", "items-kind", "-with", "uses-term"]);
+assert.deepEqual(bundle.message_attributes("hello-attr"), ["short"]);
+assert.deepEqual(bundle.message_attributes("hello"), []);
+assert.deepEqual(bundle.message_attributes("absent"), []);
+
 const junk = new WasmBundle();
 junk.add_resource("ok = fine\njunk line here\n");
 assert.equal(junk.has_message("ok"), true);
+assert.deepEqual(junk.message_ids(), ["ok"]);
 const errors = junk.errors();
 assert.equal(errors.length, 1);
 assert.equal(errors[0].type, "Parser");
