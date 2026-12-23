@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.61](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.61) — 2026-12-23
+
+The Context architecture (owner ruling 2026-12-23): the module state splits into two explicit layers — `Data` (`src/data.ts`: the attached reader, the manifest, the parsed artifacts, the verified punctuation profiles and the derived locale indexes, frozen and shared by identity across calls) and `Context` (`src/context.ts`: the RBNF rule groups compiled FROM the data). A source change (`useCldrData` / `useNodeCldrData` / `clearCldrData`) resets both layers together. The engine flags (the native-surface handle and the parser re-entrancy flag) are the only other module state. `test_context_architecture.ts` pins the contract; public API unchanged.
+
 ## [v0.3.60](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.60) — 2026-12-22
 
 The WebAssembly catalog inventory (rhoella/rhoella#296 #32): `WasmBundle` gains `message_ids()` — every accepted entry's id in first-seen order, terms keeping their leading `-` — and `message_attributes(id)` — the message's sorted attribute names, an empty array for an unknown id. The wasm bench on www.rhoella.org now takes its message and attribute pickers and its highlight catalog from the wasm engine itself instead of the pure `Bundle`. `crates/wasm/test.cjs`, `test-web.cjs` and the package smoke pin the listing.
