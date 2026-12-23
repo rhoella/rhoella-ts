@@ -18,6 +18,7 @@
 
 import { sha256Hex } from "./sha256.js";
 import { FluentError } from "./errors.js";
+import { Data } from "./data.js";
 import {
   ARA_ARAB_JSON,
   DEU_LATN_JSON,
@@ -89,27 +90,28 @@ interface ProfileData {
   [key: string]: unknown;
 }
 
-const loaded = new Map<string, ProfileData>();
 interface FamilyManifest {
   schema: string;
   profiles: Record<string, { file: string; sha256: string }>;
 }
-let manifest: FamilyManifest | null = null;
 
+// The family manifest and the verified profiles are global read-only data:
+// they live in the Data layer (./data.js), shared by identity and reset
+// with the rest of the package when the source changes.
 function familyManifest(): FamilyManifest {
-  if (manifest) return manifest;
+  if (Data.punctuationManifest) return Data.punctuationManifest;
   const parsed = JSON.parse(MANIFEST_JSON) as FamilyManifest;
   if (parsed.schema !== SCHEMA) {
     throw new PunctuationError(
       `the punctuation family manifest carries schema ${parsed.schema}, not ${SCHEMA}`,
     );
   }
-  manifest = parsed;
-  return manifest;
+  Data.punctuationManifest = parsed;
+  return Data.punctuationManifest;
 }
 
 function loadProfile(locale: string): ProfileData {
-  const cached = loaded.get(locale);
+  const cached = Data.profiles.get(locale) as ProfileData | undefined;
   if (cached) return cached;
   const entry = familyManifest().profiles[locale];
   if (!entry) {
@@ -128,7 +130,7 @@ function loadProfile(locale: string): ProfileData {
   const data = JSON.parse(raw) as ProfileData;
   validate(data, locale);
   materialize(data);
-  loaded.set(locale, data);
+  Data.profiles.set(locale, data);
   return data;
 }
 

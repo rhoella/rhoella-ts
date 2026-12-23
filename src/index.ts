@@ -400,7 +400,9 @@ function context(c: Cursor): string {
  * dropping the entry — so per-entry Error construction, message
  * interpolation and stack capture stay off the hot parse path of a
  * junk-heavy resource. Synchronous with no user code inside a probe,
- * so the flag cannot leak across parses. */
+ * so the flag cannot leak across parses.
+ * (Engine flag — not Data, not Context: a transient in-call parser flag,
+ * reset before the next parse.) */
 let probing = false;
 const JUNK = new ParseError("junk entry");
 
@@ -1559,6 +1561,8 @@ function renderArg(
 import { loadNapiAddon } from "./native.js";
 import { NATIVE_CLDR_METHODS } from "./native-methods.js";
 
+// Engine flag (not Data, not Context): whether the native CLDR surface
+// has been pointed at a sealed package.
 let nativeCldrReady = false;
 
 /** Point the Rust core at a sealed package directory and route the CLDR

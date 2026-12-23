@@ -1,0 +1,25 @@
+/**
+ * The compiled CONTEXT layer (the Context architecture, owner ruling
+ * 2026-12-23): context information is NOT shared unless explicitly
+ * useful and safe. The values here are COMPILED FROM the read-only data
+ * in ./data.js — an RBNF rule group is a parsed, linked object graph,
+ * not content. Single-threaded JS makes one process-wide cache of
+ * compiled objects safe to share, so this is an explicit layer with its
+ * own reset rather than a scattered module `let`: `useCldrData` drops it
+ * with the data it was compiled from. Per-call state never lives here.
+ *
+ * Collation comparators are not cached in this leg — the Rust core owns
+ * them behind the napi / wasm boundary.
+ */
+import type { Group } from "./rbnf.js";
+
+export const Context = {
+  /** Compiled RBNF rule groups, keyed `<locale>/<group>`. */
+  groups: new Map<string, Group>(),
+
+  /** Drop every compiled value: the data it was compiled from is gone,
+   * so a surviving group would serve the previous source. */
+  reset(): void {
+    Context.groups.clear();
+  },
+};
