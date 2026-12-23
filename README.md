@@ -132,6 +132,18 @@ unaffected. Every load verifies the artifact seals; a corrupted copy
 fails loudly with a checksum mismatch instead of serving wrong locale
 data.
 
+### Context architecture
+
+Module state lives in exactly two layers (owner ruling 2026-12-23):
+**Data** (`src/data.ts`) is global read-only content — the attached
+reader, the manifest, the parsed artifacts, the verified punctuation
+profiles and the derived locale indexes, frozen and shared by identity
+across calls; **Context** (`src/context.ts`) is the state compiled FROM
+the data — the RBNF rule groups — an explicit layer of its own. A source
+change (`useCldrData` / `useNodeCldrData` / `clearCldrData`) resets both
+layers together. Engine flags (the native-surface handle and the parser's
+re-entrancy flag) are the only other module state, classified by comment.
+
 ## WebAssembly
 
 The same Rust core also compiles to WebAssembly with wasm-bindgen for

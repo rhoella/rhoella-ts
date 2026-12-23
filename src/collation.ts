@@ -49,6 +49,9 @@ function optionsJson(options?: CollationOptions): string | null {
   return JSON.stringify(out);
 }
 
+// Engine handle (not Data, not Context): the loaded napi addon module
+// for the native collation comparator; the Rust core owns the compiled
+// comparators behind that boundary.
 let native: NativeCollation | null = null;
 
 function loadNative(): NativeCollation {

@@ -19,6 +19,9 @@ import { FluentError } from "./errors.js";
 import { sha256Hex } from "./sha256.js";
 import { Group } from "./rbnf.js";
 import { PluralRules } from "./plural-rules.js";
+import { Data } from "./data.js";
+import type { CldrManifest, CldrReader } from "./data.js";
+import { Context } from "./context.js";
 
 /** Raised by the sealed CLDR package when it cannot serve a request
  * (no data installed, a locale or ruleset the package does not carry,
@@ -30,11 +33,7 @@ export class CldrError extends FluentError {
   }
 }
 
-/** Reads one artifact of the package, relative to its root
- * ("manifest.json", "plural-rules.json", "calendars/en.json", …) and
- * returns its exact bytes as a string. Supplied by the runtime entry
- * points (node: the filesystem; tests: the fixture copy). */
-export type CldrReader = (path: string) => string;
+export type { CldrReader } from "./data.js";
 
 export const LIST_TYPES: Record<string, string> = {
   "and": "standard",
@@ -47,53 +46,14 @@ const NO_DATA_MESSAGE =
   "(npm install rhoella-cldr; the node entry discovers it) or point " +
   "the loader at a package directory with useCldrData / RHOELLA_CLDR_DATA";
 
-interface Manifest {
-  cldr_release: string;
-  locales: string[];
-  artifacts: Record<string, { sha256: string; bytes: number }>;
-}
-
-let reader: CldrReader | null = null;
-let manifest: Manifest | null = null;
-const artifacts = new Map<string, unknown>();
-let calendarLocales: string[] | null = null;
-let timeZoneLocalesCache: string[] | null = null;
-let delimiterLocales: string[] | null = null;
-let displayNamesLocales: string[] | null = null;
-let annotationLocalesCache: string[] | null = null;
-let personNameLocalesCache: string[] | null = null;
-let annotationDerivedLocalesCache: string[] | null = null;
-let unitLocalesCache: string[] | null = null;
-let currencyLocalesCache: string[] | null = null;
-let dateFormatLocalesCache: string[] | null = null;
-let dateIntervalsLocalesCache: string[] | null = null;
-let dateFieldLocalesCache: string[] | null = null;
-let listLocales: string[] | null = null;
-let rbnfLocales: string[] | null = null;
-const groups = new Map<string, Group>();
-
 /** Supplies the data source (a directory reader, e.g. from rhoella-cldr),
- * or null to detach it. Resets all caches: the next read re-verifies
- * the seal. */
+ * or null to detach it. Resets BOTH layers — the read-only data (the
+ * manifest, the artifacts, the locale indexes) and the state compiled
+ * from it (the RBNF rule groups): the next read re-verifies the seal. */
 export function useCldrData(read: CldrReader | null): void {
-  reader = read;
-  manifest = null;
-  artifacts.clear();
-  calendarLocales = null;
-  timeZoneLocalesCache = null;
-  delimiterLocales = null;
-  displayNamesLocales = null;
-  annotationLocalesCache = null;
-  personNameLocalesCache = null;
-  annotationDerivedLocalesCache = null;
-  unitLocalesCache = null;
-  currencyLocalesCache = null;
-  dateFormatLocalesCache = null;
-  dateIntervalsLocalesCache = null;
-  dateFieldLocalesCache = null;
-  listLocales = null;
-  rbnfLocales = null;
-  groups.clear();
+  Data.reset();
+  Context.reset();
+  Data.reader = read;
 }
 
 /** Detaches the data source: the locale functions raise CldrError
@@ -105,12 +65,12 @@ export function clearCldrData(): void {
 
 /** True when a data source is attached. */
 export function cldrDataAvailable(): boolean {
-  return reader !== null;
+  return Data.reader !== null;
 }
 
 function requireReader(): CldrReader {
-  if (reader === null) throw new CldrError(NO_DATA_MESSAGE);
-  return reader;
+  if (Data.reader === null) throw new CldrError(NO_DATA_MESSAGE);
+  return Data.reader;
 }
 
 const UNIT_FORMS: string[] = ["long", "short", "narrow"];
@@ -706,11 +666,8 @@ export const Cldr = {
   /** The annotation locale keys from the manifest (the family manifest
    * excluded). */
   annotationLocales(): string[] {
-    if (annotationLocalesCache === null) {
-      annotationLocalesCache = artifactLocaleKeys(/^annotations\/(.+)\.json$/)
-        .filter((key) => key !== "manifest");
-    }
-    return annotationLocalesCache;
+    return Data.index("annotations", () =>
+      artifactLocaleKeys(/^annotations\/(.+)\.json$/).filter((key) => key !== "manifest"));
   },
 
   /** The emoji annotation record for one emoji (rhoella/rhoella#239): the
@@ -792,11 +749,8 @@ export const Cldr = {
   /** The person-name locale keys from the manifest (the family manifest
    * excluded). */
   personNameLocales(): string[] {
-    if (personNameLocalesCache === null) {
-      personNameLocalesCache = artifactLocaleKeys(/^person-names\/(.+)\.json$/)
-        .filter((key) => key !== "manifest");
-    }
-    return personNameLocalesCache;
+    return Data.index("person-names", () =>
+      artifactLocaleKeys(/^person-names\/(.+)\.json$/).filter((key) => key !== "manifest"));
   },
 
   /** The person-names record for a locale (rhoella/rhoella#245): the
@@ -932,11 +886,8 @@ export const Cldr = {
   /** The derived-annotation locale keys from the manifest (the family
    * manifest excluded). */
   annotationDerivedLocales(): string[] {
-    if (annotationDerivedLocalesCache === null) {
-      annotationDerivedLocalesCache = artifactLocaleKeys(/^annotations-derived\/(.+)\.json$/)
-        .filter((key) => key !== "manifest");
-    }
-    return annotationDerivedLocalesCache;
+    return Data.index("annotations-derived", () =>
+      artifactLocaleKeys(/^annotations-derived\/(.+)\.json$/).filter((key) => key !== "manifest"));
   },
 
   /** The derived emoji annotation record for one emoji
@@ -1255,12 +1206,8 @@ export const Cldr = {
   },
 
   timeZoneLocales(): string[] {
-    if (timeZoneLocalesCache === null) {
-      timeZoneLocalesCache = artifactLocaleKeys(/^time-zones\/(.+)\.json$/).filter(
-        (key) => key !== "manifest",
-      );
-    }
-    return timeZoneLocalesCache;
+    return Data.index("time-zones", () =>
+      artifactLocaleKeys(/^time-zones\/(.+)\.json$/).filter((key) => key !== "manifest"));
   },
 
   /** The per-locale CLDR delimiters (rhoella-cldr >= 0.2.7, rhoella#93):
@@ -1514,10 +1461,7 @@ export const Cldr = {
   },
 
   currencyLocales(): string[] {
-    if (currencyLocalesCache === null) {
-      currencyLocalesCache = artifactLocaleKeys(/^currencies\/(.+)\.json$/);
-    }
-    return currencyLocalesCache;
+    return Data.index("currencies", () => artifactLocaleKeys(/^currencies\/(.+)\.json$/));
   },
 
   currencyEntry(code: string, locale: string): Record<string, unknown> | null {
@@ -1627,17 +1571,11 @@ export const Cldr = {
   },
 
   dateIntervalsLocales(): string[] {
-    if (dateIntervalsLocalesCache === null) {
-      dateIntervalsLocalesCache = artifactLocaleKeys(/^date-intervals\/(.+)\.json$/);
-    }
-    return dateIntervalsLocalesCache;
+    return Data.index("date-intervals", () => artifactLocaleKeys(/^date-intervals\/(.+)\.json$/));
   },
 
   dateFormatLocales(): string[] {
-    if (dateFormatLocalesCache === null) {
-      dateFormatLocalesCache = artifactLocaleKeys(/^date-formats\/(.+)\.json$/);
-    }
-    return dateFormatLocalesCache;
+    return Data.index("date-formats", () => artifactLocaleKeys(/^date-formats\/(.+)\.json$/));
   },
 
   /** The relative-date vocabulary (cldr-dates-full's fields): field
@@ -1699,10 +1637,7 @@ export const Cldr = {
   },
 
   dateFieldLocales(): string[] {
-    if (dateFieldLocalesCache === null) {
-      dateFieldLocalesCache = artifactLocaleKeys(/^date-fields\/(.+)\.json$/);
-    }
-    return dateFieldLocalesCache;
+    return Data.index("date-fields", () => artifactLocaleKeys(/^date-fields\/(.+)\.json$/));
   },
 
   dateFieldEntry(field: string, locale: string): Record<string, unknown> | null {
@@ -1726,11 +1661,8 @@ export const Cldr = {
   },
 
   unitLocales(): string[] {
-    if (unitLocalesCache === null) {
-      unitLocalesCache = artifactLocaleKeys(/^units\/(.+)\.json$/)
-        .filter((key) => key !== "manifest");
-    }
-    return unitLocalesCache;
+    return Data.index("units", () =>
+      artifactLocaleKeys(/^units\/(.+)\.json$/).filter((key) => key !== "manifest"));
   },
 
   /** The display name for a code (language, script or territory) in a
@@ -1935,49 +1867,36 @@ export const Cldr = {
     return true;
   },
 
-  manifest(): Manifest {
-    if (manifest === null) {
+  manifest(): CldrManifest {
+    if (Data.manifest === null) {
       const read = requireReader();
-      manifest = JSON.parse(read("manifest.json")) as Manifest;
+      Data.manifest = deepFreeze(JSON.parse(read("manifest.json"))) as CldrManifest;
     }
-    return manifest;
+    return Data.manifest;
   },
 
   delimiterLocales(): string[] {
-    if (delimiterLocales === null) {
-      const m = manifest as Manifest;
-      delimiterLocales = Object.keys(m.artifacts)
+    return Data.index("delimiters", () =>
+      Object.keys(Cldr.manifest().artifacts)
         .filter((path) => path.startsWith("delimiters/"))
-        .map((path) => path.slice("delimiters/".length, -".json".length));
-    }
-    return delimiterLocales;
+        .map((path) => path.slice("delimiters/".length, -".json".length)));
   },
 
   calendarLocales(): string[] {
-    if (calendarLocales === null) {
-      calendarLocales = artifactLocaleKeys(/^calendars\/(.+)\.json$/);
-    }
-    return calendarLocales;
+    return Data.index("calendars", () => artifactLocaleKeys(/^calendars\/(.+)\.json$/));
   },
 
   displayNameLocales(): string[] {
-    if (displayNamesLocales === null) {
-      displayNamesLocales = artifactLocaleKeys(/^display-names\/(.+)\.json$/)
-        .filter((key) => key !== "manifest");
-    }
-    return displayNamesLocales;
+    return Data.index("display-names", () =>
+      artifactLocaleKeys(/^display-names\/(.+)\.json$/).filter((key) => key !== "manifest"));
   },
 
   listLocales(): string[] {
-    if (listLocales === null) listLocales = Object.keys(Cldr.listPatterns());
-    return listLocales;
+    return Data.index("list-patterns", () => Object.keys(Cldr.listPatterns()));
   },
 
   rbnfLocales(): string[] {
-    if (rbnfLocales === null) {
-      rbnfLocales = artifactLocaleKeys(/^rbnf\/(.+)\.json$/);
-    }
-    return rbnfLocales;
+    return Data.index("rbnf", () => artifactLocaleKeys(/^rbnf\/(.+)\.json$/));
   },
 };
 
@@ -2281,7 +2200,7 @@ function formatPair(first: string, second: string, pattern: string): string {
 }
 
 function loadArtifact(path: string): unknown {
-  const cached = artifacts.get(path);
+  const cached = Data.artifacts.get(path);
   if (cached !== undefined) return cached;
   const read = requireReader();
   const entry = Cldr.manifest().artifacts[path];
@@ -2298,7 +2217,7 @@ function loadArtifact(path: string): unknown {
       `modified; restore it from the rhoella-cldr release`);
   }
   const parsed = deepFreeze(JSON.parse(content));
-  artifacts.set(path, parsed);
+  Data.artifacts.set(path, parsed);
   return parsed;
 }
 
@@ -2343,10 +2262,10 @@ function formatRbnf(
   const groupName = path.slice(0, slash);
   const setName = path.slice(slash + 1);
   const cacheKey = `${locale}/${groupName}`;
-  let group = groups.get(cacheKey);
+  let group = Context.groups.get(cacheKey);
   if (group === undefined) {
     group = new Group(data[groupName] as Record<string, Record<string, string>>, locale);
-    groups.set(cacheKey, group);
+    Context.groups.set(cacheKey, group);
   }
   return group.formatNumber(number, setName);
 }
