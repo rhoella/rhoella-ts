@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.62](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.62) — 2026-12-25
+
+The napi core moves from rhoella 0.3.59 to **0.3.63** (the workspace `Cargo.lock`): 0.3.60 adds the in-memory CLDR data source, 0.3.61–0.3.62 move the wasm crate to this repository and carry the crates.io metadata, and 0.3.63 is the Context architecture — Data and Context as explicit layers behind the one lock, cleared together on a source change. The fleet release audit (rhoella-testsuite `tools/release_audit.rb`) tolerates at most two patch releases of core-lock lag; the lock had been four behind. The full suite passes unchanged on the rebuilt addon — native CLDR and Bundle parity, the behavior suite, the oracle replays, the fuzz corpus and the CLDR sweep; no TypeScript API changes.
+
 ## [v0.3.61](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.61) — 2026-12-23
 
 The Context architecture (owner ruling 2026-12-23): the module state splits into two explicit layers — `Data` (`src/data.ts`: the attached reader, the manifest, the parsed artifacts, the verified punctuation profiles and the derived locale indexes, frozen and shared by identity across calls) and `Context` (`src/context.ts`: the RBNF rule groups compiled FROM the data). A source change (`useCldrData` / `useNodeCldrData` / `clearCldrData`) resets both layers together. The engine flags (the native-surface handle and the parser re-entrancy flag) are the only other module state. `test_context_architecture.ts` pins the contract; public API unchanged.
