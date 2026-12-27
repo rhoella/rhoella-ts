@@ -3273,6 +3273,7 @@ export {
   punctuationVerify,
 } from "./punctuation.js";
 
-export { mf2Format, Mf2SyntaxError } from "./mf2.js";
+export { mf2Format, mf2FormatParts, Mf2SyntaxError, Mf2DataModelError } from "./mf2.js";
+export type { Mf2Issue, Mf2Options, Mf2Part } from "./mf2.js";
 
 export * from "./cst.js";
