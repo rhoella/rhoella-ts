@@ -730,7 +730,7 @@ function validate(message: Message): void {
     }
     const keyList = variant.keys
       .map((k) => (k.kind === "catchall" ? "*" : `|${canonicalKey(k.value)}`))
-      .join(" ");
+      .join("\u0000");
     if (seenVariants.has(keyList)) throw dataModel("duplicate-variant", "two variants share the same keys");
     seenVariants.add(keyList);
     if (variant.keys.every((k) => k.kind === "catchall")) fallback = true;

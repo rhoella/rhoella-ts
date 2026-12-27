@@ -3,7 +3,7 @@
 // as the native bindings.
 "use strict";
 const assert = require("node:assert/strict");
-const { WasmBundle, mf2_format, set_cldr_manifest, add_cldr_artifact } = require("./pkg/rhoella_wasm.js");
+const { WasmBundle, mf2_format, mf2_format_with, mf2_format_parts, set_cldr_manifest, add_cldr_artifact } = require("./pkg/rhoella_wasm.js");
 
 const bundle = new WasmBundle("en-US");
 bundle.add_resource(`
@@ -47,21 +47,34 @@ assert.match(errors[0].desc, /junk line/);
 
 assert.throws(() => bundle.format("absent", null, null), /unknown message/);
 
-// MessageFormat 2 (the v1 core subset, rhoella/rhoella#269): the same
-// wasm module exports mf2_format — the oracle cases from
-// testsuite/fuzz/mf2-oracle.json that need no CLDR data package (the
-// wasm host has no filesystem: a :number call falls back to the
-// placeholder source until the CLDR seam supplies the sealed data).
-assert.equal(mf2_format("hello {$place}", { place: "world" }, "en-US"), "hello world");
-assert.equal(mf2_format("{0.1}", undefined, "en-US"), "0.1");
-assert.equal(mf2_format("{-4.2}", null, "en-US"), "-4.2");
-assert.equal(mf2_format("{42 :string}", {}, "en-US"), "42");
-assert.equal(mf2_format("a {$a} b {|c|} d", { a: "A" }, "en-US"), "a A b c d");
-assert.equal(mf2_format(".local $a = {|bar|} {{bar {$a}}}", {}, "en-US"), "bar bar");
-assert.equal(mf2_format("{$x}", {}, "en-US"), "{$x}");
-assert.equal(mf2_format("{|abc| :number}", {}, "en-US"), "{|abc| :number}");
-assert.equal(mf2_format("{4.2 :number}", {}, "en-US"), "{4.2 :number}");
-assert.throws(() => mf2_format("hello {", {}, "en-US"), /ParseError.*expected an operand/i);
+// MessageFormat 2 — the full specification (rhoella/rhoella#405): the
+// same wasm module exports mf2_format (the Default Bidi Strategy: every
+// string result is FSI…PDI-marked in an LTR message), mf2_format_with
+// (the text plus the recoverable errors) and mf2_format_parts (the
+// structured parts). Params values are strings, numbers or booleans.
+// The host has no filesystem: :number formats through the engine's
+// built-in fallback symbols until the CLDR seam below supplies the
+// sealed package.
+assert.equal(mf2_format("hello {$place}", { place: "world" }, "en-US"), "hello \u2068world\u2069");
+assert.equal(mf2_format("{0.1}", undefined, "en-US"), "\u20680.1\u2069");
+assert.equal(mf2_format("{-4.2}", null, "en-US"), "\u2068-4.2\u2069");
+assert.equal(mf2_format("{42 :string}", {}, "en-US"), "\u206842\u2069");
+assert.equal(mf2_format("a {$a} b {|c|} d", { a: "A" }, "en-US"), "a \u2068A\u2069 b \u2068c\u2069 d");
+assert.equal(mf2_format(".local $a = {|bar|} {{bar {$a}}}", {}, "en-US"), "bar \u2068bar\u2069");
+assert.equal(mf2_format("{$x}", {}, "en-US"), "\u2068{$x}\u2069");
+assert.equal(mf2_format("{|abc| :number}", {}, "en-US"), "\u2068{|abc|}\u2069");
+assert.equal(mf2_format("{4.2 :number}", {}, "en-US"), "4.2");
+assert.equal(mf2_format("{#b}bold{/b}", {}, "en-US"), "bold");
+assert.equal(mf2_format_with("hello {$place}", { place: "world" }, "en-US", "none").text, "hello world");
+const mf2Errors = mf2_format_with("{$missing} {42 :nope}", {}, "en-US");
+assert.equal(mf2Errors.text, "\u2068{$missing}\u2069 \u2068{|42|}\u2069");
+assert.deepEqual(mf2Errors.errors.map((e) => e.type), ["unresolved-variable", "unknown-function"]);
+const mf2Parts = mf2_format_parts("hello {$place} {42 :integer}", { place: "world" }, "en-US", "none");
+assert.deepEqual(mf2Parts.parts.map((p) => p.type), ["text", "string", "text", "number"]);
+assert.equal(mf2Parts.parts[1].value, "world");
+assert.deepEqual(mf2Parts.errors, []);
+assert.throws(() => mf2_format("hello {", {}, "en-US"), /ParseError.*expected a literal or a variable/i);
+assert.throws(() => mf2_format(".local $x = {1} .local $x = {2} {{}}", {}, "en-US"), /DataModelError.*duplicate-declaration/);
 
 // The CLDR seam (rhoella/rhoella#266): the host supplies the sealed
 // package from strings — the manifest text, then each artifact by its
@@ -90,6 +103,10 @@ for (const [path, text] of Object.entries(cldrArtifacts)) add_cldr_artifact(path
 
 // With the package attached: MF2 :number formats through the CLDR symbols,
 assert.equal(mf2_format("{1234.5 :number}", {}, "en"), "1,234.5");
+// the plural rules drive .match selection (the annotation rides the
+// .input declaration; .match takes bare variable selectors),
+assert.equal(mf2_format(".input {$n :number} .match $n one {{one item}} * {{many items}}", { n: 1 }, "en"), "one item");
+assert.equal(mf2_format(".input {$n :number} .match $n one {{one item}} * {{many items}}", { n: 2 }, "en"), "many items");
 // and the Fluent numeric plural select takes the CLDR category.
 const pluralBundle = new WasmBundle("en");
 pluralBundle.add_resource("n = { $count ->\n    [one] one item\n   *[other] many items\n}\n");
@@ -97,8 +114,10 @@ assert.equal(pluralBundle.format("n", null, { count: "1" }), "one item");
 assert.equal(pluralBundle.format("n", null, { count: "2" }), "many items");
 pluralBundle.free();
 
-// A tampered artifact is refused by the seal.
+// A tampered artifact is refused by the seal: the read fails and the
+// number function falls back to the engine's built-in defaults (not the
+// tampered text, which would drop the grouping).
 add_cldr_artifact("number-symbols.json", "{}");
-assert.equal(mf2_format("{1234.5 :number}", {}, "en"), "{1234.5 :number}");
+assert.equal(mf2_format("{1234.5 :number}", {}, "en"), "1,234.5");
 
 console.log("test wasm: ok");

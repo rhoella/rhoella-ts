@@ -16,8 +16,10 @@ assert.deepEqual(bundle.message_ids(), ["hello"]);
 assert.deepEqual(bundle.message_attributes("hello"), []);
 bundle.free();
 
-assert.equal(mod.mf2_format("hello {$place}", { place: "world" }, "en-US"), "hello world");
-assert.equal(mod.mf2_format(".local $a = {|bar|} {{bar {$a}}}", {}, "en-US"), "bar bar");
-assert.throws(() => mod.mf2_format("hello {", {}, "en-US"), /ParseError.*expected an operand/i);
+assert.equal(mod.mf2_format("hello {$place}", { place: "world" }, "en-US"), "hello \u2068world\u2069");
+assert.equal(mod.mf2_format(".local $a = {|bar|} {{bar {$a}}}", {}, "en-US"), "bar \u2068bar\u2069");
+assert.equal(mod.mf2_format_with("hello {$place}", { place: "world" }, "en-US", "none").text, "hello world");
+assert.equal(mod.mf2_format_parts("hello {$place}", { place: "world" }, "en-US", "none").parts[1].value, "world");
+assert.throws(() => mod.mf2_format("hello {", {}, "en-US"), /ParseError.*expected a literal or a variable/i);
 
 console.log("smoke wasm: OK");
