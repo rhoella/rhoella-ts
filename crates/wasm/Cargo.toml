@@ -15,9 +15,25 @@ crate-type = ["cdylib", "rlib"]
 # Exact pin: the lock is gitignored, so a caret would let a core patch
 # release change the API under the wasm build (rhoella 0.3.64 broke the
 # 0.3.63 mf2_format signature). Bumped with the core lock parity.
-rhoella = "=0.3.64"
+rhoella = "=0.3.65"
 wasm-bindgen = "0.2"
 js-sys = "0.3"
 serde-wasm-bindgen = "0.6"
 serde = "1"
 serde_json = "1"
+
+# Size-first release profile (rhoella-ts#95): the full MessageFormat 2
+# linked the Unicode normalization tables and the core grew to 652 KiB
+# of wasm. LTO, one codegen unit, opt-level z and panic=abort (nothing
+# unwinds across the wasm-bindgen boundary).
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[package.metadata.wasm-pack.profile.release]
+# binaryen's validator wants the bulk-memory feature enabled for the
+# memory.fill the size profile emits (wasm-opt 130); -Oz for size.
+wasm-opt = ["-Oz", "--enable-bulk-memory", "--enable-bulk-memory-opt", "--enable-nontrapping-float-to-int", "--enable-sign-ext", "--enable-mutable-globals"]
