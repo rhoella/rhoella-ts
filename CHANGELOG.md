@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.65](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.65) — 2026-12-27
+
+The official Unicode MessageFormat 2 conformance suite runs in the TypeScript leg (rhoella/rhoella#411): `test_mf2_suite.ts` replays `testsuite/mf2/*.json` — the vendored rhoella-testsuite v0.1.18 copy of `unicode-org/message-format-wg` `test/tests` at `f7de92a0593b`, 462 cases — with the suite's own assertions (`exp`, `expParts`, `expErrors` in order) and **462/462 pass** (259 string, 20 parts, 462 error assertions). New value-returning host-handler contract in `Mf2Options.functions` (rhoella/rhoella#411): an entry may be a `Mf2HostHandler` (`resolve(operand, options, ctx)` returning an `Mf2HostValue` with `format`/`unwrap`/`parts`/`selectable`/`matches`/`betterThan`/`direction`, throwing `Mf2FormatError` for a format error) beside the legacy `RhoellaFunction` — the Ruby/Python handler contract; the suite's test-only functions (`:test:function`, `:test:select`, `:test:format`) are host handlers, never in the library. The vendored testsuite moves to v0.1.18. No breaking change.
+
 ## [v0.3.64](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.64) — 2026-12-27
 
 The WebAssembly core shrinks by 21.5% (rhoella/rhoella-ts#95): `crates/wasm` gets a size-first release profile (`opt-level = "z"`, `lto = true`, `codegen-units = 1`, `panic = "abort"`, `strip = true`) and `wasm-opt -Oz` with the bulk-memory feature flags the size profile needs — `dist/wasm/rhoella_wasm_bg.wasm` goes from 667,789 to 523,884 bytes (the full MessageFormat 2 had grown it 81% over 0.3.62). The napi workspace lock and the wasm crate's exact pin move to core 0.3.65 (compiled CLDR plural rules in the Context layer — plural select is no longer the 20x outlier of the head-to-head bench), and the wasm wasm-bindgen/node smokes pass unchanged.
