@@ -52,8 +52,75 @@ export interface Mf2Options {
   bidiIsolation?: "default" | "none";
   /** An array the emitted recoverable errors are appended to. */
   errors?: Mf2Issue[];
-  /** A host function registry extending the default registry. */
-  functions?: Record<string, RhoellaFunction>;
+  /** A host function registry extending the default registry: a legacy
+   * `RhoellaFunction` (strings in, string out) or a value-returning
+   * `Mf2HostHandler` (the Ruby/Python `resolve` contract, rhoella/rhoella#411). */
+  functions?: Record<string, RhoellaFunction | Mf2HostHandler>;
+}
+
+/** The operand a host handler resolves (the Ruby/Python handler contract). */
+export type Mf2HostOperand =
+  | { kind: "host"; value: Mf2HostValue }
+  | { kind: "number"; value: number }
+  | { kind: "string"; value: string }
+  | { kind: "unknown"; value: string }
+  | { kind: "fallback"; source: string };
+
+/** One option as a host handler sees it: the resolved value and whether it
+ * was written as a literal. */
+export interface Mf2HostOption {
+  value: string | number | boolean;
+  literal: boolean;
+}
+
+/** The context a host handler resolves in: the locale and `emit`. */
+export interface Mf2HostContext {
+  readonly locale: string;
+  emit(type: string, message: string): void;
+}
+
+/** A value a host function resolves to (the Ruby `Rhoella::MF2::Value` /
+ * Python `_Value` contract): formatting, the selection hooks and the
+ * direction. Throw `Mf2FormatError` from `format` for a format error. */
+export interface Mf2HostValue {
+  /** The value used when this value is an option value. */
+  unwrap?(): string | number | boolean;
+  /** The formatted text. */
+  format(locale: string): string;
+  /** The part type (default "string"); `parts` defaults to one part
+   * `{ type, value }` carrying the formatted text. */
+  type?: string;
+  parts?(locale: string): Mf2Part[];
+  selectable?(): boolean;
+  matches?(key: string): boolean;
+  betterThan?(k1: string, k2: string): boolean;
+  /** "ltr" | "rtl" | "auto" (unknown); undefined is unknown. */
+  direction?(): "ltr" | "rtl" | "auto";
+}
+
+/** A value-returning MF2 host handler: return null for the fallback (after
+ * emitting through `ctx`). */
+export interface Mf2HostHandler {
+  resolve(
+    operand: Mf2HostOperand | null,
+    options: Record<string, Mf2HostOption>,
+    ctx: Mf2HostContext,
+  ): Mf2HostValue | null;
+}
+
+/** A format-time failure raised by a host value's `format` (the Ruby
+ * FormatError): the type is emitted and the expression falls back. */
+export class Mf2FormatError extends FluentError {
+  constructor(
+    readonly mf2FormatError: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+function isHostHandler(fn: RhoellaFunction | Mf2HostHandler): fn is Mf2HostHandler {
+  return typeof fn === "object" && fn !== null && typeof (fn as Mf2HostHandler).resolve === "function";
 }
 
 export type Mf2Part = Record<string, unknown>;
@@ -1671,7 +1738,8 @@ type RKind =
   | { k: "string"; value: string; locale?: string }
   | { k: "number"; num: NumVal }
   | { k: "date"; date: DateVal }
-  | { k: "unknown"; value: string };
+  | { k: "unknown"; value: string }
+  | { k: "host"; host: Mf2HostValue };
 
 interface RVal {
   kind: RKind;
@@ -1711,6 +1779,10 @@ function unwrapText(v: RVal): string | null {
       return formatDate(v.kind.date.components, v.kind.date.kind, v.kind.date.options, v.kind.date.locale);
     case "unknown":
       return v.kind.value;
+    case "host": {
+      const u = v.kind.host.unwrap?.();
+      return u === undefined ? null : String(u);
+    }
   }
 }
 
@@ -1725,6 +1797,10 @@ function effectiveDirection(v: RVal): Dir {
     default:
       break;
   }
+  if (v.kind.k === "host") {
+    const d = v.kind.host.direction?.();
+    return d === "ltr" ? "ltr" : d === "rtl" ? "rtl" : "unknown";
+  }
   return v.kind.k === "number" ? "ltr" : "unknown";
 }
 
@@ -1735,6 +1811,7 @@ function isIsolating(v: RVal): boolean {
 function isSelectable(v: RVal): boolean {
   if (v.kind.k === "string") return true;
   if (v.kind.k === "number") return v.kind.num.selectMode !== null;
+  if (v.kind.k === "host") return v.kind.host.selectable?.() === true;
   return false;
 }
 
@@ -1754,6 +1831,8 @@ function valueText(v: RVal, locale: string): string {
     }
     case "unknown":
       return v.kind.value;
+    case "host":
+      return v.kind.host.format(locale);
   }
 }
 
@@ -1779,6 +1858,10 @@ function valueParts(v: RVal, locale: string): Mf2Part[] {
     }
     case "unknown":
       return [{ type: "unknown" }];
+    case "host":
+      return v.kind.host.parts
+        ? v.kind.host.parts(locale)
+        : [{ type: v.kind.host.type ?? "string", value: v.kind.host.format(locale) }];
   }
 }
 
@@ -1836,7 +1919,7 @@ class Evaluator {
     readonly locale: string,
     params: Record<string, unknown>,
     private readonly isolation: "default" | "none",
-    private readonly hostFunctions: Record<string, RhoellaFunction> | undefined,
+    private readonly hostFunctions: Record<string, RhoellaFunction | Mf2HostHandler> | undefined,
   ) {
     for (const [key, value] of Object.entries(params)) this.params.set(canonicalKey(key), value);
     message.declarations.forEach((declaration, index) => this.declarations.set(canonicalKey(declaration.name), index));
@@ -1901,6 +1984,7 @@ class Evaluator {
   }
 
   private valueMatch(value: RVal, key: string): boolean {
+    if (value.kind.k === "host") return value.kind.host.matches?.(key) === true;
     if (value.kind.k === "string") return key === canonicalKey(value.kind.value);
     if (value.kind.k !== "number") return false;
     const n = value.kind.num;
@@ -1911,6 +1995,7 @@ class Evaluator {
   }
 
   private valueBetterThan(value: RVal, k1: string, k2: string): boolean {
+    if (value.kind.k === "host") return value.kind.host.betterThan?.(k1, k2) === true;
     if (value.kind.k !== "number") return false;
     return decParse(k1) !== null && decParse(k2) === null;
   }
@@ -1977,7 +2062,7 @@ class Evaluator {
     return this.resolveExpression(declaration.expr);
   }
 
-  private findFunction(name: string): { host?: RhoellaFunction; builtin?: string } | null {
+  private findFunction(name: string): { host?: RhoellaFunction | Mf2HostHandler; builtin?: string } | null {
     if (this.hostFunctions !== undefined && Object.prototype.hasOwnProperty.call(this.hostFunctions, name)) {
       return { host: this.hostFunctions[name] };
     }
@@ -2008,7 +2093,9 @@ class Evaluator {
     const { dirOption, id } = this.extractUOptions(options, false);
     let result: RVal;
     if (handler.host !== undefined) {
-      result = this.callHost(handler.host, operand, options, source);
+      result = isHostHandler(handler.host)
+        ? this.callHostHandler(handler.host, operand, options, source)
+        : this.callHost(handler.host, operand, options, source);
     } else {
       result = this.callBuiltin(handler.builtin as string, operand, options, source);
     }
@@ -2032,7 +2119,11 @@ class Evaluator {
         if (value.kind.k === "number") optValue = value.kind.num.value;
         else if (value.kind.k === "string") optValue = value.kind.value;
         else if (value.kind.k === "unknown") optValue = value.kind.value === "true";
-        else optValue = unwrapText(value) ?? "";
+        else if (value.kind.k === "host") {
+          const u = value.kind.host.unwrap?.();
+          optValue =
+            typeof u === "number" ? (decParse(String(u)) ?? String(u)) : typeof u === "boolean" ? u : (u ?? "");
+        } else optValue = unwrapText(value) ?? "";
         result.set(option.name, { value: optValue, literal: false });
       }
     }
@@ -2155,7 +2246,11 @@ class Evaluator {
         if (value.kind.k === "number") optValue = value.kind.num.value;
         else if (value.kind.k === "string") optValue = value.kind.value;
         else if (value.kind.k === "unknown") optValue = value.kind.value === "true";
-        else optValue = unwrapText(value) ?? "";
+        else if (value.kind.k === "host") {
+          const u = value.kind.host.unwrap?.();
+          optValue =
+            typeof u === "number" ? (decParse(String(u)) ?? String(u)) : typeof u === "boolean" ? u : (u ?? "");
+        } else optValue = unwrapText(value) ?? "";
         ropt = { value: optValue, literal: false };
       }
       if (option.name === "u:id") {
@@ -2174,6 +2269,47 @@ class Evaluator {
   }
 
   // ---- the builtin functions
+
+  private callHostHandler(handler: Mf2HostHandler, operand: RVal | null, options: Map<string, ROpt>, source: string): RVal {
+    let hostOperand: Mf2HostOperand | null = null;
+    if (operand !== null) {
+      switch (operand.kind.k) {
+        case "host":
+          hostOperand = { kind: "host", value: operand.kind.host };
+          break;
+        case "number":
+          hostOperand = { kind: "number", value: Number(decPlainString(operand.kind.num.value)) };
+          break;
+        case "string":
+          hostOperand = { kind: "string", value: operand.kind.value };
+          break;
+        case "unknown":
+          hostOperand = { kind: "unknown", value: operand.kind.value };
+          break;
+        case "fallback":
+          hostOperand = { kind: "fallback", source: operand.kind.source };
+          break;
+        case "date":
+          hostOperand = { kind: "unknown", value: "" };
+          break;
+      }
+    }
+    const hostOptions: Record<string, Mf2HostOption> = {};
+    for (const [name, ropt] of options) {
+      const typed = toTypedROpt(ropt);
+      hostOptions[name] = {
+        value: typed.t === "text" ? typed.v : typed.t === "num" ? Number(decPlainString(typed.v)) : typed.v,
+        literal: ropt.literal,
+      };
+    }
+    const ctx: Mf2HostContext = {
+      locale: this.locale,
+      emit: (type: string, message: string) => this.emit(type, message),
+    };
+    const value = handler.resolve(hostOperand, hostOptions, ctx);
+    if (value === null || value === undefined) return rvFallback(source);
+    return { kind: { k: "host", host: value } };
+  }
 
   private callHost(fn: RhoellaFunction, operand: RVal | null, options: Map<string, ROpt>, _source: string): RVal {
     const named: Record<string, string> = {};
