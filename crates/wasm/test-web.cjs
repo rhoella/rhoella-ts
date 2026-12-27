@@ -22,9 +22,10 @@ const { pathToFileURL } = require("node:url");
   assert.deepEqual(Array.from(bundle.message_attributes("hello")), []);
   bundle.free();
 
-  assert.equal(mod.mf2_format("hello {$place}", { place: "world" }, "en-US"), "hello world");
-  assert.equal(mod.mf2_format(".local $a = {|bar|} {{bar {$a}}}", {}, "en-US"), "bar bar");
-  assert.throws(() => mod.mf2_format("hello {", {}, "en-US"), /ParseError.*expected an operand/i);
+  assert.equal(mod.mf2_format("hello {$place}", { place: "world" }, "en-US"), "hello \u2068world\u2069");
+  assert.equal(mod.mf2_format(".local $a = {|bar|} {{bar {$a}}}", {}, "en-US"), "bar \u2068bar\u2069");
+  assert.equal(mod.mf2_format_with("hello {$place}", { place: "world" }, "en-US", "none").text, "hello world");
+  assert.throws(() => mod.mf2_format("hello {", {}, "en-US"), /ParseError.*expected a literal or a variable/i);
 
   console.log("test wasm (web): ok");
 })().catch((error) => {

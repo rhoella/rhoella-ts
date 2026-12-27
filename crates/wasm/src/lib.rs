@@ -3,13 +3,15 @@
 //! browsers and edge runtimes. The Fluent surface rides the same
 //! `Bundle` as the native bindings: parse FTL resources, format messages
 //! and attributes with string variables, read the construction-error
-//! records. The MessageFormat 2 v1 core subset rides `mf2_format`; the
+//! records. MessageFormat 2 — the full specification (rhoella/rhoella#405)
+//! — rides `mf2_format` / `mf2_format_with` / `mf2_format_parts`; the
 //! sealed CLDR data package is supplied from host strings through
 //! `set_cldr_manifest` / `add_cldr_artifact`.
 
 use std::collections::HashMap;
 
-use rhoella::Bundle;
+use rhoella::{Bundle, Mf2BidiIsolation, Mf2Issue, Mf2Value};
+use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
 fn js_error(error: rhoella::FluentError) -> JsValue {
@@ -136,18 +138,130 @@ impl WasmBundle {
     }
 }
 
-/// Format a MessageFormat 2 message (the v1 core subset, rhoella/rhoella#269)
-/// — the same contract as `rhoella::mf2_format`: the source pattern, a
-/// string params map (omitted or null for none), and a locale (default
-/// "en-US"). A malformed message is a JS error (the syntax error message).
+fn set_property(target: &js_sys::Object, key: &str, value: &JsValue) {
+    let _ = js_sys::Reflect::set(target, &JsValue::from_str(key), value);
+}
+
+fn mf2_params_from(value: Option<JsValue>) -> Result<HashMap<String, Mf2Value>, JsValue> {
+    let mut params = HashMap::new();
+    let Some(value) = value else {
+        return Ok(params);
+    };
+    if value.is_null() || value.is_undefined() {
+        return Ok(params);
+    }
+    if !value.is_object() {
+        return Err(JsValue::from_str("params must be an object"));
+    }
+    let entries = js_sys::Object::entries(&js_sys::Object::from(value));
+    for entry in entries.iter() {
+        let entry: js_sys::Array = entry.into();
+        let key = entry
+            .get(0)
+            .as_string()
+            .ok_or_else(|| JsValue::from_str("params keys must be strings"))?;
+        let raw = entry.get(1);
+        let converted = if let Some(text) = raw.as_string() {
+            Mf2Value::Text(text)
+        } else if let Some(number) = raw.as_f64() {
+            Mf2Value::Number(number)
+        } else if let Some(flag) = raw.as_bool() {
+            Mf2Value::Bool(flag)
+        } else {
+            return Err(JsValue::from_str(&format!(
+                "params.{key} must be a string, number or boolean"
+            )));
+        };
+        params.insert(key, converted);
+    }
+    Ok(params)
+}
+
+fn isolation_of(value: Option<&str>) -> Mf2BidiIsolation {
+    match value {
+        Some("none") => Mf2BidiIsolation::None,
+        _ => Mf2BidiIsolation::Default,
+    }
+}
+
+fn issues_to_js(errors: &[Mf2Issue]) -> js_sys::Array {
+    let array = js_sys::Array::new();
+    for issue in errors {
+        let record = js_sys::Object::new();
+        set_property(&record, "type", &JsValue::from_str(&issue.kind));
+        set_property(&record, "message", &JsValue::from_str(&issue.message));
+        array.push(&record);
+    }
+    array
+}
+
+/// Format a MessageFormat 2 message under the Default Bidi Strategy: the
+/// formatted string. The params map takes strings, numbers and booleans
+/// (omitted or null for none). A malformed message is a JS error (the
+/// syntax error message); an invalid one the data-model error.
 #[wasm_bindgen]
 pub fn mf2_format(
     source: &str,
     params: Option<JsValue>,
     locale: Option<String>,
 ) -> Result<String, JsValue> {
-    let params = vars_from(params)?;
+    let params = mf2_params_from(params)?;
     rhoella::mf2_format(source, &params, locale.as_deref().unwrap_or("en-US")).map_err(js_error)
+}
+
+/// Format a MessageFormat 2 message with its recoverable errors:
+/// `{ text, errors }` where `errors` is `[{ type, message }]` in the
+/// order they were emitted. `bidi_isolation` is "default" (the Default
+/// Bidi Strategy) or "none".
+#[wasm_bindgen]
+pub fn mf2_format_with(
+    source: &str,
+    params: Option<JsValue>,
+    locale: Option<String>,
+    bidi_isolation: Option<String>,
+) -> Result<JsValue, JsValue> {
+    let params = mf2_params_from(params)?;
+    let formatted = rhoella::mf2_format_with(
+        source,
+        &params,
+        locale.as_deref().unwrap_or("en-US"),
+        isolation_of(bidi_isolation.as_deref()),
+    )
+    .map_err(js_error)?;
+    let result = js_sys::Object::new();
+    set_property(&result, "text", &JsValue::from_str(&formatted.text));
+    set_property(&result, "errors", &issues_to_js(&formatted.errors));
+    Ok(result.into())
+}
+
+/// Format a MessageFormat 2 message into its structured parts:
+/// `{ parts, errors }` — the specification's part objects (text, markup,
+/// bidiIsolation and one value part per expression) and the errors as in
+/// `mf2_format_with`.
+#[wasm_bindgen]
+pub fn mf2_format_parts(
+    source: &str,
+    params: Option<JsValue>,
+    locale: Option<String>,
+    bidi_isolation: Option<String>,
+) -> Result<JsValue, JsValue> {
+    let params = mf2_params_from(params)?;
+    let formatted = rhoella::mf2_format_parts(
+        source,
+        &params,
+        locale.as_deref().unwrap_or("en-US"),
+        isolation_of(bidi_isolation.as_deref()),
+    )
+    .map_err(js_error)?;
+    let serializer = serde_wasm_bindgen::Serializer::new().serialize_maps_as_objects(true);
+    let parts = formatted
+        .parts
+        .serialize(&serializer)
+        .map_err(|error| JsValue::from_str(&format!("cannot convert parts: {error}")))?;
+    let result = js_sys::Object::new();
+    set_property(&result, "parts", &parts);
+    set_property(&result, "errors", &issues_to_js(&formatted.errors));
+    Ok(result.into())
 }
 
 /// Supply the sealed CLDR data package from host strings — there is no
