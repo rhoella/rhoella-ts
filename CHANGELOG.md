@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.67](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.67) — 2026-12-28
+
+The napi lock and the wasm exact pin move to rhoella 0.3.68 (rhoella/rhoella#398): the core gains the baked UCA root reader (`collation/root.bin` read by reference through an mmap, JSON fallback). `memmap2` is target-gated to non-wasm32 targets — the wasm build carries none and keeps the JSON path. No TypeScript source change.
+
 ## [v0.3.66](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.66) — 2026-12-28
 
 The WebAssembly core moves to rhoella 0.3.67 and shrinks 19.5% (rhoella-rs#103, rhoella-ts#97): the core replaces the `unicode-normalization` dependency with its own canonical-decomposition tables (the Ruby reference's baked `Collation::NFD_DECOMPOSITIONS` / `CANONICAL_COMBINING_CLASSES`) and its two Unicode case-mapping sites became ASCII — `rhoella_wasm_bg.wasm` is 421,584 bytes (was 523,884; the data segment 174,855 → 80,879), measured with `wasm-pack build crates/wasm`. The cold path in the same core: `Bundle::format_with_args` (a borrowed `(name, value)` slice) and the first format on an unindexed bundle scanning the spans without building the index. `crates/wasm` exact pin and the napi lock move to 0.3.67 (the lock drops `unicode-normalization` and `tinyvec`). No TypeScript source change.
