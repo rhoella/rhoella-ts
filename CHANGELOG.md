@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.66](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.66) — 2026-12-28
+
+The WebAssembly core moves to rhoella 0.3.67 and shrinks 19.5% (rhoella-rs#103, rhoella-ts#97): the core replaces the `unicode-normalization` dependency with its own canonical-decomposition tables (the Ruby reference's baked `Collation::NFD_DECOMPOSITIONS` / `CANONICAL_COMBINING_CLASSES`) and its two Unicode case-mapping sites became ASCII — `rhoella_wasm_bg.wasm` is 421,584 bytes (was 523,884; the data segment 174,855 → 80,879), measured with `wasm-pack build crates/wasm`. The cold path in the same core: `Bundle::format_with_args` (a borrowed `(name, value)` slice) and the first format on an unindexed bundle scanning the spans without building the index. `crates/wasm` exact pin and the napi lock move to 0.3.67 (the lock drops `unicode-normalization` and `tinyvec`). No TypeScript source change.
+
 ## [v0.3.65](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.65) — 2026-12-27
 
 The official Unicode MessageFormat 2 conformance suite runs in the TypeScript leg (rhoella/rhoella#411): `test_mf2_suite.ts` replays `testsuite/mf2/*.json` — the vendored rhoella-testsuite v0.1.18 copy of `unicode-org/message-format-wg` `test/tests` at `f7de92a0593b`, 462 cases — with the suite's own assertions (`exp`, `expParts`, `expErrors` in order) and **462/462 pass** (259 string, 20 parts, 462 error assertions). New value-returning host-handler contract in `Mf2Options.functions` (rhoella/rhoella#411): an entry may be a `Mf2HostHandler` (`resolve(operand, options, ctx)` returning an `Mf2HostValue` with `format`/`unwrap`/`parts`/`selectable`/`matches`/`betterThan`/`direction`, throwing `Mf2FormatError` for a format error) beside the legacy `RhoellaFunction` — the Ruby/Python handler contract; the suite's test-only functions (`:test:function`, `:test:select`, `:test:format`) are host handlers, never in the library. The vendored testsuite moves to v0.1.18. No breaking change.
