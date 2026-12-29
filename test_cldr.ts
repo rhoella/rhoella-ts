@@ -95,7 +95,7 @@ for (const entry of fs.readdirSync(FIXTURES, { recursive: true })) {
 }
 checks += 1;
 
-assert.strictEqual(Cldr.release(), "49.0.0");
+assert.strictEqual(Cldr.release(), "49.1.0");
 assert.strictEqual(Cldr.locales().length, 96);
 assert.ok(Cldr.locales().includes("en") && Cldr.locales().includes("zh-Hant"));
 assert.strictEqual(Cldr.verify(), true);
@@ -119,7 +119,7 @@ checks += 9;
 // numberFormat (rhoella#35): the config with the grouping read off the
 // pattern — the same shape the Ruby reference serves.
 assert.deepStrictEqual(numberFormat("en"), {
-  cldr_release: "49.0.0",
+  cldr_release: "49.1.0",
   locale: "en",
   default_numbering_system: "latn",
   symbols: {

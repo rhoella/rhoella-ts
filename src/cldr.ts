@@ -1720,6 +1720,41 @@ export const Cldr = {
     return artifact.code_patterns?.[kind] ?? null;
   },
 
+  /** The locale display pattern (rhoella/rhoella#437): the three CLDR
+   * patterns a host composes localized display names with —
+   * locale_pattern ("{0} ({1})"), locale_separator ("{0}, {1}") and
+   * locale_key_type_pattern ("{0}: {1}"). Null for a locale the package
+   * lacks. */
+  localeDisplayPattern(locale: string): Record<string, string> | null {
+    const key = resolve(locale, Cldr.displayNameLocales());
+    if (!key) return null;
+    const artifact = loadArtifact(`display-names/${key}.json`) as {
+      locale_display_pattern?: Record<string, string>;
+    };
+    return artifact.locale_display_pattern ?? null;
+  },
+
+  /** The subdivision display names (rhoella/rhoella#435): the CLDR
+   * cldr-subdivisions-full record through the subtag ladder — names
+   * (code → display name), locale and inherited_from. English carries
+   * the full table; the other locales the localized entries they
+   * define. Null for a locale the package carries none for. */
+  subdivisionNames(locale: string): Record<string, unknown> | null {
+    const artifact = loadArtifact("subdivision-names.json") as {
+      locales?: Record<string, Record<string, unknown>>;
+    };
+    const locales = artifact.locales ?? {};
+    const key = resolve(locale, Object.keys(locales));
+    return key !== null ? locales[key] ?? null : null;
+  },
+
+  /** One subdivision display name (rhoella/rhoella#435): null for an
+   * unknown code or locale. */
+  subdivisionName(code: string, locale: string): string | null {
+    const record = Cldr.subdivisionNames(locale) as { names?: Record<string, string> } | null;
+    return record?.names?.[code] ?? null;
+  },
+
   /** The baked listPattern tables ({locale => {"types" => …}}) —
    * the catalog-addressable data surface behind list(). */
   listPatterns(): Record<string, { types: Record<string, Record<string, string>> }> {
@@ -1763,6 +1798,19 @@ export const Cldr = {
       },
       grouping: groupingSizes(pattern ?? ""),
     };
+  },
+
+  /** The remaining number config for a locale (rhoella/rhoella#436): the
+   * scientific format pattern, the rational (fraction) patterns and the
+   * misc patterns (approximately / atLeast / atMost / range) — beside
+   * the decimal/percent/currency patterns of numberSymbols. Null for a
+   * locale the package lacks. */
+  numberPatterns(locale: string): Record<string, unknown> | null {
+    const table = (loadArtifact("number-patterns.json") as {
+      locales: Record<string, Record<string, unknown>>;
+    })["locales"];
+    const key = resolve(locale, Object.keys(table));
+    return key !== null ? table[key] ?? null : null;
   },
 
   /** Join already-localized items with the locale's listPattern

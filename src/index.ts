@@ -2002,6 +2002,50 @@ export function codePattern(kind: string, locale = "en-US"): string | null {
   return Cldr.codePattern(kind, locale);
 }
 
+/** The locale display pattern (rhoella/rhoella#437): the three CLDR
+ * patterns a host composes localized display names with —
+ * locale_pattern ("{0} ({1})"), locale_separator ("{0}, {1}") and
+ * locale_key_type_pattern ("{0}: {1}"). null for a locale the package
+ * lacks. */
+export function localeDisplayPattern(locale = "en-US"): Record<string, string> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.localeDisplayPattern];
+  if (typeof bound === "function") {
+    return nativeJson(nativeCldrCall(bound, locale) as string | null) as Record<string, string> | null;
+  }
+  return Cldr.localeDisplayPattern(locale);
+}
+
+/** The subdivision display names (rhoella/rhoella#435): the CLDR
+ * cldr-subdivisions-full record through the subtag ladder — names
+ * (code → display name), locale and inherited_from. null for a locale
+ * the package carries none for. */
+export function subdivisionNames(locale = "en-US"): Record<string, unknown> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.subdivisionNames];
+  if (typeof bound === "function") {
+    return nativeJson(nativeCldrCall(bound, locale) as string | null) as Record<string, unknown> | null;
+  }
+  return Cldr.subdivisionNames(locale);
+}
+
+/** One subdivision display name (rhoella/rhoella#435): null for an
+ * unknown code or locale. */
+export function subdivisionName(code: string, locale = "en-US"): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.subdivisionName];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, code, locale) as string | null;
+  }
+  return Cldr.subdivisionName(code, locale);
+}
+
 /** The unit vocabulary (the units-domain model): the localized display
  * names, per-count patterns and compound patterns a renderer needs to
  * localize a measurement — the number itself renders on the host
@@ -2147,6 +2191,22 @@ export function numberFormat(locale: string): Record<string, unknown> | null {
   const native = nativeCldr();
   if (native) return nativeJson(nativeCldrCall(native.numberFormat, locale) as string | null) as Record<string, unknown> | null;
   return Cldr.numberFormat(locale);
+}
+
+/** The remaining number config for a locale (rhoella/rhoella#436): the
+ * scientific format pattern, the rational (fraction) patterns and the
+ * misc patterns (approximately / atLeast / atMost / range) — beside the
+ * decimal/percent/currency patterns of numberFormat. null for locales
+ * the package lacks. */
+export function numberPatterns(locale = "en-US"): Record<string, unknown> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.numberPatterns];
+  if (typeof bound === "function") {
+    return nativeJson(nativeCldrCall(bound, locale) as string | null) as Record<string, unknown> | null;
+  }
+  return Cldr.numberPatterns(locale);
 }
 
 /** The CLDR plural category for a number in a locale (delegates to

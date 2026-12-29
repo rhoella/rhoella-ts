@@ -313,6 +313,32 @@ pub fn cldr_measurement_data(locale: String) -> napi::Result<Option<String>> {
 }
 
 #[napi]
+pub fn cldr_locale_display_pattern(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::locale_display_pattern(&locale)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_subdivision_names(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::subdivision_names(&locale)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_subdivision_name(code: String, locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::subdivision_name(&code, &locale).map_err(cldr_error)
+}
+
+#[napi]
+pub fn cldr_number_patterns(locale: String) -> napi::Result<Option<String>> {
+  rhoella::cldr_data::number_patterns(&locale)
+    .map(|value| value.map(|v| v.to_string()))
+    .map_err(cldr_error)
+}
+
+#[napi]
 pub fn cldr_locale_layout(locale: String) -> napi::Result<Option<String>> {
   rhoella::cldr_data::locale_layout(&locale)
     .map(|value| value.map(|v| v.to_string()))
