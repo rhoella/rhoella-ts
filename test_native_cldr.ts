@@ -232,4 +232,37 @@ for (const locale of ["en", "de", "fr", "ja"]) {
   );
 }
 assert.equal((addon.cldrDelimiters as (...a: unknown[]) => unknown)("xx"), null, "delimiters no ladder");
+
+// The CLDR 49.1.0 surfaces: subdivision display names, number patterns
+// and the locale display pattern — binding vs host routing (which
+// itself dispatches through the routing table).
+for (const locale of ["en", "fr", "de", "ja", "ru", "ar", "zh", "en-GB", "xx", "bo"]) {
+  const names = (addon.cldrSubdivisionNames as (...a: unknown[]) => string | null)(locale);
+  assert.deepEqual(
+    names == null ? null : JSON.parse(names),
+    Rhoella.subdivisionNames(locale),
+    `subdivisionNames ${locale}`,
+  );
+  for (const code of ["ad02", "gbeng", "usca", "nope", "gb"]) {
+    assert.equal(
+      (addon.cldrSubdivisionName as (...a: unknown[]) => unknown)(code, locale),
+      Rhoella.subdivisionName(code, locale),
+      `subdivisionName ${code}/${locale}`,
+    );
+  }
+}
+for (const locale of ["en", "fr", "de", "ja", "ru", "ar", "hi", "en-GB", "xx"]) {
+  const patterns = (addon.cldrNumberPatterns as (...a: unknown[]) => string | null)(locale);
+  assert.deepEqual(
+    patterns == null ? null : JSON.parse(patterns),
+    Rhoella.numberPatterns(locale),
+    `numberPatterns ${locale}`,
+  );
+  const display = (addon.cldrLocaleDisplayPattern as (...a: unknown[]) => string | null)(locale);
+  assert.deepEqual(
+    display == null ? null : JSON.parse(display),
+    Rhoella.localeDisplayPattern(locale),
+    `localeDisplayPattern ${locale}`,
+  );
+}
 console.log("native CLDR parity OK");
