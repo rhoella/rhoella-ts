@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.69](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.69) — 2026-12-29
+
+WebAssembly round 4 (rhoella/rhoella-ts#104): `WasmBundle` drops its private catalog inventory and the second `rhoella::parse(source)` call in `add_resource` — `message_ids()` and `message_attributes(id)` now delegate to the core's new `Bundle::message_ids` / `Bundle::message_attributes` listing API (rhoella/rhoella-rs#117, core 0.3.70). `rhoella_wasm_bg.wasm` shrinks 1,548 bytes: 440,862 → 439,314 bytes (both measured with `wasm-pack build crates/wasm` against the published core 0.3.70), and the wasm node smoke (`node crates/wasm/test.cjs`) passes. The napi workspace lock and the wasm exact pin move to rhoella 0.3.70. No TypeScript source change.
+
 ## [v0.3.68](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.68) — 2026-12-29
 
 The napi lock and the wasm exact pin move to rhoella 0.3.69 (rhoella/rhoella-rs#111, #112, #113, #114): tailored collation comparators keep only their deltas and share the root comparator's mmap, `verify()` parses-and-drops (no parsed cache), the parser allocation diet, and `tools/bench_refresh.rb`. WebAssembly round 3 measured and closed (rhoella/rhoella-ts#102): the ≤ ~400 KB target is not reachable with low-risk changes — `core::fmt::float` (14,286 B after `wasm-opt -Oz`) stays linked through serde's `Unexpected::Float` error formatting (serde_json's deserializer and serde-wasm-bindgen both reach serde's default `Error::invalid_type` → `Display for Unexpected` → `Display for f64`; an flt2dec-free `Dec::from_f64` left the flt2dec symbol set identical and added 2,133 B — reverted), the extra wasm-opt passes (`--converge`, `--merge-similar-functions`) gain 4 bytes, and the new core is size-neutral (local 439,624 → 440,476 B); the top-function table is recorded on the issue. No TypeScript source change.

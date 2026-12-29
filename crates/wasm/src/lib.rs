@@ -34,10 +34,6 @@ fn vars_from(value: Option<JsValue>) -> Result<HashMap<String, String>, JsValue>
 #[wasm_bindgen]
 pub struct WasmBundle {
     inner: Bundle,
-    /// The catalog inventory: every accepted entry's id (terms keep their
-    /// leading '-') with its sorted attribute names, in first-seen order —
-    /// the same listing the pure engine's `Bundle.messages` exposes.
-    inventory: Vec<(String, Vec<String>)>,
 }
 
 #[wasm_bindgen]
@@ -50,7 +46,7 @@ impl WasmBundle {
         if let Some(locale) = locale {
             inner.set_locale(locale);
         }
-        WasmBundle { inner, inventory: Vec::new() }
+        WasmBundle { inner }
     }
 
     /// Parse and add an FTL resource. Parser junk and duplicate ids are
@@ -58,20 +54,6 @@ impl WasmBundle {
     /// invalid argument is a JS error.
     pub fn add_resource(&mut self, source: &str) -> Result<(), JsValue> {
         self.inner.add_resource(source).map_err(js_error)?;
-        // The bundle has no public "list the ids" API (has_message is
-        // false for terms); the parser's materialized messages are the
-        // accepted entries, first resource first — a duplicate id keeps
-        // the first definition, as the bundle's override error reports.
-        if let Ok(messages) = rhoella::parse(source) {
-            for message in messages {
-                if self.inventory.iter().any(|(id, _)| id == &message.id) {
-                    continue;
-                }
-                let mut attributes: Vec<String> = message.attributes.keys().cloned().collect();
-                attributes.sort();
-                self.inventory.push((message.id, attributes));
-            }
-        }
         Ok(())
     }
 
@@ -79,8 +61,8 @@ impl WasmBundle {
     /// (term ids carry their leading '-').
     pub fn message_ids(&self) -> js_sys::Array {
         let array = js_sys::Array::new();
-        for (id, _) in &self.inventory {
-            array.push(&JsValue::from_str(id));
+        for id in self.inner.message_ids() {
+            array.push(&JsValue::from_str(&id));
         }
         array
     }
@@ -89,10 +71,8 @@ impl WasmBundle {
     /// an unknown id.
     pub fn message_attributes(&self, id: &str) -> js_sys::Array {
         let array = js_sys::Array::new();
-        if let Some((_, attributes)) = self.inventory.iter().find(|(mid, _)| mid == id) {
-            for attribute in attributes {
-                array.push(&JsValue::from_str(attribute));
-            }
+        for attribute in self.inner.message_attributes(id) {
+            array.push(&JsValue::from_str(&attribute));
         }
         array
     }
