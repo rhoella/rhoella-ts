@@ -7,7 +7,9 @@
  * skip semantics (the ruled `bomb` divergence plus the upstream fixture
  * skip flags, test-level included), the same harness function registry
  * and the same construction-error check — so the counts track the
- * reference exactly (172 pass, 7 skipped at the v0.1.9 snapshot).
+ * reference exactly (175 pass, 4 skipped at the v0.1.19 snapshot: the
+ * ruled `bomb` divergence plus three documented upstream skips —
+ * RUNTIME-CONTRACT.md, "Behavior-suite skips").
  *
  * Fixtures are imported verbatim from projectfluent/fluent-rs
  * (see behavior/IMPORT.md); the yaml schema carries suites →
@@ -39,6 +41,22 @@ const TRANSFORM_PROBES: Record<string, (text: string) => string> = {
 // + TooManyPlaceables error shape (rhoella bounds placeables by
 // raising; the ruling is recorded in RUNTIME-CONTRACT.md).
 const SKIPPED_SUITES = ["bomb"];
+
+// Upstream `skip: true` flags rhoella overrides (rhoella/rhoella#444):
+// the fixture marks a case where fluent-rs diverges from the canonical
+// expectation; the rhoella engine implements the canonical expectation,
+// so the case runs and must pass. The two suite-level skip flags in
+// patterns.yaml are overridden the same way — the walker reads tests.
+const SKIP_OVERRIDES = [
+  "isolating/Isolating interpolations/isolates interpolated message references",
+  "isolating/Isolating interpolations/isolates interpolated date-typed variables",
+  "isolating/Isolating interpolations/isolates complex interpolations",
+];
+
+// The skip gate (rhoella/rhoella#444): the pinned counts from
+// testsuite/upstream/behavior/manifest.json.
+const EXPECTED_SKIPPED = 4;
+const EXPECTED_PASSED = 175;
 
 // The runtime-specific functions the fixtures declare in their bundle
 // config (`bundles: [functions: [...]]`), mirroring the Ruby runner's
@@ -79,6 +97,7 @@ function skipAssert(
   assert: any,
 ): boolean {
   if (SKIPPED_SUITES.some((s) => assertPath.includes(s))) return true;
+  if (SKIP_OVERRIDES.includes(assertPath)) return false;
   return truthy(testSkip) || truthy(assert.skip);
 }
 
@@ -153,8 +172,9 @@ for (const file of fs.readdirSync(BEHAVIOR_DIR).filter((f) => f.endsWith(".yaml"
       for (const test of leaf.tests ?? []) {
         const testPath = `${leafPath}/${test.name}`;
         // A test-level skip skips the whole test (the Ruby runner's
-        // upstream class — its construction check included).
-        if (truthy(test.skip)) {
+        // upstream class — its construction check included), unless the
+        // skip is overridden.
+        if (truthy(test.skip) && !SKIP_OVERRIDES.includes(testPath)) {
           skipped += (test.asserts ?? []).length;
           continue;
         }
@@ -253,6 +273,20 @@ for (const file of fs.readdirSync(BEHAVIOR_DIR).filter((f) => f.endsWith(".yaml"
 
 if (failures.length) {
   console.error(failures.join("\n"));
+  process.exit(1);
+}
+// The skip gate (rhoella/rhoella#444): the pinned counts from
+// testsuite/upstream/behavior/manifest.json.
+if (skipped !== EXPECTED_SKIPPED) {
+  console.error(
+    `behavior skip gate: ${skipped} skipped, expected ${EXPECTED_SKIPPED} — a new skip ` +
+    `needs a ruling in RUNTIME-CONTRACT.md (pin in testsuite/upstream/behavior/manifest.json)`);
+  process.exit(1);
+}
+if (passed !== EXPECTED_PASSED) {
+  console.error(
+    `behavior gate: ${passed} asserts pass, expected ${EXPECTED_PASSED} (update the pin ` +
+    `with the testsuite manifest when the fixtures change)`);
   process.exit(1);
 }
 console.log(`typescript upstream behavior: ${passed} asserts pass, ${skipped} skipped`);
