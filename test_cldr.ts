@@ -198,17 +198,27 @@ assert.throws(
 checks += 4;
 
 // The checksum seal: a corrupted artifact copy fails loudly, naming
-// the artifact and the seal.
+// the artifact and the seal. The native reader serves the baked tree
+// binary (calendars/en.bin, rhoella-cldr 0.2.49) while the pure reader
+// reads the JSON source — corrupt both, and accept whichever artifact
+// the active reader seals.
 const corruptDir = fs.mkdtempSync(path.join(os.tmpdir(), "rhoella-cldr-"));
 fs.cpSync(FIXTURES, corruptDir, { recursive: true });
 const victim = path.join(corruptDir, "calendars", "en.json");
 fs.writeFileSync(victim, fs.readFileSync(victim, "utf-8").replace("January", "JanuarX"));
+const victimBin = path.join(corruptDir, "calendars", "en.bin");
+const binBytes = fs.readFileSync(victimBin);
+binBytes[binBytes.length - 1] ^= 0xff;
+fs.writeFileSync(victimBin, binBytes);
 assert.throws(() => {
   useNodeCldrData(corruptDir);
   calendarSymbols("en");
 }, (err: unknown) => {
   assert.ok(err instanceof CldrError);
-  assert.match(err.message, /checksum mismatch for "calendars\/en\.json"/);
+  assert.match(
+    err.message,
+    /checksum mismatch for (baked artifact )?"calendars\/en\.(json|bin)"/,
+  );
   return true;
 });
 checks += 1;
