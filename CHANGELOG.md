@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.72](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.72) — 2026-12-30
+
+The sealed fixture moves to rhoella-cldr 0.2.48 — baked annotation maps (rhoella/rhoella#440, the first slice of the zero-copy binary artifacts wave): `annotations/<locale>.bin` and `annotations-derived/<locale>.bin` (155 binaries: 78 + 77 locales) are sealed in the manifests' `baked` map beside the JSON sources, which stay the source of truth and the fallback. The napi binding's lock and the wasm exact pin move to rhoella 0.3.73 (rhoella/rhoella-rs#128): the native engine reads the annotation maps by reference through an mmap on little-endian hosts (binary-search lookup, no JSON parse); big-endian hosts, WebAssembly and a package without the binaries serve the sealed JSON. No TypeScript source change.
+
 ## [v0.3.71](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.71) — 2026-12-30
 
 The napi lock and the wasm exact pin move to rhoella 0.3.72: the baked UCA root falls back to the sealed JSON source on big-endian hosts (`verify()` seal-checks the raw baked bytes and the first collation call serves `collation/root.json`; little-endian hosts unchanged). No TypeScript source change.
