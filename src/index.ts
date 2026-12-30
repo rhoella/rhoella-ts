@@ -1296,11 +1296,11 @@ export class Budget {
 
 type Functions = Record<string, RhoellaFunction>;
 
-/** fluent-rs isolation (pattern.rs): a placeable is wrapped in
- * U+2068/U+2069 when useIsolating is on and the pattern carries more
- * than one element — except bare text, units, message references, term
- * references, which are never isolated. */
-const NOT_ISOLATED_TAGS: ReadonlySet<string> = new Set(["text", "units", "message-ref", "term-ref"]);
+/** fluent.js isolation (upstream isolating.yaml): a placeable is wrapped
+ * in U+2068/U+2069 when useIsolating is on and the pattern carries more
+ * than one element — message references included (rhoella/rhoella#444) —
+ * except bare text, units and term references, which are never isolated. */
+const NOT_ISOLATED_TAGS: ReadonlySet<string> = new Set(["text", "units", "term-ref"]);
 
 function formatPattern(
   messages: Map<string, Message>,

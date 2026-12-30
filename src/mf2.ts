@@ -882,6 +882,11 @@ function incDigits(digits: number[]): number[] {
   return addDigits(digits, [1]);
 }
 
+// The number functions' supported range (rhoella/rhoella#444): the plain
+// expansion is bounded — see decParse.
+const MAX_PLAIN_DIGITS = 1000;
+const MAX_SCALE = 1000;
+
 function decParse(text: string): Dec | null {
   let i = 0;
   let neg = false;
@@ -924,6 +929,13 @@ function decParse(text: string): Dec | null {
     digits.pop();
     e += 1;
   }
+  // The number functions' supported range (rhoella/rhoella#444): the
+  // plain expansion is bounded — at most 1,000 integer digits and a
+  // scale of 1,000. Beyond it the operand is not a numeric value (the
+  // bad-operand fallback path) instead of an unbounded expansion: a
+  // literal like 22200846463E11031248 would otherwise materialise 11
+  // million digits and hang the formatter.
+  if (e < -MAX_SCALE || digits.length + e > MAX_PLAIN_DIGITS) return null;
   return { neg, digits, exp: e };
 }
 
