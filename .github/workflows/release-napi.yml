@@ -138,6 +138,15 @@ jobs:
           version=$(node -p "require('./package.json').version")
           for dir in dist-napi/rhoella-*/; do
             name=$(node -p "require('./${dir}package.json').name")
+            # A re-run (or the owner's first publish of the names) may
+            # have put this version on the registry already: skip it so
+            # the loop is idempotent (npm refuses to publish the same
+            # version twice). The direct registry URL is the fresh
+            # answer; npm view can lag behind the registry.
+            if [ -z "${DRY_RUN}" ] && curl -fsS -o /dev/null "https://registry.npmjs.org/${name}/${version}"; then
+              echo "skip ${name}@${version} (already on the registry)"
+              continue
+            fi
             echo "== npm publish ${name}@${version} =="
             if [ -n "${DRY_RUN}" ]; then
               npm publish "${dir}" --access public --dry-run
@@ -152,9 +161,13 @@ jobs:
           version=$(node -p "require('./package.json').version")
           for dir in dist-napi/rhoella-*/; do
             name=$(node -p "require('./${dir}package.json').name")
-            got=$(npm view "${name}@${version}" version 2>/dev/null || true)
-            if [ "${got}" != "${version}" ]; then
-              echo "MISSING on the registry: ${name}@${version} (got: ${got:-none})"
+            ok=""
+            for _ in 1 2 3 4 5 6; do
+              if curl -fsS -o /dev/null "https://registry.npmjs.org/${name}/${version}"; then ok=1; break; fi
+              sleep 10
+            done
+            if [ -z "${ok}" ]; then
+              echo "MISSING on the registry: ${name}@${version}"
               exit 1
             fi
             echo "ok ${name}@${version}"
