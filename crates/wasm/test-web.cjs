@@ -61,7 +61,7 @@ const { pathToFileURL } = require("node:url");
   assert.equal(mod.list(["a", "b"], "en"), "a and b");
   assert.equal(mod.list(["a"], "en"), "a");
   assert.equal(mod.verify(), true);
-  assert.throws(() => mod.display_name("de", "en"), /CldrError.*not in the package manifest/);
+  assert.throws(() => mod.number_patterns("en"), /CldrError.*not in the package manifest/);
 
   console.log("test wasm (web): ok");
 })().catch((error) => {
