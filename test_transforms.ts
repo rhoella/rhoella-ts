@@ -216,6 +216,13 @@ assert.equal(transliterate("ሁለቱም", "am-fonipa-t-am"), "hu.lə.tu.mɨ");
 assert.equal(transliterate("i", "cy-fonipa-t-cy"), "ˈiː");
 assert.equal(transliterate("zhōng guó", "und-pinyin-t-d0-npinyin"), "zhong1 guo2");
 
+// The key matches the end-of-text aether (rhoella/rhoella#479, ICU
+// behavior): the negated $BOUNDARY set ([^[:L:][:M:][:N:]]) contains
+// the aether at the end of the text, so the fa-fonipa-t-fa key (alef +
+// tanwin + one boundary element) matches at the end of the text.
+assert.equal(transliterate("اً", "fa-fonipa-t-fa"), "æn");
+assert.equal(transliterate("بَعْداً", "fa-fonipa-t-fa"), "bæʔdæn");
+
 // The CLDR rule escapes: \xHH, quoted backslashes, the width inverse,
 // Title chains.
 assert.equal(transliterate("ኢትዮጵያ", "Ethiopic-Latin/ES3842"), "ityopya");

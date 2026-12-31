@@ -558,7 +558,11 @@ class Rule {
       this.ante.length === 0 ? pos : Matcher.backward(this.ante, cps, pos, caps);
     if (anteStart === null) return null;
     if (this.anchorStart && anteStart !== 0) return null;
-    const keyEnd = Matcher.forward(this.key, cps, pos, caps);
+    // The key sees the end-of-text aether too (ICU: a set containing
+    // $ — or a negated set like $BOUNDARY = [^[:L:][:M:][:N:]] — matches
+    // the text boundary in the key, zero-width). rhoella/rhoella#479
+    // (fa-fonipa-t-fa test data 2,547/2,547).
+    const keyEnd = Matcher.forward(this.key, cps, pos, caps, true);
     if (keyEnd === null) return null;
     let postEnd = keyEnd;
     if (this.post.length !== 0) {
