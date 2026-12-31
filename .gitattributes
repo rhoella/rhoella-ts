@@ -1,0 +1,6 @@
+# The sealed CLDR fixture (fixtures/cldr) is checksum-verified
+# byte-for-byte against its manifest sha256 seals: never convert line
+# endings on checkout/commit (Windows would otherwise write CRLF and
+# fail every seal).
+fixtures/cldr/** -text
+fixtures/cldr/* -text

@@ -23,7 +23,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, s
 import { createRequire } from "node:module";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import { PLATFORMS, binaryName, hostPlatform, packageName, platformByKey, platformByTriple } from "./napi-platforms.mjs";
+import { PLATFORMS, binaryName, hostPlatform, hostTriple, packageName, platformByKey, platformByTriple } from "./napi-platforms.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -61,12 +61,6 @@ function resolvePlatform(opts) {
     throw new Error(
       `the host ${process.platform}/${process.arch} is not in the native matrix — pass --platform <key> or --target <triple>`,
     );
-  }
-  // A linux host can be musl (Alpine): detect it the way napi-rs does.
-  if (host.os === "linux") {
-    const report = typeof process.report?.getReport === "function" ? process.report.getReport() : null;
-    const musl = !report?.header?.glibcVersionRuntime;
-    return platformByTriple(host.triple.replace(/-gnu$/, musl ? "-musl" : "-gnu"));
   }
   return host;
 }
@@ -114,6 +108,12 @@ function main() {
   if (opts.clean && existsSync(staging)) rmSync(staging, { recursive: true, force: true });
   mkdirSync(staging, { recursive: true });
 
+  // Zig links the cross-linked Linux targets (the matrix marks them
+  // `zig: true`); a native build on a matching runner uses the host
+  // toolchain, and an explicit --zig always wins.
+  const cross = target !== hostTriple();
+  const useZig = opts.zig || (platform.zig && cross);
+
   if (!opts.skipBuild) {
     const args = [
       napiCliPath(),
@@ -126,10 +126,10 @@ function main() {
       target,
       "--js",
       "false",
-      ...(platform.zig || opts.zig ? ["--zig"] : []),
+      ...(useZig ? ["--zig"] : []),
       path.relative(ROOT, staging) || ".",
     ];
-    console.log(`build-platform-package: ${platform.key} (${target}${platform.zig || opts.zig ? ", zig" : ""})`);
+    console.log(`build-platform-package: ${platform.key} (${target}${useZig ? ", zig" : ""}${cross ? ", cross" : ""})`);
     const result = spawnSync(process.execPath, args, { cwd: ROOT, stdio: "inherit", env: process.env });
     if (result.status !== 0) {
       throw new Error(`napi build failed for ${platform.key} (exit ${result.status})`);

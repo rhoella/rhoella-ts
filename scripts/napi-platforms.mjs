@@ -118,10 +118,23 @@ function archName(arch) {
   return arch;
 }
 
+/** The Rust triple of the host (musl detected like napi-rs does). */
+export function hostTriple(platform = process.platform, arch = process.arch, musl = null) {
+  if (platform === "linux") {
+    let isMusl = musl;
+    if (isMusl === null) {
+      const report = typeof process.report?.getReport === "function" ? process.report.getReport() : null;
+      isMusl = !report?.header?.glibcVersionRuntime;
+    }
+    return `${archName(arch)}-unknown-linux-${isMusl ? "musl" : "gnu"}`;
+  }
+  if (platform === "darwin") return `${archName(arch)}-apple-darwin`;
+  if (platform === "win32") return `${archName(arch)}-pc-windows-msvc`;
+  return `${archName(arch)}-${platform}`;
+}
+
 /** The host's platform entry, or null when the host is outside the matrix. */
-export function hostPlatform(platform = process.platform, arch = process.arch, musl = false) {
-  const target = `${archName(arch)}-${platform === "win32" ? "pc-windows" : platform === "darwin" ? "apple" : "unknown-linux"}-${
-    platform === "win32" ? "msvc" : platform === "darwin" ? "darwin" : musl ? "musl" : "gnu"
-  }`;
+export function hostPlatform(platform = process.platform, arch = process.arch, musl = null) {
+  const target = hostTriple(platform, arch, musl);
   return PLATFORMS.find((p) => p.triple === target) ?? null;
 }
