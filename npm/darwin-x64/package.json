@@ -1,6 +1,6 @@
 {
   "name": "rhoella-darwin-x64",
-  "version": "0.3.76",
+  "version": "0.3.77",
   "description": "The rhoella native core (napi addon) for macOS x64 — an optional dependency of the rhoella package",
   "license": "BSD-2-Clause",
   "repository": {
