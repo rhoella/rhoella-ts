@@ -116,4 +116,38 @@ assert.deepStrictEqual(data(corpus.messages), data(parse(resource)));
 assert.ok(corpus.junk.length > 0);
 checks += 2;
 
+// Cyclic references in select selectors (fuzz find, 2027-01-01;
+// rhoella-rs#145 d3bd135, rhoella-rs tests/cycles.rs): a message used
+// as a select selector that reaches the message being formatted renders
+// its source form `{id}` and resolution continues — it never recurses
+// without bound.
+const selfSelect = new Bundle().addResource("n = {n\n ->\n   *[key] Value\n}\n");
+assert.strictEqual(selfSelect.format("n"), "Value");
+const indirectSelect = new Bundle().addResource(
+  "a = { b ->\n    [x] X\n   *[y] Y\n}\nb = { a }\n",
+);
+assert.strictEqual(indirectSelect.format("a"), "Y");
+assert.strictEqual(indirectSelect.format("b"), "Y");
+// The fuzz input from the CI find: a self-referential selector followed
+// by other entries (one with an unterminated string literal) must not
+// overflow the stack, and `n` still renders its default arm.
+const fuzzCycle = new Bundle().addResource(
+  'n = {n\n ->\n   *[key] Value\n}\n\nkey01 = { -term }\nkey02 = { -term () }\nkey03 = { -term(arg: 1) }\nkey04 = { -term("positional',
+);
+assert.ok(fuzzCycle.errors.length > 0, "the broken entries are construction errors");
+assert.strictEqual(fuzzCycle.format("n"), "Value");
+assert.strictEqual(
+  fuzzCycle.format("n", { n: "0", "$BBBBBBBBBBBBBBBBBBBBBBBBBBBBn } ame": "" }),
+  "Value",
+);
+for (const id of ["key01", "key02", "key03", "key04"]) {
+  try {
+    fuzzCycle.format(id);
+    fuzzCycle.format(id, { n: "0" });
+  } catch (err) {
+    assert.ok(err instanceof ResolutionError, `unexpected error for ${id}: ${String(err)}`);
+  }
+}
+checks += 7;
+
 console.log(`rhoella typescript api accessors: ${checks} checks green`);

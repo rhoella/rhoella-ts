@@ -1478,10 +1478,15 @@ function renderArg(
     case "var": return formatVar(variables, element.value, budget);
     case "text": return element.value;
     case "message-ref": {
+      budget.spend();
       const entry = messages.get(element.id);
-      return entry && entry.pattern
-        ? formatPattern(messages, entry.pattern, variables, [...stack, element.id], budget, functions, locale, transform, useIsolating)
-        : `{${element.id}}`;
+      if (!entry || entry.pattern === null) return `{${element.id}}`;
+      // A cyclic reference (a message used as a select selector that
+      // reaches the message being formatted) falls back to its source
+      // form, as formatRef does — never recurses without bound
+      // (rhoella-rs#145 fuzz find, 2027-01-01).
+      if (stack.includes(element.id)) return `{${element.id}}`;
+      return formatPattern(messages, entry.pattern, variables, [...stack, element.id], budget, functions, locale, transform, useIsolating);
     }
     default: return formatPattern(messages, [element], variables, stack, budget, functions, locale, transform, useIsolating);
   }
