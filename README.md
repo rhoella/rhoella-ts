@@ -355,6 +355,35 @@ data tree (1,323 artifacts + 727 baked binaries; CLDR 49.1.0, Unicode
 and the CLDR 49 `client-coverage.json`, which the wasm surface does not
 expose and the subset builder leaves out).
 
+### WASI 0.3 component — `rhoella-wasi` (`wasm32-wasip3`)
+
+Beside the browser wasm-bindgen build, the same Rust core builds for
+**WASI 0.3** as a WebAssembly component for server and edge hosts
+(`crates/wasi`, rhoella-ts#121): a line-delimited JSON request/response
+server over stdin/stdout — one JSON request per line, one JSON response
+per line (`{"ok":true,…}` / `{"ok":false,"error":"…"}`, the request's
+`id` echoed back). The sealed CLDR package is read from a WASI-preopened
+directory (`cldr_load`, every read checksum-verified against the
+manifest seal; `cldr_verify` runs the full seal check), and the ops
+cover `version`, `format` (Fluent, incl. CLDR plural selects),
+`mf2_format` / `mf2_format_parts`, `segment`, `transliterate`,
+`convert_unit`, `unit_quantity` and the `cldr_*` package ops.
+
+    rustup target add wasm32-wasip3
+    cargo build --release --manifest-path crates/wasi/Cargo.toml --target wasm32-wasip3
+    wasmtime run --dir /path/to/rhoella-cldr/data::/data \
+      crates/wasi/target/wasm32-wasip3/release/rhoella-wasi.wasm
+    # then, per line:
+    {"op":"cldr_load","dir":"/data"}
+    {"op":"format","source":"hi = Hello, { $name }!","id":"hi","args":{"name":"World"}}
+    {"op":"mf2_format","source":"hello {$place}","params":{"place":"world"},"bidiIsolation":"none"}
+
+The `wasi` CI job builds the artifact (Rust stable, `wasm32-wasip3`),
+installs wasmtime v52.0.1 (sha256-pinned), and runs
+`node scripts/wasi-smoke.mjs` — a sealed subset built from
+`fixtures/cldr`, preopened at `/data`, driving every op. The protocol,
+the op table and the limits are in [`docs/wasi.md`](docs/wasi.md).
+
 ## Security and supply chain
 
 Report vulnerabilities privately through GitHub's private vulnerability

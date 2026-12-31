@@ -1,0 +1,30 @@
+[package]
+name = "rhoella-wasi"
+version = "0.1.0"
+edition = "2021"
+description = "rhoella-wasi — the rhoella localization engine built for WASI 0.3 (wasm32-wasip3): a line-delimited JSON request/response component over the Rust core for server and edge hosts."
+license = "BSD-2-Clause"
+repository = "https://github.com/rhoella/rhoella-ts"
+homepage = "https://www.rhoella.org"
+publish = false
+
+[[bin]]
+name = "rhoella-wasi"
+path = "src/main.rs"
+
+[dependencies]
+# Exact pin: the same core the browser wasm leg pins (crates/wasm).
+# The lock is gitignored; a caret would let a core patch change the API
+# under the artifact. Bumped with the core lock parity.
+rhoella = "=0.3.78"
+serde_json = "1"
+
+# Size-first release profile, matching crates/wasm: the WASI component
+# is a server/edge artifact; LTO, one codegen unit, opt-level z and
+# panic=abort (nothing unwinds across the process boundary).
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
