@@ -3248,6 +3248,20 @@ export const Rbnf = {
 } as const;
 export * from "./collation.js";
 
+/** Unicode text segmentation (rhoella/rhoella#442): the UAX #29
+ * grapheme / word / sentence boundaries and the UAX #14 line-break
+ * opportunities over the sealed CLDR segmentation rule chains and the
+ * UCD 18.0.0 property tables (segmentation.ts — the port of the Ruby
+ * reference; boundaries are Unicode code point offsets). */
+export {
+  graphemeBoundaries,
+  wordBoundaries,
+  sentenceBoundaries,
+  lineBreakOpportunities,
+  segment,
+} from "./segmentation.js";
+export type { SegmentationRulesArtifact, UnicodePropertiesArtifact } from "./segmentation.js";
+
 /** The punctuation profile for a locale (rhoella#90): the construct-typed
  * l10n config — marks, terminator placement, nesting by content,
  * boundary-class spacing. `variant` selects one of the locale's

@@ -91,6 +91,13 @@ function serveDir(dir: string): Promise<{ url: string; close: () => Promise<void
     response.setHeader("content-type", "application/json");
     response.end(fs.readFileSync(file));
   });
+  // The test reuses one server across phases separated by seconds of
+  // oracle loops; Node's default 5 s keep-alive idle timeout would close
+  // the pooled socket in that gap, and the next fetch reuses it and dies
+  // with ECONNRESET (the fresh loader's manifest.json fetch). Keep idle
+  // sockets open longer than the client's own keep-alive (undici, 4 s)
+  // so the client drops them first; close() ends them explicitly.
+  server.keepAliveTimeout = 120000;
   return new Promise((resolvePromise) => {
     server.listen(0, "127.0.0.1", () => {
       const address = server.address() as AddressInfo;
@@ -197,12 +204,18 @@ const sourceManifest = JSON.parse(fs.readFileSync(path.join(FIXTURES, "manifest.
 const directoryFamilies = Object.keys(CLDR_FAMILIES).filter(
   (name) => CLDR_FAMILIES[name]!.directory !== null,
 );
-const rootArtifacts = [
-  ...Object.keys(sourceManifest.artifacts).filter(
-    (p: string) => !p.includes("/") && p !== "delta.json",
-  ),
-  "collation/root.json",
-];
+// The subset carries the root artifacts the family table knows (every
+// root artifact the wasm CLDR surface serves) plus the UCA root; root
+// artifacts a later rhoella-cldr adds for surfaces the wasm build does
+// not expose yet (segmentation-rules.json, unicode-properties.json,
+// transforms.json, unit-conversion.json) are outside this subset.
+const declaredRoots = new Set<string>(["collation/root.json"]);
+for (const family of Object.values(CLDR_FAMILIES)) {
+  for (const root of family.roots ?? []) declaredRoots.add(root);
+}
+const rootArtifacts = Object.keys(sourceManifest.artifacts).filter((p: string) =>
+  declaredRoots.has(p),
+);
 const subsetDir = fs.mkdtempSync(path.join(os.tmpdir(), "rhoella-wasm-cldr-"));
 const built = buildCldrSubset({
   source: FIXTURES,

@@ -858,6 +858,20 @@ export const Cldr = {
     return sentence?.standard ?? null;
   },
 
+  /** The sealed CLDR segmentation rule chains (rhoella/rhoella#442):
+   * the grapheme / word / sentence / line rulesets and the locale
+   * override sections (segmentation-rules.json — CLDR 49.1
+   * common/segments). */
+  segmentationRules(): Record<string, unknown> {
+    return loadArtifact("segmentation-rules.json") as Record<string, unknown>;
+  },
+
+  /** The sealed Unicode property tables the segmentation rules match on
+   * (unicode-properties.json — UCD 18.0.0). */
+  unicodeProperties(): Record<string, unknown> {
+    return loadArtifact("unicode-properties.json") as Record<string, unknown>;
+  },
+
   /** The unit's grammatical gender (rhoella/rhoella#250). */
   unitGender(unit: string, locale = "en-US", form: "long" | "short" | "narrow" = "long"): string | null {
     const entry = Cldr.unitEntry(unit, locale, form);

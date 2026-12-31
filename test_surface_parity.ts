@@ -3,12 +3,14 @@
  * testsuite/surfaces.json (rhoella-testsuite v0.1.20) records every
  * public surface and the name each leg exports it under. This test
  * diffs the TypeScript package's exported functions against the
- * matrix's `ts` column (exactly), and the wasm-bindgen exports of
+ * matrix's `ts` column, and the wasm-bindgen exports of
  * crates/wasm/src/lib.rs against the `wasm` column — a surface removed
- * from any leg without regenerating the matrix fails here. The wasm leg
- * may add exports the snapshot predates (rhoella-ts#109 added the CLDR
- * locale surface): each new export must name a surface id the matrix
- * already carries, so the next regenerated matrix fills its wasm column.
+ * from any leg without regenerating the matrix fails here. The leg may
+ * add exports the snapshot predates (rhoella-ts#109 added the CLDR
+ * locale surface; rhoella/rhoella#442 added the five segmentation
+ * surfaces, recorded Ruby-only in v0.1.22): each new export must name
+ * a surface id the matrix already carries — its canonical snake_case
+ * id — so the next regenerated matrix fills that row's column.
  *
  *   node --experimental-strip-types --import tsx test_surface_parity.ts
  */
@@ -55,10 +57,20 @@ const expectedTs = matrix.surfaces
   .sort();
 const missingTs = expectedTs.filter((name) => !actualTs.includes(name));
 const extraTs = actualTs.filter((name) => !expectedTs.includes(name));
+// The matrix is a snapshot (rhoella-testsuite v0.1.22). The leg may ADD
+// exports the snapshot predates (rhoella/rhoella#442 added the five
+// segmentation surfaces, recorded Ruby-only in the snapshot), but it
+// may not drop an export the matrix records, and every new export must
+// name a surface the matrix already knows under its canonical
+// snake_case id — the regenerated matrix then fills that row's ts
+// column.
+const snake = (name: string): string =>
+  name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
+const unknownTs = extraTs.filter((name) => !ids.includes(snake(name)));
 assert.deepStrictEqual(
-  { missingTs, extraTs },
-  { missingTs: [], extraTs: [] },
-  `TS surface differs from testsuite/surfaces.json: missing ${JSON.stringify(missingTs)}, extra ${JSON.stringify(extraTs)}`,
+  { missingTs, unknownTs },
+  { missingTs: [], unknownTs: [] },
+  `TS surface differs from testsuite/surfaces.json: missing ${JSON.stringify(missingTs)}, unknown extra ${JSON.stringify(unknownTs)}`,
 );
 
 // The wasm column: the wasm-bindgen free functions plus the
@@ -99,7 +111,8 @@ const shared = matrix.surfaces.filter(
 assert.ok(shared >= 100, `shared four-leg surfaces: ${shared}`);
 
 console.log(
-  `surface parity: ts ${actualTs.length} exports, wasm ${actualWasm.length} exports ` +
+  `surface parity: ts ${actualTs.length} exports (${extraTs.length} new surfaces the matrix predates), ` +
+    `wasm ${actualWasm.length} exports ` +
     `(${expectedWasm.length} in the matrix, ${extraWasm.length} new surfaces the matrix predates) ` +
     `match testsuite/surfaces.json (${matrix.surfaces.length} surfaces, ${shared} shared by four legs)`,
 );
