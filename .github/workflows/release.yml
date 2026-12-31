@@ -25,7 +25,9 @@ on:
         default: false
 
 permissions:
+  contents: read
   id-token: write
+  attestations: write
 
 jobs:
   publish:
@@ -51,4 +53,16 @@ jobs:
         run: node scripts/check-platform-packages.mjs ${{ inputs.allow_missing_platforms && '--allow-missing' || '' }}
       - name: The wasm export smoke (init from bytes)
         run: node crates/wasm/test-web.cjs "$PWD/dist/wasm"
-      - run: npm publish
+      # SLSA build provenance (rhoella/rhoella#466): pack the tarball once
+      # (--ignore-scripts: the build steps above already ran the prepack
+      # commands), attest exactly that tarball, and publish the same bytes
+      # so the registry artifact verifies against the attestation with
+      # `gh attestation verify rhoella-<version>.tgz --repo rhoella/rhoella-ts`.
+      - name: Pack the npm tarball
+        run: npm pack --ignore-scripts
+      - name: Attest the npm tarball (SLSA build provenance)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: rhoella-*.tgz
+      - name: Publish the tarball to npm (Trusted Publishing)
+        run: npm publish ./rhoella-*.tgz

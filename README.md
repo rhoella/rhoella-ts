@@ -1,5 +1,7 @@
 # rhoella-ts
 
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/rhoella/rhoella-ts/badge)](https://scorecard.dev/viewer/?uri=github.com/rhoella/rhoella-ts)
+
 The TypeScript port of [rhoella](https://github.com/rhoella/rhoella) —
 a minimal Fluent (FTL) engine for Metanorma (from the Greek ῥοία: the
 flow). The engine core (`src/index.ts`) has no platform APIs and is
@@ -352,3 +354,21 @@ data tree (1,323 artifacts + 727 baked binaries; CLDR 49.1.0, Unicode
 18.0.0 — including the Unicode 18 final GB9c segmentation rule override
 and the CLDR 49 `client-coverage.json`, which the wasm surface does not
 expose and the subset builder leaves out).
+
+## Security and supply chain
+
+Report vulnerabilities privately through GitHub's private vulnerability
+reporting — see [SECURITY.md](SECURITY.md).
+
+Each release tarball is built in GitHub Actions and attested with SLSA
+build provenance (`actions/attest-build-provenance` in
+`.github/workflows/release.yml`); the attested tarball is the exact file
+published to npm. Verify a downloaded release with:
+
+    gh attestation verify rhoella-<version>.tgz --repo rhoella/rhoella-ts
+
+npm releases use Trusted Publishing (OIDC — no long-lived publish
+tokens). `.github/workflows/scorecard.yml` runs OpenSSF Scorecard weekly
+and publishes the result to the Scorecard API (badge above). The
+optional CLDR data package (`rhoella-cldr`) checksum-verifies every
+artifact against its sealed manifest; the engine needs no ICU at runtime.
