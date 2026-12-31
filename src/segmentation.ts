@@ -26,6 +26,39 @@
 import { Cldr, CldrError } from "./cldr.js";
 import { Context } from "./context.js";
 import type { CompiledSegmentation } from "./context.js";
+import { ClassSet, Properties } from "./unicode_set.js";
+import type { UnicodePropertiesArtifact } from "./unicode_set.js";
+
+export { ClassSet } from "./unicode_set.js";
+export { Properties } from "./unicode_set.js";
+export type { Range, UnicodePropertiesArtifact } from "./unicode_set.js";
+
+/** The sealed `segmentation-rules.json` artifact (CLDR 49.1
+ * common/segments): the grapheme/word/sentence/line rulesets and the
+ * locale override sections (el, en-US-POSIX, ja, zh, zh-Hant). */
+export interface SegmentationRulesArtifact {
+  cldr_release?: string;
+  unicode_version?: string;
+  properties_artifact?: string;
+  suppressions_artifact?: string;
+  rulesets: Record<
+    string,
+    {
+      variables: { id: string; definition: string }[];
+      rules: { id: string; rule: string }[];
+    }
+  >;
+  locales?: Record<
+    string,
+    Record<
+      string,
+      {
+        variables?: { id: string; definition: string }[];
+        rules?: { id: string; rule: string }[];
+      }
+    >
+  >;
+}
 
 /** The break kinds the surfaces evaluate. */
 export const SEGMENT_KINDS: readonly string[] = ["grapheme", "word", "sentence", "line"];
@@ -57,146 +90,6 @@ const REMAP_TARGETS: Record<string, string> = { A: "AL" };
  * properties the line rules test), so every rule atom sees the
  * remapped character as an ordinary AL character. */
 const REMAP_REPRESENTATIVE = 0x61; // 'a'
-
-export type Range = readonly [number, number];
-
-/** The sealed `segmentation-rules.json` artifact (CLDR 49.1
- * common/segments): the grapheme/word/sentence/line rulesets and the
- * locale override sections (el, en-US-POSIX, ja, zh, zh-Hant). */
-export interface SegmentationRulesArtifact {
-  cldr_release?: string;
-  unicode_version?: string;
-  properties_artifact?: string;
-  suppressions_artifact?: string;
-  rulesets: Record<
-    string,
-    {
-      variables: { id: string; definition: string }[];
-      rules: { id: string; rule: string }[];
-    }
-  >;
-  locales?: Record<
-    string,
-    Record<
-      string,
-      {
-        variables?: { id: string; definition: string }[];
-        rules?: { id: string; rule: string }[];
-      }
-    >
-  >;
-}
-
-/** The sealed `unicode-properties.json` artifact (UCD 18.0.0): the
- * property tables as sorted, disjoint, inclusive [lo, hi] ranges, with
- * the UCD alias tables. */
-export interface UnicodePropertiesArtifact {
-  cldr_release?: string;
-  unicode_version: string;
-  properties: Record<string, Record<string, Range[]>>;
-  property_aliases?: Record<string, string>;
-  value_aliases?: Record<string, Record<string, string>>;
-}
-
-/** A set of Unicode scalar values as sorted, disjoint, inclusive
- * [lo, hi] ranges — the UnicodeSet subset the baked rules use. */
-export class ClassSet {
-  readonly ranges: ReadonlyArray<Range>;
-
-  constructor(ranges: ReadonlyArray<Range>) {
-    this.ranges = normalizeRanges(ranges);
-  }
-
-  static universe(): ClassSet {
-    return new ClassSet([[0, MAX_CP]]);
-  }
-
-  static empty(): ClassSet {
-    return new ClassSet([]);
-  }
-
-  get isEmpty(): boolean {
-    return this.ranges.length === 0;
-  }
-
-  union(other: ClassSet): ClassSet {
-    return new ClassSet([...this.ranges, ...other.ranges]);
-  }
-
-  intersect(other: ClassSet): ClassSet {
-    const out: Range[] = [];
-    const a = this.ranges;
-    const b = other.ranges;
-    let i = 0;
-    let j = 0;
-    while (i < a.length && j < b.length) {
-      const lo = a[i][0] > b[j][0] ? a[i][0] : b[j][0];
-      const hi = a[i][1] < b[j][1] ? a[i][1] : b[j][1];
-      if (lo <= hi) out.push([lo, hi]);
-      if (a[i][1] < b[j][1]) i += 1;
-      else j += 1;
-    }
-    return new ClassSet(out);
-  }
-
-  difference(other: ClassSet): ClassSet {
-    const out: Range[] = [];
-    const b = other.ranges;
-    for (const [lo, hi] of this.ranges) {
-      let cur = lo;
-      for (const [blo, bhi] of b) {
-        if (blo > hi) break;
-        if (bhi < cur) continue;
-        if (cur < blo) out.push([cur, blo - 1]);
-        cur = bhi + 1;
-        if (cur > hi) break;
-      }
-      if (cur <= hi) out.push([cur, hi]);
-    }
-    return new ClassSet(out);
-  }
-
-  complement(): ClassSet {
-    const out: Range[] = [];
-    let cur = 0;
-    for (const [lo, hi] of this.ranges) {
-      if (cur < lo) out.push([cur, lo - 1]);
-      cur = hi + 1;
-    }
-    if (cur <= MAX_CP) out.push([cur, MAX_CP]);
-    return new ClassSet(out);
-  }
-
-  member(cp: number): boolean {
-    const r = this.ranges;
-    let lo = 0;
-    let hi = r.length - 1;
-    while (lo <= hi) {
-      const mid = (lo + hi) >> 1;
-      const [a, b] = r[mid];
-      if (cp < a) hi = mid - 1;
-      else if (cp > b) lo = mid + 1;
-      else return true;
-    }
-    return false;
-  }
-}
-
-function normalizeRanges(ranges: ReadonlyArray<Range>): ReadonlyArray<Range> {
-  if (ranges.length === 0) return [];
-  const sorted = [...ranges].sort((x, y) => x[0] - y[0]);
-  const out: [number, number][] = [[sorted[0][0], sorted[0][1]]];
-  for (let i = 1; i < sorted.length; i += 1) {
-    const [lo, hi] = sorted[i];
-    const last = out[out.length - 1];
-    if (lo <= last[1] + 1) {
-      if (hi > last[1]) last[1] = hi;
-    } else {
-      out.push([lo, hi]);
-    }
-  }
-  return out;
-}
 
 // ---------------------------------------------------------------------------
 // The rule AST nodes. A class node carries its bit mask in the per-ruleset
@@ -235,80 +128,6 @@ type Node = ClassNode | AnchorNode | SeqNode | AltNode | RepNode;
 
 const SOT: AnchorNode = { t: "sot" };
 const EOT: AnchorNode = { t: "eot" };
-
-// ---------------------------------------------------------------------------
-// \p{...} / \P{...} property escapes against the sealed
-// unicode-properties.json artifact (UCD 18.0.0): properties keyed by
-// canonical name, values by canonical value name, with the UCD alias
-// tables; a lone name is a binary property (\p{Extended_Pictographic} →
-// True) or a Script value (\p{Hiragana} → Script=Hiragana).
-// ---------------------------------------------------------------------------
-
-class Properties {
-  private props: Record<string, Record<string, Range[]>>;
-  private propAliases: Record<string, string>;
-  private valueAliases: Record<string, Record<string, string>>;
-  private cache = new Map<string, ClassSet>();
-
-  constructor(artifact: UnicodePropertiesArtifact) {
-    this.props = artifact.properties;
-    this.propAliases = artifact.property_aliases ?? {};
-    this.valueAliases = artifact.value_aliases ?? {};
-  }
-
-  property(text: string, negated: boolean): ClassSet {
-    const set = this.lookup(text);
-    return negated ? set.complement() : set;
-  }
-
-  private lookup(text: string): ClassSet {
-    const cached = this.cache.get(text);
-    if (cached !== undefined) return cached;
-    const built = this.build(text);
-    this.cache.set(text, built);
-    return built;
-  }
-
-  private build(text: string): ClassSet {
-    const eq = text.indexOf("=");
-    const name = (eq >= 0 ? text.slice(0, eq) : text).trim();
-    const value = eq >= 0 ? text.slice(eq + 1).trim() : undefined;
-    const prop = Object.prototype.hasOwnProperty.call(this.propAliases, name)
-      ? this.propAliases[name]
-      : name;
-    if (!Object.prototype.hasOwnProperty.call(this.props, prop)) {
-      const script = this.scriptValue(name);
-      if (script === null) {
-        throw new CldrError(`segmentation: unknown Unicode property ${JSON.stringify(name)}`);
-      }
-      return this.fromTable("Script", script);
-    }
-    if (value === undefined) {
-      if (Object.prototype.hasOwnProperty.call(this.props[prop], "True")) {
-        return this.fromTable(prop, "True");
-      }
-      throw new CldrError(`segmentation: property ${JSON.stringify(name)} needs a value`);
-    }
-    const aliases = this.valueAliases[prop];
-    const canon =
-      aliases && Object.prototype.hasOwnProperty.call(aliases, value) ? aliases[value] : value;
-    if (!Object.prototype.hasOwnProperty.call(this.props[prop], canon)) {
-      throw new CldrError(`segmentation: unknown value ${JSON.stringify(value)} for property ${prop}`);
-    }
-    return this.fromTable(prop, canon);
-  }
-
-  private scriptValue(name: string): string | null {
-    const aliases = this.valueAliases["Script"] ?? {};
-    const canon = Object.prototype.hasOwnProperty.call(aliases, name) ? aliases[name] : name;
-    const table = this.props["Script"];
-    return table && Object.prototype.hasOwnProperty.call(table, canon) ? canon : null;
-  }
-
-  private fromTable(prop: string, value: string): ClassSet {
-    return new ClassSet(this.props[prop][value]);
-  }
-}
 
 // ---------------------------------------------------------------------------
 // The rule-syntax parser: pattern text → AST, resolving variables through
@@ -660,7 +479,7 @@ export class Ruleset {
   ) {
     this.kind = kind;
     this.locale = locale;
-    this.properties = new Properties(propsArtifact);
+    this.properties = new Properties(propsArtifact, "segmentation");
     this.compile(artifact);
     this.assignMasks();
   }

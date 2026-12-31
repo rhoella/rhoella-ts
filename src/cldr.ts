@@ -872,6 +872,21 @@ export const Cldr = {
     return loadArtifact("unicode-properties.json") as Record<string, unknown>;
   },
 
+  /** The sealed CLDR transform rules and metadata (rhoella/rhoella#445):
+   * the 380 transforms with their verbatim tRule text and the alias
+   * index (transforms.json — CLDR 49.1 common/transforms). */
+  transforms(): Record<string, unknown> {
+    return loadArtifact("transforms.json") as Record<string, unknown>;
+  },
+
+  /** The sealed unit-conversion tables (rhoella/rhoella#445): the
+   * prefixes, the unit constants, the quantities and base units, the
+   * convertUnit factors/offsets and the unit aliases
+   * (unit-conversion.json — CLDR 49.1 common/supplemental/units.xml). */
+  unitConversion(): Record<string, unknown> {
+    return loadArtifact("unit-conversion.json") as Record<string, unknown>;
+  },
+
   /** The unit's grammatical gender (rhoella/rhoella#250). */
   unitGender(unit: string, locale = "en-US", form: "long" | "short" | "narrow" = "long"): string | null {
     const entry = Cldr.unitEntry(unit, locale, form);

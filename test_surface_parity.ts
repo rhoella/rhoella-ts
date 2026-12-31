@@ -57,13 +57,13 @@ const expectedTs = matrix.surfaces
   .sort();
 const missingTs = expectedTs.filter((name) => !actualTs.includes(name));
 const extraTs = actualTs.filter((name) => !expectedTs.includes(name));
-// The matrix is a snapshot (rhoella-testsuite v0.1.22). The leg may ADD
+// The matrix is a snapshot (rhoella-testsuite v0.1.23). The leg may ADD
 // exports the snapshot predates (rhoella/rhoella#442 added the five
-// segmentation surfaces, recorded Ruby-only in the snapshot), but it
-// may not drop an export the matrix records, and every new export must
-// name a surface the matrix already knows under its canonical
-// snake_case id — the regenerated matrix then fills that row's ts
-// column.
+// segmentation surfaces and #445 the seven transforms / unit-conversion
+// surfaces, recorded Ruby-only in the snapshot), but it may not drop an
+// export the matrix records, and every new export must name a surface
+// the matrix already knows under its canonical snake_case id — the
+// regenerated matrix then fills that row's ts column.
 const snake = (name: string): string =>
   name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
 const unknownTs = extraTs.filter((name) => !ids.includes(snake(name)));
