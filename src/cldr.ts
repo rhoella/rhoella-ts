@@ -1395,6 +1395,20 @@ export const Cldr = {
     return entry;
   },
 
+  /** The baked unit ids of a locale's form table, sorted (the Fluent
+   * NUMBER unit lookup basis — Intl-style `unit:` names resolve to the
+   * `<category>-<core>` ids; rhoella/rhoella#441). Empty for a locale
+   * the package lacks. */
+  unitIds(locale = "en-US", form: "long" | "short" | "narrow" | string = "long"): string[] {
+    const formName = Cldr.unitForm(form);
+    const key = resolve(locale, Cldr.unitLocales());
+    if (!key) return [];
+    const artifact = loadArtifact(`units/${key}.json`) as {
+      forms?: Record<string, Record<string, unknown>>;
+    };
+    return Object.keys(artifact.forms?.[formName] ?? {}).sort();
+  },
+
   /** A count is a NUMBER (numeric — the category derives through the
    * package's rules) or a CATEGORY name a host that already knows it
    * passes directly. */

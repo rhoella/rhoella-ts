@@ -54,6 +54,7 @@ export {
   FunctionError,
 } from "./errors.js";
 import { FluentError, FunctionError, ParseError, ResolutionError } from "./errors.js";
+import { fluentDatetime, fluentNumber } from "./fluent_functions.js";
 import {
   Cldr,
   CldrError,
@@ -106,12 +107,6 @@ export type RhoellaFunction =
 // name keeps the `{FN()}` fallback.
 // ---------------------------------------------------------------------------
 
-/** Ruby Integer on a decimal option string, or null when it is not one. */
-function digits(option: unknown): number | null {
-  const text = String(option);
-  return /^-?\d+$/.test(text) ? parseInt(text, 10) : null;
-}
-
 function isNumberString(value: unknown): boolean {
   return /^-?\d+(\.\d+)?$/.test(String(value).trim());
 }
@@ -124,90 +119,20 @@ function integerOf(value: unknown): number {
   return parseInt(text, 10);
 }
 
-/** NUMBER: fluent NUMBER semantics for the default en-US locale —
- * group separators every three integer digits, half-up rounding to
- * `maximumFractionDigits` (default 3, the Intl default), zero-padded
- * to `minimumFractionDigits` (default 0) and `minimumIntegerDigits`
- * (default 1). `useGrouping: false` disables the separators; unknown
- * options are ignored. The value is decimal-string math — no Float
- * precision artifacts. `locale:` localizes the decimal and group signs
- * against the sealed CLDR package's number-symbols record
- * (rhoella-cldr#1) — grouping honors the record's minimumGroupingDigits
- * and the pattern's group size, and the minus sign comes from the
- * record; a locale the package lacks raises CldrError (loud, never
- * silently en-US). Without the option the package is never touched. */
-export const NUMBER: RhoellaFunction = (value, named) => {
-  const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(String(value).trim());
-  if (!m) {
-    throw new FunctionError(`NUMBER expects a number, got ${JSON.stringify(String(value))}`);
-  }
-  const symbols = named["locale"] !== undefined
-    ? Cldr.numberSymbols(String(named["locale"]))
-    : null;
-  if (named["locale"] !== undefined && !symbols) {
-    throw new CldrError(noNumberSymbolsMessage(String(named["locale"])));
-  }
-  const symbolSet = symbols
-    ? symbols["symbols"] as Record<string, string>
-    : { decimal: ".", group: ",", minusSign: "-" };
-  const decimal = symbolSet["decimal"];
-  const group = symbolSet["group"];
-  const width = symbols ? groupWidth(symbols) : 3;
-  const minGroupDigits = symbols
-    ? Number(symbols["minimum_grouping_digits"] ?? 1)
-    : 1;
-  let sign = m[1];
-  const int = m[2];
-  const frac = m[3] ?? "";
-  if (sign === "-" && symbols) sign = symbolSet["minusSign"];
-  let maxFrac = Math.max(digits(named["maximumFractionDigits"]) ?? 3, 0);
-  let minFrac = Math.max(digits(named["minimumFractionDigits"]) ?? 0, 0);
-  if (maxFrac < minFrac) maxFrac = minFrac;
-
-  // Round the magnitude half-up at maxFrac fraction digits: keep
-  // int+frac padded to exactly int.length + maxFrac digits, look at
-  // the first dropped digit. BigInt arithmetic — exact, no float
-  // artifacts (the reference's decimal-string math).
-  const all = int + frac.padEnd(maxFrac, "0");
-  const keep = int.length + maxFrac;
-  const dropped = all.length > keep ? Number(all[keep]) : NaN;
-  let scaled = BigInt(all.slice(0, keep).replace(/^0+(?=\d)/, "") || "0");
-  if (!Number.isNaN(dropped) && dropped >= 5) scaled += 1n;
-  const scale = 10n ** BigInt(maxFrac);
-  let fracStr = maxFrac > 0
-    ? (scaled % scale).toString().padStart(maxFrac, "0")
-    : "";
-  let intStr = (scaled / scale).toString();
-
-  fracStr = fracStr.replace(/0+$/, "");
-  if (fracStr.length < minFrac) fracStr = fracStr.padEnd(minFrac, "0");
-  const minInt = Math.max(digits(named["minimumIntegerDigits"]) ?? 1, 0);
-  intStr = intStr.padStart(minInt, "0");
-  if (String(named["useGrouping"] ?? "").toLowerCase() !== "false") {
-    if (intStr.length >= width + minGroupDigits) {
-      intStr = intStr.replace(
-        new RegExp(`(\\d)(?=(\\d{${width}})+$)`, "g"),
-        `$1${group}`,
-      );
-    }
-  }
-  return `${sign}${intStr}${fracStr === "" ? "" : `${decimal}${fracStr}`}`;
-};
-
-/** The decimal pattern's primary group size ("#,##0.###" → 3; no
- * separator → 0, never grouped). */
-function groupWidth(symbols: Record<string, unknown>): number {
-  const pattern = String(symbols["decimal_pattern"]);
-  const intPart = pattern.split(".")[0];
-  return intPart.split(",").pop()!.length;
-}
-
-function noNumberSymbolsMessage(locale: string): string {
-  return (
-    `no baked number symbols for locale ${JSON.stringify(locale)} ` +
-    `(package carries: ${Cldr.locales().join(", ")})`
-  );
-}
+/** NUMBER: the Fluent NUMBER builtin (rhoella/rhoella#441) — exact
+ * decimal-string math with the Intl.NumberFormat option subset Fluent
+ * carries: locale, minimumIntegerDigits, minimumFractionDigits,
+ * maximumFractionDigits, useGrouping (auto / always / min2 / never,
+ * plus the legacy "true"/"false"), signDisplay, notation (standard /
+ * scientific / engineering / compact), compactDisplay, style (decimal /
+ * percent / currency / unit) + currency / currencyDisplay / unit /
+ * unitDisplay, minimumSignificantDigits / maximumSignificantDigits and
+ * numberingSystem. Unknown option names are ignored; a bad value for a
+ * known option raises FunctionError (the NUMBER() fallback). An
+ * unknown locale raises CldrError; a currency or unit the package does
+ * not carry is a loud CldrError. The engine is fluentNumber in
+ * fluent_functions.ts (number_format.ts). */
+export const NUMBER: RhoellaFunction = (positional, named) => fluentNumber(String(positional), named);
 
 /** SPELLOUT: RBNF-backed number spelling over the sealed CLDR
  * package — `SPELLOUT($n, locale: "ja", ruleset: "spellout-cardinal")`.
@@ -257,9 +182,21 @@ export const LIST: RhoellaFunction = (value, named) => {
   });
 };
 
+/** DATETIME: the Fluent DATETIME builtin (rhoella/rhoella#441) over
+ * the sealed CLDR date patterns/skeletons and calendar symbols —
+ * `DATETIME("2026-12-30", dateStyle: "medium")` / `DATETIME($ts,
+ * year: "numeric", month: "long", day: "numeric")` /
+ * `DATETIME($ts, timeStyle: "short", timeZone: "UTC")`. ISO-8601 date
+ * or date-time input (an offset converts the instant to UTC);
+ * unsupported shapes raise FunctionError (the DATETIME() fallback); an
+ * unknown locale raises CldrError. The engine is fluentDatetime in
+ * fluent_functions.ts (date_format.ts). */
+export const DATETIME: RhoellaFunction = (positional, named) => fluentDatetime(String(positional), named);
+
 /** The default registry hash a Bundle starts with. */
 export const DEFAULT_FUNCTIONS: Record<string, RhoellaFunction> = {
   NUMBER,
+  DATETIME,
   SPELLOUT,
   ORDINAL,
   LIST,
