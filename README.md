@@ -191,6 +191,32 @@ itself ships no `.node` binary.
 | `win32-x64-msvc` | `rhoella-win32-x64-msvc` | win32 / x64 | `x86_64-pc-windows-msvc` | `windows-latest` |
 | `win32-arm64-msvc` | `rhoella-win32-arm64-msvc` | win32 / arm64 | `aarch64-pc-windows-msvc` | `windows-11-arm` |
 
+### Status — publishing the platform packages (owner action pending)
+
+The eight `rhoella-<platform>` package names are declared in
+`optionalDependencies` (version 0.3.77) but **are not on npm yet**, so
+`npm i rhoella` currently installs the pure TypeScript lane with the
+loud fallback warning. `release-napi.yml` publishes them through npm
+Trusted Publishing (OIDC, no token in the repository), and npm allows
+a trusted publisher only on a package that already exists — so each of
+the eight names needs one first publish with owner credentials plus the
+trust registration (`npm trust github rhoella-<platform> --repo
+rhoella/rhoella-ts --file release-napi.yml --allow-publish -y`). The
+exact runbook, including building the tarballs with
+`release-napi.yml -f dry_run=true` and the verification steps, is
+[`docs/npm-platform-packages.md`](docs/npm-platform-packages.md). Every
+release after that first publish is automated (see the releases
+paragraph below).
+
+**Enabling native today**, before the packages are on npm:
+
+    npm run build:napi                                   # builds napi/index.<platform>.node (repo layout, found automatically)
+    RHOELLA_NAPI_PATH=/path/to/rhoella.<platform>.node node yourapp.js   # or point at the built binary explicitly
+    # or install a local platform package built with scripts/build-platform-package.mjs
+
+`import { napiStatus } from "rhoella/node"` reports what the loader
+resolved (`{ available, platform, package, path, error }`).
+
 ### Loader and fallback
 
 `src/native.ts` (`loadNapiAddon()`) resolves the binding once, in order:
@@ -233,6 +259,9 @@ and publishes the eight platform packages via npm Trusted Publishing
 `release-napi.yml` as its trusted publisher on npmjs.com) — then
 `release.yml`, which checks the platform packages are on the registry
 (`scripts/check-platform-packages.mjs`) before publishing `rhoella`.
+The one-time first publish of the eight new package names (npm allows
+a trusted publisher only on an existing package) is an owner action:
+see [`docs/npm-platform-packages.md`](docs/npm-platform-packages.md).
 
 ## WebAssembly
 
