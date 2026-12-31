@@ -1893,3 +1893,19 @@ export function mf2FormatParts(
   if (options.errors !== undefined) options.errors.push(...evaluator.errors);
   return parts;
 }
+
+/** Parse and validate an MF2 message eagerly without evaluating it:
+ * raises Mf2SyntaxError (a malformed message) or Mf2DataModelError (an
+ * invalid one; `.type` is the specification's error name). The
+ * Intl.MessageFormat adapter's constructor check — not re-exported from
+ * the package entry. */
+export function validateMf2(source: string): void {
+  new Parser(source).parse();
+}
+
+/** The base message direction for a locale ("ltr" | "rtl"), derived the
+ * way the Default Bidi Strategy derives it. Exported for the
+ * Intl.MessageFormat adapter — not re-exported from the package entry. */
+export function mf2MessageDirection(locale: string): "ltr" | "rtl" {
+  return messageDirection(locale) === "rtl" ? "rtl" : "ltr";
+}

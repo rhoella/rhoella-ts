@@ -8,6 +8,7 @@ import path from "node:path";
 
 import { Bundle } from "rhoella";
 import { loadResource } from "rhoella/node";
+import { MessageFormat } from "rhoella/intl-messageformat";
 
 assert.strictEqual(typeof Bundle, "function");
 assert.strictEqual(typeof loadResource, "function");
@@ -22,4 +23,7 @@ assert.strictEqual(
   loadResource(file).format("farewell", { name: "World" }),
   "Goodbye, World.",
 );
-console.log("rhoella ESM smoke: import + Bundle addResource/format + loadResource OK");
+assert.strictEqual(typeof MessageFormat, "function");
+const mf = new MessageFormat("en", "Hello {$name}", { bidiIsolation: "none" });
+assert.strictEqual(mf.format({ name: "world" }), "Hello world");
+console.log("rhoella ESM smoke: import + Bundle addResource/format + loadResource + intl-messageformat OK");
