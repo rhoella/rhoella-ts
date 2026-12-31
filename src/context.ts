@@ -13,13 +13,25 @@
  */
 import type { Group } from "./rbnf.js";
 
+/** The compiled segmentation surface of a ruleset (rhoella/rhoella#442):
+ * the boundary offsets and the segments of a text. */
+export interface CompiledSegmentation {
+  boundaries(text: string): number[];
+  segments(text: string): string[];
+}
+
 export const Context = {
   /** Compiled RBNF rule groups, keyed `<locale>/<group>`. */
   groups: new Map<string, Group>(),
+
+  /** Compiled segmentation rulesets, keyed `<kind>/<locale>` (the
+   * empty locale part is the root chain). */
+  segmentation: new Map<string, CompiledSegmentation>(),
 
   /** Drop every compiled value: the data it was compiled from is gone,
    * so a surviving group would serve the previous source. */
   reset(): void {
     Context.groups.clear();
+    Context.segmentation.clear();
   },
 };

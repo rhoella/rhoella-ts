@@ -20,7 +20,12 @@ evaluator, the SPELLOUT/ORDINAL/LIST/NUMBER/DATETIME default registry
 notation, compactDisplay, signDisplay, style + currency/percent/unit,
 significant digits, numberingSystem — and DATETIME the Fluent date and
 time options over the sealed date patterns/skeletons and calendar
-symbols) and the engine API:
+symbols), the Unicode text segmentation surfaces (UAX #29 grapheme,
+word and sentence boundaries and UAX #14 line-break opportunities over
+the sealed CLDR segmentation rules and UCD property tables —
+`graphemeBoundaries`, `wordBoundaries`, `sentenceBoundaries`,
+`lineBreakOpportunities`, `segment`; boundaries are Unicode code point
+offsets) and the engine API:
 
     import {
       spellout, ordinal, list, pluralCategory, pluralRange, calendarSymbols,
@@ -40,6 +45,7 @@ symbols) and the engine API:
       bcp47Keyword, bcp47Keywords, subdivisionAlias, zoneAlias,
       personNames, personNameOrder, personNamePattern,
       localeKeywords, segmentations, sentenceSuppressions, unitGender, unitGrammaticalPattern,
+      graphemeBoundaries, wordBoundaries, sentenceBoundaries, lineBreakOpportunities, segment,
       emojiDerivedAnnotation, emojiDerivedAnnotations,
       unitName, unitPattern, unitCompoundPattern, rbnfRulesets,
       currencyName, currencySymbol, currencyPattern, datePattern, dateSkeleton,
@@ -117,6 +123,10 @@ symbols) and the engine API:
     dateFieldName("day", "fr");             // jour
     relativeDate("day", -1, "fr");          // hier
     relativeTimePattern("day", 2, "fr", "past");  // il y a {0} jours
+    graphemeBoundaries("👨‍👩‍👧‍👦a");            // [0, 7, 8] — code point offsets
+    wordBoundaries("これはテストです", "ja");    // [0, 3, 6, 8] (the ja word rules)
+    lineBreakOpportunities("中文，标点。测试");  // [1, 3, 4, 6, 7, 8]
+    segment("Hello, world!", "word")[0];    // "Hello"
 
 The DATA is not bundled: it lives in the optional
 [rhoella-cldr](https://github.com/rhoella/rhoella-cldr) package. Attach

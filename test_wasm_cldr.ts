@@ -197,12 +197,18 @@ const sourceManifest = JSON.parse(fs.readFileSync(path.join(FIXTURES, "manifest.
 const directoryFamilies = Object.keys(CLDR_FAMILIES).filter(
   (name) => CLDR_FAMILIES[name]!.directory !== null,
 );
-const rootArtifacts = [
-  ...Object.keys(sourceManifest.artifacts).filter(
-    (p: string) => !p.includes("/") && p !== "delta.json",
-  ),
-  "collation/root.json",
-];
+// The subset carries the root artifacts the family table knows (every
+// root artifact the wasm CLDR surface serves) plus the UCA root; root
+// artifacts a later rhoella-cldr adds for surfaces the wasm build does
+// not expose yet (segmentation-rules.json, unicode-properties.json,
+// transforms.json, unit-conversion.json) are outside this subset.
+const declaredRoots = new Set<string>(["collation/root.json"]);
+for (const family of Object.values(CLDR_FAMILIES)) {
+  for (const root of family.roots ?? []) declaredRoots.add(root);
+}
+const rootArtifacts = Object.keys(sourceManifest.artifacts).filter((p: string) =>
+  declaredRoots.has(p),
+);
 const subsetDir = fs.mkdtempSync(path.join(os.tmpdir(), "rhoella-wasm-cldr-"));
 const built = buildCldrSubset({
   source: FIXTURES,

@@ -506,6 +506,14 @@
       "wasm": null
     },
     {
+      "id": "grapheme_boundaries",
+      "ruby": "grapheme_boundaries",
+      "rust": null,
+      "ts": null,
+      "python": null,
+      "wasm": null
+    },
+    {
       "id": "has_message",
       "ruby": null,
       "rust": null,
@@ -535,6 +543,14 @@
       "rust": "language_matching",
       "ts": "languageMatching",
       "python": "language_matching",
+      "wasm": null
+    },
+    {
+      "id": "line_break_opportunities",
+      "ruby": "line_break_opportunities",
+      "rust": null,
+      "ts": null,
+      "python": null,
       "wasm": null
     },
     {
@@ -1010,11 +1026,27 @@
       "wasm": null
     },
     {
+      "id": "segment",
+      "ruby": "segment",
+      "rust": null,
+      "ts": null,
+      "python": null,
+      "wasm": null
+    },
+    {
       "id": "segmentations",
       "ruby": "segmentations",
       "rust": "segmentations",
       "ts": "segmentations",
       "python": "segmentations",
+      "wasm": null
+    },
+    {
+      "id": "sentence_boundaries",
+      "ruby": "sentence_boundaries",
+      "rust": null,
+      "ts": null,
+      "python": null,
       "wasm": null
     },
     {
@@ -1335,6 +1367,14 @@
       "rust": "windows_zones",
       "ts": "windowsZones",
       "python": "windows_zones",
+      "wasm": null
+    },
+    {
+      "id": "word_boundaries",
+      "ruby": "word_boundaries",
+      "rust": null,
+      "ts": null,
+      "python": null,
       "wasm": null
     },
     {

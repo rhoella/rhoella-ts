@@ -206,6 +206,45 @@ messages plus each dropped entry's id and raw source, making the
 reference's silent drop introspectable); and the call-arguments
 `named`/`positional` introspection.
 
+## Unicode text segmentation (rhoella/rhoella#442)
+
+The segmentation surfaces evaluate the sealed CLDR 49.1 rule chains
+(`segmentation-rules.json`) over the sealed UCD 18.0.0 property tables
+(`unicode-properties.json`; `docs/segmentation.md` is the full
+contract). Every leg exports the same five surfaces and replays the
+281-case oracle (`tools/segmentation_oracle.rb`) byte-identically:
+
+| Surface | Reference shape | Notes |
+|---|---|---|
+| `grapheme_boundaries(text, locale: nil)` | Array of code point offsets | UAX #29 extended grapheme clusters; the list always starts with 0 and ends with the text length; `[0]` for the empty text |
+| `word_boundaries(text, locale: nil)` | Array of code point offsets | UAX #29 default word boundaries; includes the non-word segments (whitespace, punctuation); no word-likeness classification |
+| `sentence_boundaries(text, locale: nil)` | Array of code point offsets | UAX #29 default sentence boundaries; the CLDR abbreviation suppressions (`sentence_suppressions`) are a separate vocabulary the caller applies |
+| `line_break_opportunities(text, locale: nil)` | Array of code point offsets | UAX #14 break opportunities: no 0 (LB2 never breaks at the start), ends with the text length (LB3); mandatory breaks included; `[]` for the empty text |
+| `segment(text, kind, locale: nil)` | Array of String | the substrings between consecutive boundary offsets; kind `:grapheme` / `:word` / `:sentence` / `:line` (strings and the aliases `graphemes`, `words`, `sentences`, `lines`, `grapheme_cluster(s)` accepted); unknown kind → `ArgumentError` |
+
+Offsets are **Unicode code point (scalar value) indices** — the Ruby and
+Python character index, so an astral character counts as one. `locale:`
+selects a baked CLDR override section (el, en-US-POSIX, ja, zh,
+zh-Hant) through the subtag ladder; `nil` or a locale with no override
+evaluates the root chain. The rules run in numeric id order (decimal
+numbers: 8 < 8.1 < 15.3 < 15.11); the ignore rule `(?<X>[^SEP]) (IGN)*
+→ ${X}` collapses attached ignore characters into their base character
+for the later rules (UAX #29 §6.2 / UAX #14 LB9); the remap rule `(
+$CM | $ZWJ ) → A` classifies unattached ignore characters as AL
+(LB10); variable references resolve to the locale's final definition
+(textual inheritance; a self-reference resolves to the previous
+definition; an undefined variable is the empty set — CLDR 49.1's ja
+word rules reference an undefined `$FE`).
+
+The three documented differences against the UCD 18.0.0 default
+break tests (the engine follows the baked CLDR rules; see
+`docs/segmentation.md`): the UCD 18.0 GB9c revision vs CLDR 49.1 rule
+9.3; UAX #14's LB12a test-rule text without BA vs CLDR's `[^SP BA HY HH]
+× GL`; and the baked Line_Break table's missing `@missing` defaults for
+unassigned code points (a rhoella-cldr bake gap, U+1FFFD). The ICU
+differential (`tools/segmentation_gate.rb`) differs only where ICU's
+dictionary break engines segment CJK/Thai/Lao/Khmer/Myanmar words.
+
 ## How a runtime consumes the suite
 
 1. Vendor this repository's content as the `testsuite/` directory at
