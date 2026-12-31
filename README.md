@@ -25,7 +25,11 @@ word and sentence boundaries and UAX #14 line-break opportunities over
 the sealed CLDR segmentation rules and UCD property tables —
 `graphemeBoundaries`, `wordBoundaries`, `sentenceBoundaries`,
 `lineBreakOpportunities`, `segment`; boundaries are Unicode code point
-offsets) and the engine API:
+offsets), the CLDR transforms (rule-driven transliteration over the
+sealed transform rules — `transforms`, `transformLookup`,
+`transliterate`) and unit conversion over the sealed conversion tables
+and locale preferences (`convertUnit`, `convertUnitToParts`,
+`convertUnitToPreferred`, `unitQuantity`) and the engine API:
 
     import {
       spellout, ordinal, list, pluralCategory, pluralRange, calendarSymbols,
@@ -46,6 +50,8 @@ offsets) and the engine API:
       personNames, personNameOrder, personNamePattern,
       localeKeywords, segmentations, sentenceSuppressions, unitGender, unitGrammaticalPattern,
       graphemeBoundaries, wordBoundaries, sentenceBoundaries, lineBreakOpportunities, segment,
+      transforms, transformLookup, transliterate,
+      convertUnit, convertUnitToParts, convertUnitToPreferred, unitQuantity,
       emojiDerivedAnnotation, emojiDerivedAnnotations,
       unitName, unitPattern, unitCompoundPattern, rbnfRulesets,
       currencyName, currencySymbol, currencyPattern, datePattern, dateSkeleton,
@@ -127,6 +133,13 @@ offsets) and the engine API:
     wordBoundaries("これはテストです", "ja");    // [0, 3, 6, 8] (the ja word rules)
     lineBreakOpportunities("中文，标点。测试");  // [1, 3, 4, 6, 7, 8]
     segment("Hello, world!", "word")[0];    // "Hello"
+    transliterate("Привет мир", "Cyrillic-Latin");  // Privet mir
+    transformLookup("Latin-Cyrillic");      // { transform: "Cyrillic-Latin", direction: "backward", supported: true }
+    convertUnit("1", "acre", "square-meter");       // 4046.8564224
+    convertUnitToParts("1.88", "meter", "foot-and-inch");
+                                            // [{ unit: "foot", value: "6" }, { unit: "inch", value: "2.01574803149606" }]
+    convertUnitToPreferred("5", "kilometer", { locale: "en-US" }).unit;  // mile
+    unitQuantity("kilometer-per-hour");     // speed
 
 The DATA is not bundled: it lives in the optional
 [rhoella-cldr](https://github.com/rhoella/rhoella-cldr) package. Attach

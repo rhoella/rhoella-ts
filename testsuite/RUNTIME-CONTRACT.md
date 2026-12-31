@@ -236,14 +236,35 @@ $CM | $ZWJ ) → A` classifies unattached ignore characters as AL
 definition; an undefined variable is the empty set — CLDR 49.1's ja
 word rules reference an undefined `$FE`).
 
-The three documented differences against the UCD 18.0.0 default
-break tests (the engine follows the baked CLDR rules; see
+The two documented differences against the UCD 18.0.0 default break
+tests (the engine follows the baked CLDR rules; see
 `docs/segmentation.md`): the UCD 18.0 GB9c revision vs CLDR 49.1 rule
-9.3; UAX #14's LB12a test-rule text without BA vs CLDR's `[^SP BA HY HH]
-× GL`; and the baked Line_Break table's missing `@missing` defaults for
-unassigned code points (a rhoella-cldr bake gap, U+1FFFD). The ICU
-differential (`tools/segmentation_gate.rb`) differs only where ICU's
-dictionary break engines segment CJK/Thai/Lao/Khmer/Myanmar words.
+9.3; and UAX #14's LB12a test-rule text without BA vs CLDR's `[^SP BA
+HY HH] × GL`. (The Line_Break `@missing` default gap — U+1FFFD — was
+fixed by rhoella-cldr 0.2.52.) The ICU differential
+(`tools/segmentation_gate.rb`) differs only where ICU's dictionary break
+engines segment CJK/Thai/Lao/Khmer/Myanmar words.
+
+## CLDR transforms and unit conversion (rhoella/rhoella#445)
+
+The transliteration and unit-conversion surfaces evaluate the sealed
+CLDR 49 data (`transforms.json` + `unicode-properties.json`,
+`unit-conversion.json` + the existing `unit-preferences.json`). Every
+leg exports the same surfaces and replays the oracles byte-identically:
+the transforms oracle (`tools/transforms_oracle.rb`: 119 cases, 19
+lookups, the 265-id supported list, 4 error cases) and the unit
+conversion oracle (`tools/unit_conversion_oracle.rb`: 600 cases, 11
+error cases).
+
+| Surface | Reference shape | Notes |
+|---|---|---|
+| `transforms` | Array of Records | the 380 baked transforms sorted by id: id, aliases, backward_aliases, source, target, direction, visibility, variant, draft, supported |
+| `transform_lookup(id)` | Record or nil | `{ "transform", "direction", "supported" }` through the alias index (CLDR ids, BCP 47 aliases, backward aliases, script short names, case-insensitive, the predefined operations); nil for an unknown id |
+| `transliterate(text, id)` | String | the rule engine; `Transforms::UnknownTransformError` for an unknown id, `Transforms::UnsupportedTransformError` for an unsupported transform (the `supported` flag names the compiled scope; `Title` is not implemented) |
+| `convert_unit(value, from:, to:)` | String | a plain decimal: exact rational arithmetic rounded half-up to 15 significant digits (12 for the Beaufort scale); `UnitConversion::UnknownUnitError` / `IncompatibleUnitsError`, `ArgumentError` for a mixed id or a non-numeric value |
+| `convert_unit_to_parts(value, from:, to:)` | Array of `{ "unit", "value" }` | mixed-unit chain (a mixed unit id or an Array of ids); each part but the last is the truncated count, the sign applies to each part |
+| `convert_unit_to_preferred(value, from:, locale:, usage:)` | `{ "unit", "parts" }` | the TR35 unit-preference selection (usage alias, usage truncation, `geq` thresholds compared in base units against the absolute value, a mixed candidate decomposed); the base unit when the locale or quantity has no preference list |
+| `unit_quantity(unit)` | String or nil | the unit's CLDR quantity (category) |
 
 ## How a runtime consumes the suite
 

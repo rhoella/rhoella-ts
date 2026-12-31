@@ -3262,6 +3262,40 @@ export {
 } from "./segmentation.js";
 export type { SegmentationRulesArtifact, UnicodePropertiesArtifact } from "./segmentation.js";
 
+/** CLDR unit conversion (rhoella/rhoella#445): convertUnit,
+ * convertUnitToParts, convertUnitToPreferred and unitQuantity over the
+ * sealed unit-conversion tables and the locale unit preferences
+ * (unit_conversion.ts — the port of the Ruby reference). */
+export {
+  convertUnit,
+  convertUnitToParts,
+  convertUnitToPreferred,
+  unitQuantity,
+  UnitConversionError,
+  UnknownUnitError,
+  IncompatibleUnitsError,
+} from "./unit_conversion.js";
+export type {
+  UnitValue,
+  UnitPart,
+  PreferredUnit,
+  PreferredUnitOptions,
+} from "./unit_conversion.js";
+
+/** CLDR transforms (rhoella/rhoella#445): the transform catalogue
+ * (transforms), the alias resolution (transformLookup) and the rule
+ * engine (transliterate) over the sealed transform rules and Unicode
+ * property tables (transforms.ts — the port of the Ruby reference). */
+export {
+  transforms,
+  transformLookup,
+  transliterate,
+  TransformsError,
+  UnknownTransformError,
+  UnsupportedTransformError,
+} from "./transforms.js";
+export type { TransformInfo, TransformLookupResult } from "./transforms.js";
+
 /** The punctuation profile for a locale (rhoella#90): the construct-typed
  * l10n config — marks, terminator placement, nesting by content,
  * boundary-class spacing. `variant` selects one of the locale's

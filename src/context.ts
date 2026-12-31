@@ -28,10 +28,24 @@ export const Context = {
    * empty locale part is the root chain). */
   segmentation: new Map<string, CompiledSegmentation>(),
 
+  /** Unit-conversion memos (rhoella/rhoella#445): the evaluated factor
+   * expressions, the sorted prefixes, the per-base dimension vectors
+   * and the quantity / base-unit indexes — derived from
+   * unit-conversion.json and dropped with the data. */
+  unitConversion: new Map<string, unknown>(),
+
+  /** Compiled CLDR transforms (rhoella/rhoella#445): the compiled rule
+   * sets per `<transform>/<direction>`, the record index, the
+   * case-insensitive alias table, the composed Unicode property
+   * resolver and the kana composition maps. */
+  transforms: new Map<string, unknown>(),
+
   /** Drop every compiled value: the data it was compiled from is gone,
    * so a surviving group would serve the previous source. */
   reset(): void {
     Context.groups.clear();
     Context.segmentation.clear();
+    Context.unitConversion.clear();
+    Context.transforms.clear();
   },
 };
