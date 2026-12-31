@@ -15,8 +15,12 @@ and API-accessor suites.
 
 rhoella carries the CLDR code — the sealed-package loader (lazy,
 checksum-verified against the manifest sha256 seals), the RBNF
-evaluator, the SPELLOUT/ORDINAL/LIST/NUMBER default registry and the
-engine API:
+evaluator, the SPELLOUT/ORDINAL/LIST/NUMBER/DATETIME default registry
+(NUMBER carries the Intl.NumberFormat option subset Fluent specifies —
+notation, compactDisplay, signDisplay, style + currency/percent/unit,
+significant digits, numberingSystem — and DATETIME the Fluent date and
+time options over the sealed date patterns/skeletons and calendar
+symbols) and the engine API:
 
     import {
       spellout, ordinal, list, pluralCategory, pluralRange, calendarSymbols,

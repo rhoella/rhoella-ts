@@ -317,7 +317,7 @@ checks += 1;
 // options (the reference's Functions::DEFAULT).
 // ---------------------------------------------------------------------------
 assert.deepStrictEqual(Object.keys(DEFAULT_FUNCTIONS).sort(),
-  ["LIST", "NUMBER", "ORDINAL", "SPELLOUT"]);
+  ["DATETIME", "LIST", "NUMBER", "ORDINAL", "SPELLOUT"]);
 checks += 1;
 
 const bundle = new Bundle();
