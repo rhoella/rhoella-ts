@@ -14,15 +14,17 @@
  * the UnicodeSet expressions, the matcher (before context matched right
  * to left, key and after context left to right, possessive
  * repetitions, the aether U+FFFF at the text boundaries) and the
- * predefined operations (NFC/NFD/NFKC/NFKD/Lower/Upper/Null/Remove and
- * the half/fullwidth transforms).
+ * predefined operations (NFC/NFD/NFKC/NFKD/Lower/Upper/Title/Null/Remove
+ * and the half/fullwidth transforms).
  *
  * Public surfaces: `transforms()` (the catalogue with a `supported`
  * flag), `transformLookup(id)` (alias resolution), `transliterate(text,
  * id)`. Errors: UnknownTransformError for an id no alias names,
  * UnsupportedTransformError for a known transform outside the scope
- * (`Title`, UnicodeSet string elements, chains to transforms the
- * package lacks).
+ * (chains to transforms the package lacks). 285 of the 380 baked
+ * transforms are supported; `Any-Title` (`Title`), the UnicodeSet
+ * string elements (`{abc}`), `\xHH` escapes, quoted backslashes and
+ * the width special-inverse pair are implemented (rhoella#470).
  *
  * Compiled rule sets live in the Context layer (`Context.transforms`),
  * dropped with the data they were compiled from.
@@ -108,6 +110,8 @@ const SPECIAL_INVERSE: Partial<Record<PredefOp, PredefOp>> = {
   upper: "lower",
   null: "null",
   title: "lower",
+  fullwidth_halfwidth: "halfwidth_fullwidth",
+  halfwidth_fullwidth: "fullwidth_halfwidth",
 };
 
 // ---- artifact shapes -------------------------------------------------------
@@ -166,7 +170,7 @@ interface Lit {
 }
 interface CharSetEl {
   k: "charset";
-  set: ClassSet;
+  set: SetExpr;
 }
 interface GroupEl {
   k: "group";
@@ -260,6 +264,113 @@ function scanName(chars: string[], i: number): string | null {
 const hasOwn = (obj: object, key: string): boolean =>
   Object.prototype.hasOwnProperty.call(obj, key);
 
+// ---- the set expression (UnicodeSet ranges + string elements) -------------
+
+/** A compiled UnicodeSet expression: the code-point ranges (a
+ * ClassSet) plus the string elements (ICU's UnicodeSet string
+ * elements — `{abc}` in a rule set, a multi-code-point alternative).
+ * A set element matches one of the string elements (longest first) or
+ * one code point from the ranges. */
+class SetExpr {
+  readonly ranges: ClassSet;
+  readonly strings: ReadonlyArray<number[]>;
+
+  constructor(ranges: ClassSet, strings: number[][] = []) {
+    this.ranges = ranges;
+    const seen = new Set<string>();
+    const uniq: number[][] = [];
+    for (const s of strings) {
+      const key = s.join(",");
+      if (!seen.has(key)) {
+        seen.add(key);
+        uniq.push([...s]);
+      }
+    }
+    uniq.sort((a, b) => b.length - a.length);
+    this.strings = uniq;
+  }
+
+  static of(set: ClassSet): SetExpr {
+    return new SetExpr(set, []);
+  }
+
+  static point(cp: number): SetExpr {
+    return new SetExpr(new ClassSet([[cp, cp]]), []);
+  }
+
+  static empty(): SetExpr {
+    return new SetExpr(ClassSet.empty(), []);
+  }
+
+  private static same(a: number[], b: number[]): boolean {
+    return a.length === b.length && a.every((x, i) => x === b[i]);
+  }
+
+  union(other: SetExpr): SetExpr {
+    return new SetExpr(this.ranges.union(other.ranges), [...this.strings, ...other.strings]);
+  }
+
+  intersect(other: SetExpr): SetExpr {
+    return new SetExpr(
+      this.ranges.intersect(other.ranges),
+      this.strings.filter((s) => other.strings.some((t) => SetExpr.same(t, s))),
+    );
+  }
+
+  difference(other: SetExpr): SetExpr {
+    return new SetExpr(
+      this.ranges.difference(other.ranges),
+      this.strings.filter((s) => !other.strings.some((t) => SetExpr.same(t, s))),
+    );
+  }
+
+  complement(): SetExpr {
+    return new SetExpr(this.ranges.complement(), [...this.strings]);
+  }
+
+  member(cp: number): boolean {
+    return this.ranges.member(cp);
+  }
+
+  /** Match at pos, forward: the longest string element, else one code
+   * point from the ranges. Returns the new position or null. */
+  matchForward(cps: number[], pos: number): number | null {
+    for (const s of this.strings) {
+      const len = s.length;
+      if (pos + len <= cps.length) {
+        let ok = true;
+        for (let k = 0; k < len; k += 1) {
+          if (cps[pos + k] !== s[k]) {
+            ok = false;
+            break;
+          }
+        }
+        if (ok) return pos + len;
+      }
+    }
+    return pos < cps.length && this.ranges.member(cps[pos]) ? pos + 1 : null;
+  }
+
+  /** Match before pos, backward (the string's last code point is at
+   * pos - 1): the longest string element, else one code point. */
+  matchBackward(cps: number[], pos: number): number | null {
+    for (const s of this.strings) {
+      const len = s.length;
+      if (pos >= len) {
+        let ok = true;
+        for (let k = 0; k < len; k += 1) {
+          if (cps[pos - len + k] !== s[k]) {
+            ok = false;
+            break;
+          }
+        }
+        if (ok) return pos - len;
+      }
+    }
+    return pos > 0 && this.ranges.member(cps[pos - 1]) ? pos - 1 : null;
+  }
+}
+
 // ---- the element matchers --------------------------------------------------
 
 module Matcher {
@@ -284,8 +395,9 @@ module Matcher {
         }
         case "charset": {
           if (p < cps.length) {
-            if (!el.set.member(cps[p])) return null;
-            p += 1;
+            const npos = el.set.matchForward(cps, p);
+            if (npos === null) return null;
+            p = npos;
           } else if (!(ether && el.set.member(ETHER))) {
             return null;
           }
@@ -365,8 +477,9 @@ module Matcher {
         }
         case "charset": {
           if (p > 0) {
-            if (!el.set.member(cps[p - 1])) return null;
-            p -= 1;
+            const npos = el.set.matchBackward(cps, p);
+            if (npos === null) return null;
+            p = npos;
           } else if (!el.set.member(ETHER)) {
             return null;
           }
@@ -591,7 +704,7 @@ class InvokeStep implements Step {
   constructor(
     readonly target: [string, string] | null,
     readonly op: PredefOp | null,
-    readonly filter: ClassSet | null,
+    readonly filter: SetExpr | null,
   ) {}
 
   apply(cps: number[], start: number, limitIn: number): number {
@@ -628,7 +741,7 @@ class Compiled {
   constructor(
     readonly transform: string,
     readonly direction: string,
-    readonly filter: ClassSet | null,
+    readonly filter: SetExpr | null,
     readonly steps: Step[],
   ) {}
 
@@ -675,9 +788,11 @@ class Unsupported {
 /** Parses a UnicodeSet expression (`[ ... ]`) of a transform rule
  * against the sealed unicode-properties artifact: ranges, nesting,
  * `^` complement, `&` intersection, `-` difference, `[:name:]` /
- * `\p{...}` / `\P{...}` properties, `\uXXXX` escapes, `$` as the aether
- * U+FFFF and `$var` variable sets. `{...}` string elements are not
- * supported. Operates on a character array. */
+ * `\p{...}` / `\P{...}` properties, `\uXXXX` / `\x{...}` / `\xHH`
+ * escapes, `$` as the aether U+FFFF, `$var` variable sets and the
+ * `{abc}` string elements (a sequence matched as one alternative,
+ * longest first beside the single code points). Operates on a
+ * character array. */
 class SetReader {
   pos: number;
 
@@ -685,13 +800,13 @@ class SetReader {
     private chars: string[],
     pos: number,
     private props: Properties,
-    private varSet: ((name: string) => ClassSet | null) | null = null,
+    private varSet: ((name: string) => SetExpr | null) | null = null,
   ) {
     this.pos = pos;
   }
 
-  /** Parse `[ ... ]` at this.pos; returns [UnicodeSet, end_pos]. */
-  parseBracket(): [ClassSet, number] {
+  /** Parse `[ ... ]` at this.pos; returns [SetExpr, end_pos]. */
+  parseBracket(): [SetExpr, number] {
     if (this.chars[this.pos] !== "[") {
       throw new UnsupportedTransformError("expected [");
     }
@@ -712,7 +827,7 @@ class SetReader {
   }
 
   /** Parse `[:name:]` at this.pos; returns [set, end_pos]. */
-  private parsePosix(): [ClassSet, number] {
+  private parsePosix(): [SetExpr, number] {
     const save = this.pos;
     this.pos += 1;
     if (this.chars[this.pos] !== ":") {
@@ -730,7 +845,7 @@ class SetReader {
     while ((c = this.chars[this.pos]) !== undefined) {
       if (c === ":" && this.chars[this.pos + 1] === "]") {
         this.pos += 2;
-        return [this.props.property(name.trim(), negate), this.pos];
+        return [SetExpr.of(this.props.property(name.trim(), negate)), this.pos];
       }
       name += c;
       this.pos += 1;
@@ -740,7 +855,7 @@ class SetReader {
   }
 
   /** Parse `\p{...}` / `\P{...}` at this.pos; returns [set, end_pos]. */
-  parsePropertyEscape(): [ClassSet, number] {
+  parsePropertyEscape(): [SetExpr, number] {
     if (
       !(
         this.chars[this.pos] === "\\" &&
@@ -757,7 +872,7 @@ class SetReader {
     while ((c = this.chars[this.pos]) !== undefined) {
       if (c === "}") {
         this.pos += 1;
-        return [this.props.property(name.trim(), negate), this.pos];
+        return [SetExpr.of(this.props.property(name.trim(), negate)), this.pos];
       }
       name += c;
       this.pos += 1;
@@ -765,8 +880,13 @@ class SetReader {
     throw new UnsupportedTransformError("unterminated property escape");
   }
 
-  private parseContent(stop: string): ClassSet {
+  private parseContent(stop: string): SetExpr {
+    // Accumulate the plain union as raw ranges (a ClassSet normalize
+    // per item would be quadratic on the big Han sets); materialize a
+    // SetExpr only for the set operators. String elements (`{abc}`)
+    // collect beside the ranges.
     let ranges: [number, number][] = [];
+    let strings: number[][] = [];
     let pending: number | null = null;
     for (;;) {
       this.skipWs();
@@ -774,11 +894,12 @@ class SetReader {
       if (c === undefined || c === stop) break;
       if (c === "&") {
         this.pos += 1;
-        const rhs = this.parseChunk(stop);
-        ranges = new ClassSet(ranges).intersect(rhs).ranges.map((r) => [r[0], r[1]]);
+        const cur = new SetExpr(new ClassSet(ranges), strings).intersect(this.parseChunk(stop));
+        ranges = cur.ranges.ranges.map((r) => [r[0], r[1]]);
+        strings = cur.strings.map((x) => [...x]);
         pending = null;
       } else if (c === "-") {
-        if (pending === null && ranges.length === 0) {
+        if (pending === null && ranges.length === 0 && strings.length === 0) {
           ranges.push([0x2d, 0x2d]);
           this.pos += 1;
           continue;
@@ -802,19 +923,21 @@ class SetReader {
           ranges.push([0x2d, 0x2d]);
           continue;
         }
-        const rhs = this.parseChunk(stop);
-        ranges = new ClassSet(ranges).difference(rhs).ranges.map((r) => [r[0], r[1]]);
+        const cur = new SetExpr(new ClassSet(ranges), strings).difference(this.parseChunk(stop));
+        ranges = cur.ranges.ranges.map((r) => [r[0], r[1]]);
+        strings = cur.strings.map((x) => [...x]);
         pending = null;
       } else {
         const [set, single] = this.parseItem(stop);
-        for (const r of set.ranges) ranges.push([r[0], r[1]]);
+        for (const r of set.ranges.ranges) ranges.push([r[0], r[1]]);
+        for (const str of set.strings) strings.push([...str]);
         pending = single;
       }
     }
-    return new ClassSet(ranges);
+    return new SetExpr(new ClassSet(ranges), strings);
   }
 
-  private parseChunk(stop: string): ClassSet {
+  private parseChunk(stop: string): SetExpr {
     this.skipWs();
     if (this.pos >= this.chars.length || this.chars[this.pos] === stop) {
       throw new UnsupportedTransformError("missing set operand");
@@ -823,7 +946,7 @@ class SetReader {
     return set;
   }
 
-  private parseItem(_stop: string): [ClassSet, number | null] {
+  private parseItem(_stop: string): [SetExpr, number | null] {
     const c = this.chars[this.pos];
     if (c === "[") {
       const [set] = this.parseBracket();
@@ -835,7 +958,7 @@ class SetReader {
         return [set, null];
       }
       const cp = this.readEscape();
-      return [pointSet(cp), cp];
+      return [SetExpr.point(cp), cp];
     }
     if (c === "$") {
       if (nameStart(this.chars[this.pos + 1])) {
@@ -851,12 +974,10 @@ class SetReader {
         return [set, null];
       }
       this.pos += 1;
-      return [pointSet(ETHER), ETHER];
+      return [SetExpr.point(ETHER), ETHER];
     }
     if (c === "{") {
-      throw new UnsupportedTransformError(
-        "UnicodeSet string elements ({...}) are not supported",
-      );
+      return [this.parseStringElement(), null];
     }
     if (c === "]") {
       throw new UnsupportedTransformError("unexpected ] in UnicodeSet");
@@ -865,7 +986,35 @@ class SetReader {
     if (cp === null) {
       throw new UnsupportedTransformError(`unexpected ${JSON.stringify(c)} in UnicodeSet`);
     }
-    return [pointSet(cp), cp];
+    return [SetExpr.point(cp), cp];
+  }
+
+  /** A UnicodeSet string element at this.pos: `{...}` — a sequence of
+   * code points matched as one alternative (ICU's string elements,
+   * e.g. {\u0535\u054e}; escapes allowed). */
+  private parseStringElement(): SetExpr {
+    this.pos += 1;
+    const cps: number[] = [];
+    for (;;) {
+      const c = this.chars[this.pos];
+      if (c === undefined) {
+        throw new UnsupportedTransformError("unterminated string element");
+      }
+      if (c === "}") {
+        this.pos += 1;
+        break;
+      }
+      if (c === "\\") {
+        cps.push(this.readEscape());
+      } else {
+        cps.push(c.codePointAt(0) as number);
+        this.pos += 1;
+      }
+    }
+    if (cps.length === 0) {
+      throw new UnsupportedTransformError("empty string element");
+    }
+    return new SetExpr(ClassSet.empty(), [cps]);
   }
 
   /** True if a single-character item is next (else false). */
@@ -925,20 +1074,25 @@ class SetReader {
         return parseInt(hex, 16);
       }
       case "x": {
-        if (this.chars[this.pos + 2] !== "{") {
+        if (this.chars[this.pos + 2] === "{") {
+          let j = this.pos + 3;
+          let hex = "";
+          let ch: string | undefined;
+          while ((ch = this.chars[j]) !== undefined && ch !== "}") {
+            hex += ch;
+            j += 1;
+          }
+          if (!(this.chars[j] === "}" && /^[0-9A-Fa-f]{1,6}$/.test(hex))) {
+            throw new UnsupportedTransformError("bad \\x escape");
+          }
+          this.pos = j + 1;
+          return parseInt(hex, 16);
+        }
+        const hex = this.chars.slice(this.pos + 2, this.pos + 4).join("");
+        if (!/^[0-9A-Fa-f]{2}$/.test(hex)) {
           throw new UnsupportedTransformError("bad \\x escape");
         }
-        let j = this.pos + 3;
-        let hex = "";
-        let ch: string | undefined;
-        while ((ch = this.chars[j]) !== undefined && ch !== "}") {
-          hex += ch;
-          j += 1;
-        }
-        if (!(this.chars[j] === "}" && /^[0-9A-Fa-f]{1,6}$/.test(hex))) {
-          throw new UnsupportedTransformError("bad \\x escape");
-        }
-        this.pos = j + 1;
+        this.pos += 4;
         return parseInt(hex, 16);
       }
       case "c": {
@@ -967,10 +1121,6 @@ class SetReader {
   }
 }
 
-function pointSet(cp: number): ClassSet {
-  return new ClassSet([[cp, cp]]);
-}
-
 // ---- pattern half parser ---------------------------------------------------
 
 /** Parses one side of a conversion rule (or a variable definition's
@@ -978,7 +1128,7 @@ function pointSet(cp: number): ClassSet {
  * the `|` cursor, the `@` cursor offset and the anchors. */
 class HalfReader {
   defining: string | null = null;
-  private dotSetCache: ClassSet | null = null;
+  private dotSetCache: SetExpr | null = null;
 
   constructor(
     private props: Properties,
@@ -1127,15 +1277,15 @@ class HalfReader {
     return { elements, ante, post, cursor, cursorOffset, anchorStart, anchorEnd };
   }
 
-  private varSetProc(): ((name: string) => ClassSet | null) | null {
+  private varSetProc(): ((name: string) => SetExpr | null) | null {
     if (Object.keys(this.variables).length === 0) return null;
-    return (name: string): ClassSet | null => {
+    return (name: string): SetExpr | null => {
       if (!hasOwn(this.variables, name)) return null;
       return charSetOf(this.variables[name]);
     };
   }
 
-  private dotSet(): ClassSet {
+  private dotSet(): SetExpr {
     if (this.dotSetCache === null) {
       const reader = new SetReader(
         Array.from("[^[:Zp:][:Zl:]\\r\\n$]"),
@@ -1163,7 +1313,9 @@ class HalfReader {
         i = ni;
         continue;
       } else if (c === "[") {
-        const [, ni] = new SetReader(chars, i, this.props, null).parseBracket();
+        // A set in the scan may reference a variable: resolve it with
+        // the half's variable table so the bracket balances.
+        const [, ni] = new SetReader(chars, i, this.props, this.varSetProc()).parseBracket();
         i = ni;
         continue;
       } else if (c === "(") {
@@ -1215,20 +1367,24 @@ class HalfReader {
         return [parseInt(hex, 16), i + 10];
       }
       case "x": {
-        if (chars[i + 2] !== "{") {
+        if (chars[i + 2] === "{") {
+          let j = i + 3;
+          let hex = "";
+          let ch: string | undefined;
+          while ((ch = chars[j]) !== undefined && ch !== "}") {
+            hex += ch;
+            j += 1;
+          }
+          if (!(chars[j] === "}" && /^[0-9A-Fa-f]{1,6}$/.test(hex))) {
+            throw new UnsupportedTransformError("bad \\x escape");
+          }
+          return [parseInt(hex, 16), j + 1];
+        }
+        const hex = chars.slice(i + 2, i + 4).join("");
+        if (!/^[0-9A-Fa-f]{2}$/.test(hex)) {
           throw new UnsupportedTransformError("bad \\x escape");
         }
-        let j = i + 3;
-        let hex = "";
-        let ch: string | undefined;
-        while ((ch = chars[j]) !== undefined && ch !== "}") {
-          hex += ch;
-          j += 1;
-        }
-        if (!(chars[j] === "}" && /^[0-9A-Fa-f]{1,6}$/.test(hex))) {
-          throw new UnsupportedTransformError("bad \\x escape");
-        }
-        return [parseInt(hex, 16), j + 1];
+        return [parseInt(hex, 16), i + 4];
       }
       case "c": {
         const ch = chars[i + 2];
@@ -1278,12 +1434,12 @@ function definedPlaceholder(elements: Elem[]): boolean {
   return elements.some((el) => el.k === "varref");
 }
 
-function charSetOf(elements: Elem[]): ClassSet {
-  let acc = ClassSet.empty();
+function charSetOf(elements: Elem[]): SetExpr {
+  let acc = SetExpr.empty();
   for (const el of elements) {
     if (el.k === "lit") {
       if (el.cps.length === 1) {
-        acc = acc.union(new ClassSet([[el.cps[0], el.cps[0]]]));
+        acc = acc.union(SetExpr.point(el.cps[0]));
       } else {
         throw new UnsupportedTransformError(
           "a multi-character variable cannot be used inside a set",
@@ -1312,7 +1468,7 @@ type OpKind = "define" | "forward" | "backward" | "both";
  * and the global filter (ICU's TransliteratorParser for a
  * RuleBasedTransliterator). */
 class RuleCompiler {
-  filter: ClassSet | null = null;
+  filter: SetExpr | null = null;
   steps: Step[] = [];
   private direction: "forward" | "reverse";
   private stack: [string, string][];
@@ -1538,7 +1694,7 @@ class RuleCompiler {
     this.filter = set;
   }
 
-  private parseGlobalFilter(chars: string[]): [ClassSet, number] | null {
+  private parseGlobalFilter(chars: string[]): [SetExpr, number] | null {
     let i = 0;
     while (ws(chars[i])) i += 1;
     let withParens = 0;
@@ -1562,14 +1718,14 @@ class RuleCompiler {
    * null (no active part in this direction), or "not_single". */
   private parseSingleId(
     chars: string[],
-  ): { name: string; filter: ClassSet | null; inverse: boolean } | null | "not_single" {
+  ): { name: string; filter: SetExpr | null; inverse: boolean } | null | "not_single" {
     let i = 0;
     const n = chars.length;
     const skip = (): void => {
       while (ws(chars[i])) i += 1;
     };
     skip();
-    let f0: ClassSet | null = null;
+    let f0: SetExpr | null = null;
     if (chars[i] === "[") {
       const [s, ni] = new SetReader(chars, i, this.props, null).parseBracket();
       f0 = s;
@@ -1577,13 +1733,13 @@ class RuleCompiler {
       skip();
     }
     let sawParen = false;
-    let specsA: { name: string; filter: ClassSet | null } | null = null;
-    let specsB: { name: string; filter: ClassSet | null } | null = null;
+    let specsA: { name: string; filter: SetExpr | null } | null = null;
+    let specsB: { name: string; filter: SetExpr | null } | null = null;
     if (chars[i] === "(") {
       sawParen = true;
       i += 1;
       skip();
-      let f1: ClassSet | null = null;
+      let f1: SetExpr | null = null;
       if (chars[i] === "[") {
         const [s, ni] = new SetReader(chars, i, this.props, null).parseBracket();
         f1 = s;
@@ -1612,7 +1768,7 @@ class RuleCompiler {
         sawParen = true;
         i += 1;
         skip();
-        let f1: ClassSet | null = null;
+        let f1: SetExpr | null = null;
         if (chars[i] === "[") {
           const [s, ni] = new SetReader(chars, i, this.props, null).parseBracket();
           f1 = s;
@@ -1737,15 +1893,19 @@ function eachStatement(chars: string[], yieldFn: StmtHandler): void {
   let quote: string | null = null;
   while (i < n) {
     const c = chars[i];
-    if (c === "\\" && i + 1 < n) {
-      buf += c + chars[i + 1];
-      i += 2;
-      continue;
-    }
+    // Inside a quoted literal nothing is an escape (a quote is closed
+    // only by the next quote, and `''` toggles closed and open again)
+    // — so a backslash there is an ordinary character ('\' is the
+    // one-character string "\").
     if (quote !== null) {
       buf += c;
       if (c === quote) quote = null;
       i += 1;
+      continue;
+    }
+    if (c === "\\" && i + 1 < n) {
+      buf += c + chars[i + 1];
+      i += 2;
       continue;
     }
     if (c === "'" && depth === 0) {
@@ -1888,10 +2048,6 @@ function predefOp(name: string): PredefOp | null {
   return null;
 }
 
-function raiseUnsupported(op: PredefOp): never {
-  throw new UnsupportedTransformError(`the ${PREDEF_NAMES[op]} transform is not implemented`);
-}
-
 function swapId(name: string): string | null {
   const slash = name.indexOf("/");
   const base = slash >= 0 ? name.slice(0, slash) : name;
@@ -1947,7 +2103,7 @@ function supported(id: string, direction: string): boolean {
 
 function stepFor(
   name: string,
-  filter: ClassSet | null,
+  filter: SetExpr | null,
   opts: { inverse: boolean; stack: [string, string][] },
 ): InvokeStep {
   if (opts.inverse) {
@@ -1970,10 +2126,7 @@ function stepFor(
     return validatedStep(entry, filter, opts.stack);
   }
   const op = predefOp(name);
-  if (op !== null && op !== "title") return new InvokeStep(null, op, filter);
-  if (op === "title") {
-    throw new UnsupportedTransformError("the Title transform is not implemented");
-  }
+  if (op !== null) return new InvokeStep(null, op, filter);
   const entry = aliasLookup(name);
   if (entry === null) {
     throw new UnsupportedTransformError(`references ${name}, which is not in the package`);
@@ -1983,7 +2136,7 @@ function stepFor(
 
 function validatedStep(
   entry: AliasEntry,
-  filter: ClassSet | null,
+  filter: SetExpr | null,
   stack: [string, string][],
 ): InvokeStep {
   // force compilation now so an unsupported dependency marks this
@@ -1995,7 +2148,6 @@ function validatedStep(
 function applyFunction(name: string, cps: number[]): number[] {
   const op = predefOp(name);
   if (op !== null) {
-    if (op === "title") raiseUnsupported(op);
     const out = [...cps];
     applyPredef(op, out, 0, out.length);
     return out;
@@ -2076,7 +2228,139 @@ function fullwidthToHalfwidth(slice: number[]): number[] {
   return out;
 }
 
+// ---- Any-Title (ICU's TitlecaseTransliterator) -----------------------------
+
+// Ruby's String#capitalize uses the Unicode simple titlecase mapping
+// (UnicodeData field 14), which differs from JavaScript's full
+// toUpperCase for 181 code points: ß → Ss, the titlecase digraphs
+// (ǆ → ǅ), the Georgian Mtavruli capitals (→ Mkhedruli), the Greek
+// ypogegrammeni forms and the ligatures. The runs/literals below are
+// those code points, derived from the Ruby reference's capitalize over
+// U+0000..U+10FFFF (where it differs from String.fromCodePoint(cp)
+// .toUpperCase()).
+const TITLE_RUNS: ReadonlyArray<readonly [number, number, number]> = [
+  [0x10d0, 0x10fa, 0],
+  [0x10fd, 0x10ff, 0],
+  [0x1c90, 0x1cba, -3008],
+  [0x1cbd, 0x1cbf, -3008],
+  [0x1f80, 0x1f87, 8],
+  [0x1f88, 0x1f8f, 0],
+  [0x1f90, 0x1f97, 8],
+  [0x1f98, 0x1f9f, 0],
+  [0x1fa0, 0x1fa7, 8],
+  [0x1fa8, 0x1faf, 0],
+];
+const TITLE_ONE: ReadonlyArray<readonly [number, ReadonlyArray<number>]> = [
+  [0xdf, [0x53, 0x73]],
+  [0x1c4, [0x1c5]],
+  [0x1c5, [0x1c5]],
+  [0x1c6, [0x1c5]],
+  [0x1c7, [0x1c8]],
+  [0x1c8, [0x1c8]],
+  [0x1c9, [0x1c8]],
+  [0x1ca, [0x1cb]],
+  [0x1cb, [0x1cb]],
+  [0x1cc, [0x1cb]],
+  [0x1f1, [0x1f2]],
+  [0x1f2, [0x1f2]],
+  [0x1f3, [0x1f2]],
+  [0x587, [0x535, 0x582]],
+  [0x1fb2, [0x1fba, 0x345]],
+  [0x1fb3, [0x1fbc]],
+  [0x1fb4, [0x386, 0x345]],
+  [0x1fb7, [0x391, 0x342, 0x345]],
+  [0x1fbc, [0x1fbc]],
+  [0x1fc2, [0x1fca, 0x345]],
+  [0x1fc3, [0x1fcc]],
+  [0x1fc4, [0x389, 0x345]],
+  [0x1fc7, [0x397, 0x342, 0x345]],
+  [0x1fcc, [0x1fcc]],
+  [0x1ff2, [0x1ffa, 0x345]],
+  [0x1ff3, [0x1ffc]],
+  [0x1ff4, [0x38f, 0x345]],
+  [0x1ff7, [0x3a9, 0x342, 0x345]],
+  [0x1ffc, [0x1ffc]],
+  [0xfb00, [0x46, 0x66]],
+  [0xfb01, [0x46, 0x69]],
+  [0xfb02, [0x46, 0x6c]],
+  [0xfb03, [0x46, 0x66, 0x69]],
+  [0xfb04, [0x46, 0x66, 0x6c]],
+  [0xfb05, [0x53, 0x74]],
+  [0xfb06, [0x53, 0x74]],
+  [0xfb13, [0x544, 0x576]],
+  [0xfb14, [0x544, 0x565]],
+  [0xfb15, [0x544, 0x56b]],
+  [0xfb16, [0x54e, 0x576]],
+  [0xfb17, [0x544, 0x56d]],
+];
+
+let titleExceptionMap: Map<number, number[]> | null = null;
+
+/** One code point's full case mapping (titlecase through the simple
+ * titlecase mapping, lowercase through toLowerCase — the Ruby
+ * reference's String#capitalize / String#downcase of the single
+ * character). */
+function caseMapOne(cp: number, mode: "title" | "lower"): number[] {
+  const ch = String.fromCodePoint(cp);
+  if (mode === "lower") return codePoints(ch.toLowerCase());
+  if (titleExceptionMap === null) {
+    titleExceptionMap = new Map();
+    for (const [lo, hi, delta] of TITLE_RUNS) {
+      for (let c = lo; c <= hi; c += 1) titleExceptionMap.set(c, [c + delta]);
+    }
+    for (const [c, out] of TITLE_ONE) titleExceptionMap.set(c, [...out]);
+  }
+  const ex = titleExceptionMap.get(cp);
+  if (ex !== undefined) return [...ex];
+  return codePoints(ch.toUpperCase());
+}
+
+/** Any-Title: the first cased character of each word is titlecased and
+ * the rest of the word lowercased; a word starts at the start of the
+ * run or after an uncased, non-case-ignorable character (case-ignorable
+ * characters are copied unchanged and keep the mode); the preceding
+ * context of the run decides the starting mode (`cased case-ignorable*`
+ * → lowercase mode). */
+function titlecaseCps(cps: number[], start: number, limit: number): number[] {
+  const props = unicodeProperties();
+  const cased = props.property("Cased", false);
+  const ignorable = props.property("Case_Ignorable", false);
+
+  let doTitle = true;
+  let i = start - 1;
+  while (i >= 0) {
+    const cp = cps[i];
+    if (cased.member(cp)) {
+      doTitle = false;
+      break;
+    } else if (!ignorable.member(cp)) {
+      break;
+    }
+    i -= 1;
+  }
+
+  const out: number[] = [];
+  let k = start;
+  while (k < limit) {
+    const cp = cps[k];
+    k += 1;
+    const isCased = cased.member(cp);
+    if (!isCased && ignorable.member(cp)) {
+      out.push(cp);
+      continue;
+    }
+    out.push(...caseMapOne(cp, doTitle ? "title" : "lower"));
+    doTitle = !isCased;
+  }
+  return out;
+}
+
 function applyPredef(op: PredefOp, cps: number[], start: number, limit: number): number {
+  if (op === "title") {
+    const out = titlecaseCps(cps, start, limit);
+    cps.splice(start, limit - start, ...out);
+    return start + out.length;
+  }
   const slice = cps.slice(start, limit);
   let out: number[];
   if (op === "null") return start + slice.length;
@@ -2135,7 +2419,7 @@ export function transformLookup(id: string): TransformLookupResult | null {
   if (key === "") return null;
   const op = predefOp(key);
   if (op !== null) {
-    return { transform: PREDEF_NAMES[op], direction: "forward", supported: op !== "title" };
+    return { transform: PREDEF_NAMES[op], direction: "forward", supported: true };
   }
   const entry = aliasLookup(key);
   if (entry === null) return null;
@@ -2154,7 +2438,6 @@ export function transliterate(text: string, id: string): string {
   const key = String(id).trim();
   const op = predefOp(key);
   if (op !== null) {
-    if (op === "title") raiseUnsupported(op);
     const cps = codePoints(String(text));
     applyPredef(op, cps, 0, cps.length);
     return fromCodePoints(cps);

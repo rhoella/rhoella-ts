@@ -3,8 +3,8 @@
  * transforms, transformLookup and transliterate — replayed against the
  * oracle generated from the Ruby reference (tools/transforms_oracle.rb
  * → fixtures/transforms-oracle.json over the sealed CLDR 49 transform
- * rules and the UCD 18.0.0 property tables): the 119 transliterate
- * cases, the 19 lookups, the 265-id supported list and the 4 error
+ * rules and the UCD 18.0.0 property tables): the 137 transliterate
+ * cases, the 20 lookups, the 285-id supported list and the 4 error
  * cases; every other catalogue id marked unsupported raises
  * UnsupportedTransformError too. Plus the hand-checked contract cases:
  * the catalogue shape and order, the predefined operations, the error
@@ -64,9 +64,9 @@ const oracle = JSON.parse(
 
 assert.equal(oracle.cldr_release, "49.1.0");
 assert.equal(oracle.unicode_version, "18.0.0");
-assert.equal(oracle.cases.length, 119);
-assert.equal(oracle.lookups.length, 19);
-assert.equal(oracle.supported.length, 265);
+assert.equal(oracle.cases.length, 137);
+assert.equal(oracle.lookups.length, 20);
+assert.equal(oracle.supported.length, 285);
 assert.equal(oracle.errors.length, 4);
 
 attach();
@@ -174,7 +174,12 @@ assert.deepStrictEqual(transformLookup("Any-Upper"), {
 assert.deepStrictEqual(transformLookup("Title"), {
   transform: "Title",
   direction: "forward",
-  supported: false,
+  supported: true,
+});
+assert.deepStrictEqual(transformLookup("Any-Title"), {
+  transform: "Title",
+  direction: "forward",
+  supported: true,
 });
 assert.equal(transformLookup(""), null);
 assert.equal(transformLookup("No-Such-Transform"), null);
@@ -190,7 +195,34 @@ assert.equal(transliterate("ＡＢＣ", "Fullwidth-Halfwidth"), "ABC");
 assert.equal(transliterate("ABC", "Halfwidth-Fullwidth"), "ＡＢＣ");
 assert.equal(transliterate("ｶﾞ", "Halfwidth-Fullwidth"), "ガ");
 assert.equal(transliterate("ガ", "Fullwidth-Halfwidth"), "ｶﾞ");
-assert.throws(() => transliterate("abc", "Title"), UnsupportedTransformError);
+
+// Any-Title / Title (ICU TitlecaseTransliterator): the first cased
+// letter of each word titlecased, the rest lowercased; case-ignorable
+// characters keep the mode; full titlecase mappings (ǆ → ǅ).
+assert.equal(transliterate("hello world. can't stop", "Any-Title"), "Hello World. Can't Stop");
+assert.equal(transliterate("ǆungla", "Title"), "ǅungla");
+assert.equal(
+  transliterate("hello WORLD, it's a ß-test ǆungla", "Any-Title"),
+  "Hello World, It's A Ss-Test ǅungla",
+);
+assert.equal(transliterate("ijsselmeer en ijsland", "nl-t-d0-title"), "IJsselmeer En IJsland");
+assert.equal(transliterate("het IJsselmeer", "nl-t-d0-title"), "Het IJsselmeer");
+
+// UnicodeSet string elements ({abc}) in sets and keys.
+assert.equal(transliterate("ԵՎ", "Armenian-Latin/BGN"), "YEV");
+assert.equal(transliterate("Եվ", "Armenian-Latin/BGN"), "Yev");
+assert.equal(transliterate("Հայաստան", "Armenian-Latin/BGN"), "Hayastan");
+assert.equal(transliterate("ሁለቱም", "am-fonipa-t-am"), "hu.lə.tu.mɨ");
+assert.equal(transliterate("i", "cy-fonipa-t-cy"), "ˈiː");
+assert.equal(transliterate("zhōng guó", "und-pinyin-t-d0-npinyin"), "zhong1 guo2");
+
+// The CLDR rule escapes: \xHH, quoted backslashes, the width inverse,
+// Title chains.
+assert.equal(transliterate("ኢትዮጵያ", "Ethiopic-Latin/ES3842"), "ityopya");
+assert.equal(transliterate("፨ ፠ ፧", "Ethiopic-Latin/ES3842"), "# + ?");
+assert.equal(transliterate("ＴＥＳＴ ﹨ ﹩", "und-t-und-latn-d0-ascii"), "TEST \\ $");
+assert.equal(transliterate("φ ꞎ", "IPA-XSampa"), "p\\ K`");
+assert.equal(transliterate("zhong guo.", "Spacedhan-Han"), "ｚｈｏｎｇ　ｇｕｏ．");
 
 // Unknown id: UnknownTransformError naming the id.
 assert.throws(
@@ -214,5 +246,5 @@ assert.throws(() => transformLookup("Cyrillic-Latin"), /no CLDR data/i);
 attach();
 
 console.log(
-  "transforms: 119 cases + 19 lookups + 265 supported ids + 4 errors + contract checks passed",
+  "transforms: 137 cases + 20 lookups + 285 supported ids + 4 errors + contract checks passed",
 );
