@@ -3,7 +3,23 @@
 // as the native bindings.
 "use strict";
 const assert = require("node:assert/strict");
-const { WasmBundle, mf2_format, mf2_format_with, mf2_format_parts, set_cldr_manifest, add_cldr_artifact } = require("./pkg/rhoella_wasm.js");
+const {
+  WasmBundle,
+  mf2_format,
+  mf2_format_with,
+  mf2_format_parts,
+  set_cldr_manifest,
+  add_cldr_artifact,
+  plural_category,
+  plural_rules,
+  number_symbols,
+  number_format,
+  list,
+  number_patterns,
+  verify,
+  locales,
+  release,
+} = require("./pkg/rhoella_wasm.js");
 
 const bundle = new WasmBundle("en-US");
 bundle.add_resource(`
@@ -85,6 +101,15 @@ const cldrArtifacts = {
   "plural-rules.json": JSON.stringify({
     cardinal: { en: { one: "i = 1 and v = 0", other: "" } },
   }),
+  "list-patterns.json": JSON.stringify({
+    locales: {
+      en: {
+        types: {
+          standard: { "2": "{0} and {1}", start: "{0}, {1}", middle: "{0}, {1}", end: "{0}, and {1}" },
+        },
+      },
+    },
+  }),
   "number-symbols.json": JSON.stringify({
     locales: {
       en: {
@@ -113,6 +138,29 @@ pluralBundle.add_resource("n = { $count ->\n    [one] one item\n   *[other] many
 assert.equal(pluralBundle.format("n", null, { count: "1" }), "one item");
 assert.equal(pluralBundle.format("n", null, { count: "2" }), "many items");
 pluralBundle.free();
+
+// The CLDR locale surface over the text seam (rhoella/rhoella-ts#109):
+// the same attached package drives the exported CLDR functions.
+assert.equal(plural_category("1", "en", "cardinal"), "one");
+assert.equal(plural_category("1", "en"), "one");
+assert.equal(plural_category("2", "en", "cardinal"), "other");
+assert.deepEqual(plural_rules("en"), { one: "i = 1 and v = 0", other: "" });
+assert.equal(plural_rules("zz"), null);
+assert.deepEqual(number_symbols("en").symbols, { decimal: ".", group: ",", minusSign: "-" });
+assert.deepEqual(number_format("en"), {
+  locale: "en",
+  symbols: { decimal: ".", group: ",", minusSign: "-" },
+  minimum_grouping_digits: 1,
+  patterns: { decimal: "#,##0.###", percent: null, currency: null },
+  grouping: { primary: 3, secondary: null },
+});
+assert.equal(number_symbols("zz"), null);
+assert.equal(list(["a", "b"], "en"), "a and b");
+assert.equal(list(["a", "b", "c"], "en"), "a, b, and c");
+assert.equal(verify(), true);
+assert.equal(locales().length, 1);
+assert.equal(release(), "0.0-test");
+assert.throws(() => number_patterns("en"), /CldrError.*not in the package manifest/);
 
 // A tampered artifact is refused by the seal: the read fails and the
 // number function falls back to the engine's built-in defaults (not the

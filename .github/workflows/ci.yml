@@ -66,10 +66,13 @@ jobs:
         with:
           node-version: "24"
       - run: cargo install wasm-pack --locked
+      - run: npm install
       - name: Build the wasm crate
         run: wasm-pack build crates/wasm --target nodejs
       - name: The wasm smoke (Bundle parse/format over WebAssembly)
         run: node crates/wasm/test.cjs
+      - name: The wasm CLDR parity (the CLDR exports vs the pure-TS reader)
+        run: node --experimental-strip-types --import tsx test_wasm_cldr.ts
       - name: Build the wasm crate (web target — the npm package build)
         run: wasm-pack build crates/wasm --target web --out-dir pkg-web
       - name: The web-target smoke (init from bytes)

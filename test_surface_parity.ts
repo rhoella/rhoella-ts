@@ -3,9 +3,12 @@
  * testsuite/surfaces.json (rhoella-testsuite v0.1.20) records every
  * public surface and the name each leg exports it under. This test
  * diffs the TypeScript package's exported functions against the
- * matrix's `ts` column, and the wasm-bindgen exports of
- * crates/wasm/src/lib.rs against the `wasm` column — a surface added
- * to or removed from a leg without regenerating the matrix fails here.
+ * matrix's `ts` column (exactly), and the wasm-bindgen exports of
+ * crates/wasm/src/lib.rs against the `wasm` column — a surface removed
+ * from any leg without regenerating the matrix fails here. The wasm leg
+ * may add exports the snapshot predates (rhoella-ts#109 added the CLDR
+ * locale surface): each new export must name a surface id the matrix
+ * already carries, so the next regenerated matrix fills its wasm column.
  *
  *   node --experimental-strip-types --import tsx test_surface_parity.ts
  */
@@ -77,7 +80,17 @@ const expectedWasm = matrix.surfaces
   .map((row) => row.wasm)
   .filter((name): name is string => typeof name === "string")
   .sort();
-assert.deepStrictEqual(actualWasm, expectedWasm, "wasm surface differs from testsuite/surfaces.json");
+// The matrix is a snapshot (rhoella-testsuite v0.1.20). The wasm leg may
+// ADD exports the snapshot predates (rhoella-ts#109 added the CLDR
+// locale surface), but it may not drop an export the matrix records, and
+// every new export must name a surface the matrix already knows under
+// its canonical snake_case id — the regenerated matrix then fills that
+// row's wasm column.
+const missingWasm = expectedWasm.filter((name) => !actualWasm.includes(name));
+const extraWasm = actualWasm.filter((name) => !expectedWasm.includes(name));
+const unknownWasm = extraWasm.filter((name) => !ids.includes(name));
+assert.deepStrictEqual(missingWasm, [], `wasm exports dropped since testsuite/surfaces.json: ${JSON.stringify(missingWasm)}`);
+assert.deepStrictEqual(unknownWasm, [], `wasm exports not naming a testsuite/surfaces.json surface id: ${JSON.stringify(unknownWasm)}`);
 
 // The four main legs agree on a substantial common core.
 const shared = matrix.surfaces.filter(
@@ -87,5 +100,6 @@ assert.ok(shared >= 100, `shared four-leg surfaces: ${shared}`);
 
 console.log(
   `surface parity: ts ${actualTs.length} exports, wasm ${actualWasm.length} exports ` +
+    `(${expectedWasm.length} in the matrix, ${extraWasm.length} new surfaces the matrix predates) ` +
     `match testsuite/surfaces.json (${matrix.surfaces.length} surfaces, ${shared} shared by four legs)`,
 );
