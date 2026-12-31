@@ -11,7 +11,7 @@ The artifact is a **line-delimited JSON** request/response server over
 stdin/stdout: one JSON request per line, one JSON response per line
 (`{"ok":true,…}` or `{"ok":false,"error":"…"}`; a request's `id` is
 echoed back). It is thin over the same `rhoella` core crate the other
-legs pin (`=0.3.78`), so the outputs are the core's.
+legs pin (`=0.3.79`), so the outputs are the core's.
 
 ## Build and run
 

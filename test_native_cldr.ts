@@ -77,6 +77,42 @@ assert.equal(
   (addon.pluralCategory as (...a: unknown[]) => string)("1", "ru", "cardinal"),
   Rhoella.pluralCategory("1", "ru"),
 );
+
+// The #462 PluralRules laws on the native lane (core 0.3.79): unsigned
+// operands, full-locale tables, integer-valued range operands.
+for (const [n, loc, type, want] of [
+  ["-1", "en", "ordinal", "one"],
+  ["-2", "en", "ordinal", "two"],
+  ["-3", "en", "ordinal", "few"],
+  ["-3", "ar", "cardinal", "few"],
+  ["1.5", "pt-PT", "cardinal", "other"],
+  ["0.5", "pt", "cardinal", "one"],
+  ["1", "pt-PT", "cardinal", "one"],
+] as const) {
+  assert.equal(
+    (addon.pluralCategory as (...a: unknown[]) => string)(n, loc, type),
+    want,
+    `pluralCategory ${n} ${loc} ${type}`,
+  );
+  assert.equal(Rhoella.pluralCategory(n, loc, type), want, `pluralCategory host ${n} ${loc} ${type}`);
+}
+for (const [start, end, loc, want] of [
+  ["1", "1", "be", "one"],
+  ["1.5", "2.5", "be", "other"],
+  ["1.5", "2.5", "lt", "many"],
+  ["1", "2", "ru", "few"],
+  ["2", "5", "ru", "many"],
+  ["11", "21", "ru", "one"],
+  ["0", "1", "ar", "zero"],
+  ["2", "5", "ar", "few"],
+] as const) {
+  assert.equal(
+    (addon.cldrPluralRange as (...a: unknown[]) => string)(start, end, loc),
+    want,
+    `pluralRange ${start}..${end} ${loc}`,
+  );
+  assert.equal(Rhoella.pluralRange(start, end, loc), want, `pluralRange host ${start}..${end} ${loc}`);
+}
 assert.equal(
   (addon.list as (...a: unknown[]) => string)(JSON.stringify(["a", "b", "c"]), "en", "and", "standard"),
   Rhoella.list(["a", "b", "c"]),

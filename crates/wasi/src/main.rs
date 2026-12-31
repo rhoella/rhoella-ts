@@ -35,7 +35,7 @@ use rhoella::{Bundle, FluentError, Mf2BidiIsolation, Mf2Value};
 use serde_json::{json, Value};
 
 /// The rhoella core the crate pins (crates/wasi/Cargo.toml).
-const CORE_VERSION: &str = "0.3.78";
+const CORE_VERSION: &str = "0.3.79";
 
 const OPS: &str = "version, format, mf2_format, mf2_format_parts, segment, transliterate, convert_unit, unit_quantity, cldr_load, cldr_verify, cldr_release, cldr_locales, cldr_reset";
 
