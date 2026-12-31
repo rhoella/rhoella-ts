@@ -91,13 +91,15 @@ function serveDir(dir: string): Promise<{ url: string; close: () => Promise<void
     response.setHeader("content-type", "application/json");
     response.end(fs.readFileSync(file));
   });
-  // The test reuses one server across phases separated by seconds of
-  // oracle loops; Node's default 5 s keep-alive idle timeout would close
-  // the pooled socket in that gap, and the next fetch reuses it and dies
-  // with ECONNRESET (the fresh loader's manifest.json fetch). Keep idle
-  // sockets open longer than the client's own keep-alive (undici, 4 s)
-  // so the client drops them first; close() ends them explicitly.
-  server.keepAliveTimeout = 120000;
+  // The test reuses one server across phases separated by the long
+  // oracle loops (tens of seconds on a quiet host, many minutes on a
+  // loaded one); Node's default 5 s keep-alive idle timeout — and any
+  // finite value — can expire inside that gap, the server closes the
+  // pooled socket, and the next fetch (the restored loader's
+  // manifest.json) dies with ECONNRESET. Hold idle sockets open for an
+  // hour so the client drops them first; close() ends them explicitly.
+  server.keepAliveTimeout = 3_600_000;
+  server.headersTimeout = 3_600_001;
   return new Promise((resolvePromise) => {
     server.listen(0, "127.0.0.1", () => {
       const address = server.address() as AddressInfo;
