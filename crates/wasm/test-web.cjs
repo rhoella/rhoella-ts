@@ -27,6 +27,42 @@ const { pathToFileURL } = require("node:url");
   assert.equal(mod.mf2_format_with("hello {$place}", { place: "world" }, "en-US", "none").text, "hello world");
   assert.throws(() => mod.mf2_format("hello {", {}, "en-US"), /ParseError.*expected a literal or a variable/i);
 
+  // The CLDR locale surface over the text seam (rhoella/rhoella-ts#109):
+  // the manifest + artifact texts attached with set_cldr_manifest /
+  // add_cldr_artifact drive the exported CLDR functions.
+  const crypto = require("node:crypto");
+  const seal = (text) => crypto.createHash("sha256").update(text).digest("hex");
+  const pluralRules = JSON.stringify({ cardinal: { en: { one: "i = 1 and v = 0", other: "" } } });
+  const listPatterns = JSON.stringify({
+    locales: {
+      en: {
+        types: {
+          standard: { "2": "{0} and {1}", start: "{0}, {1}", middle: "{0}, {1}", end: "{0}, and {1}" },
+        },
+      },
+    },
+  });
+  mod.set_cldr_manifest(
+    JSON.stringify({
+      cldr_release: "0.0-test",
+      locales: ["en"],
+      artifacts: {
+        "plural-rules.json": { sha256: seal(pluralRules) },
+        "list-patterns.json": { sha256: seal(listPatterns) },
+      },
+    }),
+  );
+  mod.add_cldr_artifact("plural-rules.json", pluralRules);
+  mod.add_cldr_artifact("list-patterns.json", listPatterns);
+  assert.equal(mod.plural_category("1", "en"), "one");
+  assert.equal(mod.plural_category("2", "en"), "other");
+  assert.deepEqual(mod.plural_rules("en"), { one: "i = 1 and v = 0", other: "" });
+  assert.equal(mod.list(["a", "b", "c"], "en"), "a, b, and c");
+  assert.equal(mod.list(["a", "b"], "en"), "a and b");
+  assert.equal(mod.list(["a"], "en"), "a");
+  assert.equal(mod.verify(), true);
+  assert.throws(() => mod.display_name("de", "en"), /CldrError.*not in the package manifest/);
+
   console.log("test wasm (web): ok");
 })().catch((error) => {
   console.error(error);

@@ -150,11 +150,28 @@ The same Rust core also compiles to WebAssembly with wasm-bindgen for
 browsers and edge runtimes, shipped inside this package as the
 `rhoella/wasm` export (`crates/wasm` is the source; `prepack` builds it
 to `dist/wasm`): Fluent bundles (`WasmBundle`), MessageFormat 2
-(`mf2_format`) and the CLDR data seam (`set_cldr_manifest` /
+(`mf2_format`), the CLDR data seam (`set_cldr_manifest` /
 `add_cldr_artifact` — the sealed package from host strings,
-checksum-verified). See `crates/wasm/README.md`.
+checksum-verified) and the CLDR locale surface over it (rhoella-ts#109:
+`plural_category`, `list`, `display_name`, `number_format`,
+`date_pattern`, `unit_name`, `currency_symbol`, `collation_compare` and
+the rest of the `rhoella::cldr_data` functions — the full export list is
+in `crates/wasm/README.md`). `rhoella/wasm-cldr` is the verified browser
+loader beside it: it fetches only the artifacts the named locales and
+families need, WebCrypto-verifies each against the manifest seal, and
+registers it — lazy per locale; a mismatch throws `CldrSealError`.
+`scripts/build-cldr-subset.mjs` builds a small sealed locale subset (the
+manifest plus the selected artifacts) for a demo page.
 
-    import init, { WasmBundle, mf2_format } from "rhoella/wasm";
+    import init, * as wasm from "rhoella/wasm";
+    import { WasmCldrLoader } from "rhoella/wasm-cldr";
+    await init();
+    const loader = await WasmCldrLoader.create({ wasm, baseUrl: "/cldr/" });
+    await loader.load(["en-US", "ja"], ["plural", "list", "number"]);
+    wasm.plural_category("1", "en-US"); // "one"
 
     wasm-pack build crates/wasm --target web   # or --target nodejs
     node crates/wasm/test.cjs
+    node --experimental-strip-types --import tsx test_wasm_cldr.ts   # the CLDR parity oracle
+    node scripts/build-cldr-subset.mjs --source fixtures/cldr --out <dir> \
+      --locales en,ja --families units,display-names --roots plural-rules.json,list-patterns.json

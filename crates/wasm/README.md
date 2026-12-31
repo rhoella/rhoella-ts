@@ -2,12 +2,13 @@
 
 The rhoella localization engine compiled to WebAssembly with wasm-bindgen —
 the same Rust core the native binding calls, for browsers and edge runtimes:
-Fluent (FTL) bundles and the full MessageFormat 2 specification, plus the
-CLDR data seam.
+Fluent (FTL) bundles, the full MessageFormat 2 specification, and the CLDR
+locale surface over a host-supplied sealed package.
 
 It ships inside the `rhoella` npm package as the `rhoella/wasm` export
 (`dist/wasm/` in the tarball, built from `crates/wasm` in
-[rhoella/rhoella-ts](https://github.com/rhoella/rhoella-ts) during `prepack`).
+[rhoella/rhoella-ts](https://github.com/rhoella/rhoella-ts) during `prepack`),
+with the verified browser loader beside it as `rhoella/wasm-cldr`.
 
 ## Usage
 
@@ -22,6 +23,68 @@ bundle.format("hello", null, { name: "world" }); // "Hello, world!"
 
 mf2_format("hello {$place}", { place: "world" }, "en-US"); // "hello \u2068world\u2069"
 ```
+
+### The CLDR locale surface (rhoella/rhoella-ts#109)
+
+There is no filesystem in the browser: the sealed CLDR package arrives as
+text. `set_cldr_manifest(manifestText)` attaches the manifest, and
+`add_cldr_artifact(path, text)` registers each artifact's JSON by its
+manifest path. The core checksum-verifies every read against the manifest
+seal (a missing artifact is a `CldrError`; a tampered one a checksum
+mismatch). Over that package the wasm module exports the CLDR locale
+functions — the same `rhoella::cldr_data` functions the native bindings and
+the pure TypeScript reader carry:
+
+```js
+import init, * as wasm from "rhoella/wasm";
+import { WasmCldrLoader } from "rhoella/wasm-cldr";
+
+await init();
+const loader = await WasmCldrLoader.create({ wasm, baseUrl: "/cldr/" });
+await loader.load(["en-US", "ja"], ["plural", "list", "number", "display-names"]);
+
+wasm.plural_category("1", "en-US"); // "one"
+wasm.display_name("de", "ja"); // "ドイツ語"
+wasm.number_format("ja"); // the number config record (a plain JS object)
+```
+
+`rhoella/wasm-cldr` fetches ONLY the artifacts the named locales and families
+need — the root singletons a family reads (`plural-rules.json`,
+`list-patterns.json`, `number-symbols.json`, …) plus each locale's own
+artifact (`units/ja.json`, `display-names/ja.json`, …), resolved through the
+same subtag ladder the core uses — verifies each artifact's SHA-256 (and
+byte length) against the manifest seal with WebCrypto BEFORE handing it to
+`add_cldr_artifact`, and throws `CldrSealError` on a mismatch (the artifact
+never reaches the engine). Loading is lazy per locale: `loadLocale("ja",
+["units"])` fetches `units/ja.json` alone. No 87 MiB download.
+
+The families (`CLDR_FAMILIES`, `DEFAULT_FAMILIES = load()`'s default):
+`plural`, `plural-range`, `list`, `number`, `number-patterns`,
+`numbering-systems`, `compact-decimals`, `currency-supplemental`, `week`,
+`locale`, `language-matching`, `layout`, `measurement`, `day-period`,
+`unit-preferences`, `calendar-preferences`, `time-data`,
+`time-zone-metazones`, `subdivision-names`, `subdivision-containment`,
+`territory-containment`, `windows-zones`, `character-fallbacks`,
+`grammatical`, `bcp47`, `extensions`, and the per-locale directories
+`display-names`, `units`, `currencies`, `date-formats`, `date-fields`,
+`date-intervals`, `calendars`, `delimiters`, `rbnf`, `time-zones`,
+`person-names`, `annotations`, `annotations-derived`, `collation`.
+
+The wasm leg reads the JSON artifacts (the text seam): the full package's
+baked binaries (`collation/root.bin`, `units/en.bin`, …) are not consumed
+and a subset carries none. Build a small sealed subset for a demo page with
+`scripts/build-cldr-subset.mjs`:
+
+```sh
+node scripts/build-cldr-subset.mjs --source <sealed-package-dir> --out <dir> \
+  --locales en,de,fr,ja,en-US \
+  --families display-names,units,currencies,date-formats,date-fields,date-intervals,calendars,rbnf \
+  --roots plural-rules.json,plural-ranges.json,list-patterns.json,number-symbols.json,week-data.json,locale-aliases.json,likely-subtags.json,language-matching.json,layout.json
+```
+
+The subset's `manifest.json` lists only the included artifacts with their
+seals; `--check` compares a committed subset directory with what would be
+built.
 
 ## API
 
@@ -43,9 +106,98 @@ mf2_format("hello {$place}", { place: "world" }, "en-US"); // "hello \u2068world
   part per expression) plus the errors.
 - `set_cldr_manifest(manifestText)` and `add_cldr_artifact(path, text)` — the
   sealed CLDR package from host strings (there is no filesystem in the
-  browser). With the package attached, Fluent's numeric plural select and
-  MF2's `:number` format through the CLDR data; reads stay checksum-verified
-  against the manifest seal.
+  browser). With the package attached, Fluent's numeric plural select, MF2's
+  `:number` / `:spellout` / `:ordinal` and the CLDR surface below read
+  through the CLDR data; reads stay checksum-verified against the manifest
+  seal.
+
+### CLDR exports
+
+Optional arguments default to the TypeScript lane's defaults (locale
+`"en-US"`, form `"long"`, kind `"language"` / `"date"`, width `"long"`, …).
+Errors are thrown strings in the core's Display form (`"CldrError: …"`, the
+same convention as `mf2_format`'s `"ParseError: …"`). Object results are
+plain JS objects (`null` for a miss), `collation_sort_key` returns a
+`Uint8Array`, `collation_search` returns `[start, end]` (code-point offsets)
+or `null`.
+
+- **Plural** — `plural_category(number, locale?, pluralType?)` (the number is
+  text, `"1"` / `"1.5"`; `pluralType` `"cardinal"` or `"ordinal"`),
+  `plural_rules(locale, pluralType?)`, `plural_range(start, end, locale?)`.
+- **List** — `list(items, locale?, conj?, style?)` (`conj` `"and"` / `"or"` /
+  `"unit"`, `style` `"standard"` / `"short"` / `"narrow"`), `list_patterns()`.
+- **Display names** — `display_name(code, locale?, kind?)`, `code_pattern(kind,
+  locale?)`, `locale_display_pattern(locale?)`, `subdivision_names(locale?)`,
+  `subdivision_name(code, locale?)`.
+- **Number** — `number_symbols(locale)`, `number_format(locale)`,
+  `number_patterns(locale?)`, `number_symbols_for(locale,
+  numberingSystem?)`, `compact_decimal_formats(locale?)`,
+  `compact_decimal_pattern(locale, magnitude, count?, style?)`,
+  `currency_spacing(locale?)`, `numbering_system(code)`,
+  `numbering_systems()`, `default_numbering_system(locale?)`,
+  `other_numbering_systems(locale?)`.
+- **Dates** — `date_pattern(locale, kind?, format?)`, `date_skeleton(locale,
+  skeleton)`, `date_interval_patterns(locale, skeleton)`,
+  `date_interval_pattern(locale, skeleton, greatestDifference)`,
+  `interval_format_fallback(locale)`, `date_field_name(field, locale?)`,
+  `relative_date(field, offset, locale?)`, `relative_time_pattern(field,
+  count, locale?, direction?)`, `day_period_rules(locale?)`, `day_period(time,
+  locale?, type?)`, `calendar_symbols(locale)`, `calendar_symbols_in(locale,
+  calendar)`, `calendar_preference(locale?)`, `time_data(locale?)`,
+  `week_data(locale?)`, `delimiters(locale?)`.
+- **Time zones** — `time_zone_name(zone, locale?, width?, kind?)`,
+  `time_zone_exemplar_city(zone, locale?)`, `metazone_name(metazone, locale?,
+  width?, kind?)`, `time_zone_formats(locale?)`, `time_zone_metazone(zone)`.
+- **Units** — `unit_name(unit, locale?, form?)`, `unit_pattern(unit, count,
+  locale?, form?)`, `unit_compound_pattern(compound, count, locale?, form?)`,
+  `unit_sequence(items, locale?, form?)`, `duration_pattern(kind, locale?)`,
+  `coordinate_unit_name(locale?, form?)`, `coordinate_unit_pattern(direction,
+  locale?, form?)`, `unit_preferences(locale?)`, `unit_preference(category,
+  locale?, usage?)`, `unit_gender(unit, locale?, form?)`,
+  `unit_grammatical_pattern(unit, count, grammaticalCase, locale?, form?)`.
+- **Currency** — `currency_name(code, locale?)`, `currency_symbol(code,
+  locale?, form?)`, `currency_pattern(code, count, locale?)`,
+  `currency_fraction(code)`.
+- **Collation** — `collation_compare(a, b, locale?, options?)` (`-1` / `0` /
+  `1`), `collation_sort_key(input, locale?, options?)` (`Uint8Array`),
+  `collation_search(haystack, needle, locale?, options?)`, `collation_parent(
+  locale?)`. `options` is the runtime collation options object
+  `{ strength, caseFirst, caseLevel, numeric, ignorePunctuation }` (or the
+  core's snake_case JSON text). On the wasm leg the comparator reads
+  `collation/root.json` and the tailored JSON (`collation/<locale>.json`).
+- **Locale** — `canonical_locale(locale?)`, `parent_locale(locale?)`,
+  `maximize_locale(locale?)`, `minimize_locale(locale?, favor?)`,
+  `language_matching()`, `language_match_distance(desired, supported)`,
+  `locale_layout(locale?)`, `measurement_data(locale?)`,
+  `locale_keywords(locale?)`.
+- **RBNF** — `rbnf(locale)`, `rbnf_rulesets(locale)`, `spellout(number,
+  locale?, ruleset?)`, `ordinal(number, locale?, ruleset?)`,
+  `spellout_decimal(number, locale?, ruleset?)`, `ordinal_decimal(number,
+  locale?, ruleset?)`.
+- **Supplemental** — `territory_containment(code)`, `territory_contains(code)`,
+  `territory_containers(code)`, `windows_zone(windowsId, territory?)`,
+  `windows_zones()`, `windows_zone_name(ianaId)`, `subdivision_contains(code)`,
+  `subdivision_container(code)`, `subdivision_containment()`,
+  `character_fallback(code)`, `character_fallbacks()`, `grammatical_data()`,
+  `grammatical_features(locale?)`, `grammatical_derivations(locale?)`,
+  `person_list_gender(locale?)`, `emoji_annotation(emoji, locale?)`,
+  `emoji_annotations(locale?)`, `emoji_derived_annotation(emoji, locale?)`,
+  `emoji_derived_annotations(locale?)`, `bcp47_keywords()`,
+  `bcp47_keyword(key)`, `subdivision_alias(code)`, `zone_alias(zoneId)`,
+  `person_names(locale?)`, `person_name_order(locale?)`,
+  `person_name_pattern(locale?, order?, length?, usage?, formality?)`,
+  `segmentations(locale?)`, `sentence_suppressions(locale?)`,
+  `context_transforms(locale?)`, `context_transform(locale, usage, context)`,
+  `character_labels(locale?)`, `character_label(locale, key)`,
+  `character_label_pattern(locale, key)`, `typographic_names(locale?)`,
+  `typographic_name(locale, code)`, `exemplar_characters(locale?)`,
+  `rg_scope()`.
+- **Package** — `release()`, `locales()`, `verify()` (every artifact the
+  manifest lists must be registered and sealed).
+
+The punctuation profiles are not exported from wasm (their 124 KB of
+embedded profile JSON is not worth the binary size); they stay on the
+native and pure-TS lanes.
 
 ## License
 
