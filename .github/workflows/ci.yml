@@ -78,6 +78,40 @@ jobs:
       - name: The web-target smoke (init from bytes)
         run: node crates/wasm/test-web.cjs
 
+  # The WASI 0.3 component (rhoella/rhoella-ts#121): the rhoella Rust
+  # core built for wasm32-wasip3 — a server/edge artifact beside the
+  # browser wasm-bindgen build. Rust 1.100+ carries the target and emits
+  # the component directly; wasmtime v52.0.1 (sha256-pinned) runs it with
+  # a sealed CLDR subset built from fixtures/cldr preopened at /data, and
+  # scripts/wasi-smoke.mjs drives the line-delimited JSON protocol over
+  # stdin/stdout, asserting every response.
+  wasi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: wasm32-wasip3
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Build the WASI 0.3 component
+        run: cargo build --release --manifest-path crates/wasi/Cargo.toml --target wasm32-wasip3
+      - name: Install wasmtime v52.0.1 (sha256-pinned)
+        run: |
+          curl -fsSL -o wasmtime.tar.xz https://github.com/bytecodealliance/wasmtime/releases/download/v52.0.1/wasmtime-v52.0.1-x86_64-linux.tar.xz
+          echo "d9ba28a44c5eef07c6ca9290264433087895a601aef48ba7ea37d92922fdca9b  wasmtime.tar.xz" | sha256sum -c -
+          tar xf wasmtime.tar.xz
+          echo "$PWD/wasmtime-v52.0.1-x86_64-linux" >> "$GITHUB_PATH"
+      - name: The WASI smoke (line-delimited JSON over stdin/stdout)
+        run: node scripts/wasi-smoke.mjs crates/wasi/target/wasm32-wasip3/release/rhoella-wasi.wasm
+      - name: Upload the WASI component
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rhoella-wasi
+          path: crates/wasi/target/wasm32-wasip3/release/rhoella-wasi.wasm
+          if-no-files-found: error
+
   # The native addon distribution (rhoella-ts#108): build each platform
   # package natively on its own runner, pack it, and smoke the installed
   # tarballs — the main tarball alone must fall back LOUDLY to the pure
