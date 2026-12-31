@@ -52,16 +52,27 @@ assert.equal(mod.plural_category("2", "en"), "other");
 assert.deepEqual(mod.plural_rules("en"), { one: "i = 1 and v = 0", other: "" });
 assert.equal(mod.verify(), true);
 
-// A tampered artifact is refused loudly by the loader.
+// A tampered artifact is refused loudly by the loader: same length, wrong
+// bytes -> checksum mismatch; truncated -> size mismatch.
 const tampered = await WasmCldrLoader.create({
+  wasm: mod,
+  baseUrl: "https://example.test/cldr/",
+  manifest,
+  fetch: respond(pluralRules.replace("i = 1", "i = 2")),
+});
+await assert.rejects(
+  () => tampered.load(["en"], ["plural"]),
+  (error) => error instanceof CldrSealError && /checksum mismatch/.test(error.message),
+);
+const truncated = await WasmCldrLoader.create({
   wasm: mod,
   baseUrl: "https://example.test/cldr/",
   manifest,
   fetch: respond('{"cardinal":{"en":{"other":""}}}'),
 });
 await assert.rejects(
-  () => tampered.load(["en"], ["plural"]),
-  (error) => error instanceof CldrSealError && /checksum mismatch/.test(error.message),
+  () => truncated.load(["en"], ["plural"]),
+  (error) => error instanceof CldrSealError && /size mismatch/.test(error.message),
 );
 
 console.log("smoke wasm: OK");
