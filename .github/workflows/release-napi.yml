@@ -1,0 +1,164 @@
+name: release-napi
+
+# Publishes the eight native platform packages (rhoella-<platform> —
+# the optionalDependencies of the rhoella package, rhoella-ts#108) via
+# npm Trusted Publishing (OIDC; see release.yml). Every platform
+# package (rhoella-linux-x64-gnu, rhoella-linux-x64-musl,
+# rhoella-linux-arm64-gnu, rhoella-linux-arm64-musl,
+# rhoella-darwin-x64, rhoella-darwin-arm64, rhoella-win32-x64-msvc,
+# rhoella-win32-arm64-msvc) must have a trusted publisher registered on
+# npmjs.com for this repository (rhoella/rhoella-ts) and this workflow
+# filename (release-napi.yml); a newly created configuration must
+# complete its first publish within 2 days.
+#
+# Dispatch this workflow BEFORE release.yml for the same version: the
+# main package release verifies the platform packages are on the
+# registry. Versions are bumped by maintainers (package.json — then
+# `node scripts/sync-napi-version.mjs` syncs the platform manifests and
+# optionalDependencies; CI fails on drift).
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Package and publish with --dry-run (no registry writes)"
+        type: boolean
+        default: false
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  platforms:
+    name: platform ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x64-gnu
+            target: x86_64-unknown-linux-gnu
+            runner: ubuntu-latest
+            zig: false
+            native: true
+          - platform: linux-x64-musl
+            target: x86_64-unknown-linux-musl
+            runner: ubuntu-latest
+            zig: true
+            native: false
+          - platform: linux-arm64-gnu
+            target: aarch64-unknown-linux-gnu
+            runner: ubuntu-latest
+            zig: true
+            native: false
+          - platform: linux-arm64-musl
+            target: aarch64-unknown-linux-musl
+            runner: ubuntu-latest
+            zig: true
+            native: false
+          - platform: darwin-x64
+            target: x86_64-apple-darwin
+            runner: macos-15-intel
+            zig: false
+            native: true
+          - platform: darwin-arm64
+            target: aarch64-apple-darwin
+            runner: macos-15
+            zig: false
+            native: true
+          - platform: win32-x64-msvc
+            target: x86_64-pc-windows-msvc
+            runner: windows-latest
+            zig: false
+            native: true
+          - platform: win32-arm64-msvc
+            target: aarch64-pc-windows-msvc
+            runner: windows-11-arm
+            zig: false
+            native: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
+        if: matrix.zig
+        with:
+          version: "0.16.0"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+      - run: npm install --no-audit --no-fund
+      - name: The platform manifests stay in sync with the root version
+        run: node scripts/sync-napi-version.mjs --check
+      - name: Build the platform package
+        run: >-
+          node scripts/build-platform-package.mjs
+          --platform ${{ matrix.platform }}
+          --target ${{ matrix.target }}
+          ${{ matrix.zig && '--zig' || '' }}
+          --out dist-napi
+          --pack
+      - name: The built binary is a loadable object for the target
+        if: runner.os == 'Linux'
+        run: file dist-napi/${{ matrix.platform }}/rhoella.${{ matrix.platform }}.node
+      - name: Smoke — the installed tarballs load the native binding and match the pure lane
+        if: matrix.native
+        run: node scripts/smoke-napi-install.mjs --platform ${{ matrix.platform }}
+      - name: Upload the platform package directory
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rhoella-${{ matrix.platform }}
+          path: dist-napi/${{ matrix.platform }}/
+          if-no-files-found: error
+
+  publish:
+    needs: platforms
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org/"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: rhoella-*
+          path: dist-napi
+      - name: The platform manifests stay in sync with the root version
+        run: node scripts/sync-napi-version.mjs --check
+      - name: List the staged platform packages
+        run: find dist-napi -maxdepth 2 -type f | sort
+      - name: Publish the eight platform packages
+        env:
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          for dir in dist-napi/rhoella-*/; do
+            name=$(node -p "require('./${dir}package.json').name")
+            echo "== npm publish ${name}@${version} =="
+            if [ -n "${DRY_RUN}" ]; then
+              npm publish "${dir}" --access public --dry-run
+            else
+              npm publish "${dir}" --access public
+            fi
+          done
+      - name: Verify the platform packages resolve on the registry
+        if: ${{ !inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          for dir in dist-napi/rhoella-*/; do
+            name=$(node -p "require('./${dir}package.json').name")
+            got=$(npm view "${name}@${version}" version 2>/dev/null || true)
+            if [ "${got}" != "${version}" ]; then
+              echo "MISSING on the registry: ${name}@${version} (got: ${got:-none})"
+              exit 1
+            fi
+            echo "ok ${name}@${version}"
+          done
+      - name: Next step
+        run: |
+          echo "The native platform packages are published. Dispatch release.yml to publish the rhoella package (its optionalDependencies pin these versions)."

@@ -1,0 +1,31 @@
+{
+  "name": "rhoella-linux-arm64-musl",
+  "version": "0.3.76",
+  "description": "The rhoella native core (napi addon) for Linux arm64 (musl) — an optional dependency of the rhoella package",
+  "license": "BSD-2-Clause",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rhoella/rhoella-ts.git"
+  },
+  "homepage": "https://www.rhoella.org",
+  "bugs": {
+    "url": "https://github.com/rhoella/rhoella-ts/issues"
+  },
+  "os": [
+    "linux"
+  ],
+  "cpu": [
+    "arm64"
+  ],
+  "libc": [
+    "musl"
+  ],
+  "main": "rhoella.linux-arm64-musl.node",
+  "files": [
+    "rhoella.linux-arm64-musl.node",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">= 10"
+  }
+}

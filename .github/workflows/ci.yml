@@ -77,3 +77,86 @@ jobs:
         run: wasm-pack build crates/wasm --target web --out-dir pkg-web
       - name: The web-target smoke (init from bytes)
         run: node crates/wasm/test-web.cjs
+
+  # The native addon distribution (rhoella-ts#108): build each platform
+  # package natively on its own runner, pack it, and smoke the installed
+  # tarballs — the main tarball alone must fall back LOUDLY to the pure
+  # TypeScript lane, and with the matching platform package installed the
+  # native lane must resolve it and match the pure outputs byte for byte.
+  napi-prebuilds:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x64-gnu
+            runner: ubuntu-latest
+          - platform: linux-arm64-gnu
+            runner: ubuntu-24.04-arm
+          - platform: darwin-arm64
+            runner: macos-15
+          - platform: darwin-x64
+            runner: macos-15-intel
+          - platform: win32-x64-msvc
+            runner: windows-latest
+          - platform: win32-arm64-msvc
+            runner: windows-11-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - run: npm install
+      - run: node scripts/sync-napi-version.mjs --check
+      - name: Build the platform package and pack it
+        run: node scripts/build-platform-package.mjs --platform ${{ matrix.platform }} --out dist-napi --pack
+      - name: Smoke the installed tarballs (pure fallback and native lane)
+        run: node scripts/smoke-napi-install.mjs --platform ${{ matrix.platform }}
+
+  # The cross-linked Linux platform packages: x64-musl, arm64-gnu and
+  # arm64-musl are built with zig on ubuntu-latest (the release matrix's
+  # zig builds), the x64-musl package is smoked on Alpine (musl).
+  napi-cross:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: x86_64-unknown-linux-musl,aarch64-unknown-linux-gnu,aarch64-unknown-linux-musl
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
+        with:
+          version: "0.16.0"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - run: npm install
+      - run: node scripts/sync-napi-version.mjs --check
+      - name: Build the three cross-linked Linux platform packages (zig)
+        run: |
+          node scripts/build-platform-package.mjs --platform linux-x64-musl --target x86_64-unknown-linux-musl --zig --out dist-napi --pack
+          node scripts/build-platform-package.mjs --platform linux-arm64-gnu --target aarch64-unknown-linux-gnu --zig --out dist-napi --pack
+          node scripts/build-platform-package.mjs --platform linux-arm64-musl --target aarch64-unknown-linux-musl --zig --out dist-napi --pack
+      - name: The cross binaries target the right ELF machines
+        run: |
+          file dist-napi/linux-x64-musl/rhoella.linux-x64-musl.node
+          file dist-napi/linux-arm64-gnu/rhoella.linux-arm64-gnu.node
+          file dist-napi/linux-arm64-musl/rhoella.linux-arm64-musl.node
+          file dist-napi/linux-x64-musl/rhoella.linux-x64-musl.node | grep -q 'x86-64'
+          file dist-napi/linux-arm64-gnu/rhoella.linux-arm64-gnu.node | grep -q 'ARM aarch64'
+          file dist-napi/linux-arm64-musl/rhoella.linux-arm64-musl.node | grep -q 'ARM aarch64'
+      - name: Smoke the linux-x64-musl package on Alpine (musl) in docker
+        run: |
+          set -euo pipefail
+          npm run build
+          npm pack --ignore-scripts --silent --pack-destination dist-napi
+          docker run --rm -v "$PWD:/ws" -w /ws -e HOME=/tmp node:22-alpine sh -c '
+            set -eu
+            d=$(mktemp -d)
+            cd "$d"
+            echo "{\"name\":\"smoke\",\"private\":true}" > package.json
+            npm install --no-audit --no-fund --omit=optional /ws/dist-napi/rhoella-0.3.*.tgz
+            npm install --no-audit --no-fund /ws/dist-napi/linux-x64-musl/rhoella-linux-x64-musl-*.tgz
+            cp /ws/scripts/smoke-napi.mjs .
+            node smoke-napi.mjs --compare --cldr /ws/fixtures/cldr
+          '

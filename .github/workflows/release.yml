@@ -7,9 +7,22 @@ name: release
 # maintainers before dispatching. The one package carries the pure
 # TypeScript engine, the browser bundle and the WebAssembly core
 # (rhoella/wasm — the Rust core built with wasm-pack in prepack).
+#
+# The native platform packages (rhoella-<platform>, the optional
+# dependencies declared in package.json) are published by
+# release-napi.yml — dispatch that workflow for the same version BEFORE
+# this one. The step below checks they are on the registry first;
+# dispatching with allow_missing_platforms=true publishes anyway (npm
+# skips unresolved optionalDependencies at install and the loader falls
+# back to the pure TypeScript readers).
 
 on:
   workflow_dispatch:
+    inputs:
+      allow_missing_platforms:
+        description: "Publish even if the native platform packages (release-napi.yml) are not on the registry yet"
+        type: boolean
+        default: false
 
 permissions:
   id-token: write
@@ -34,6 +47,8 @@ jobs:
       - run: npm install --no-audit --no-fund
       # Build once so the smoke runs against the same bytes npm publishes.
       - run: npm run build && npm run build:browser && npm run build:wasm
+      - name: Check the native platform packages are published for this version
+        run: node scripts/check-platform-packages.mjs ${{ inputs.allow_missing_platforms && '--allow-missing' || '' }}
       - name: The wasm export smoke (init from bytes)
         run: node crates/wasm/test-web.cjs "$PWD/dist/wasm"
       - run: npm publish
