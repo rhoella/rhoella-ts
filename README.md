@@ -251,7 +251,7 @@ itself ships no `.node` binary.
 ### Status — publishing the platform packages (owner action pending)
 
 The eight `rhoella-<platform>` package names are declared in
-`optionalDependencies` (version 0.3.77) but **are not on npm yet**, so
+`optionalDependencies` (version 0.3.78) but **are not on npm yet**, so
 `npm i rhoella` currently installs the pure TypeScript lane with the
 loud fallback warning. `release-napi.yml` publishes them through npm
 Trusted Publishing (OIDC, no token in the repository), and npm allows
@@ -352,11 +352,12 @@ manifest plus the selected artifacts) for a demo page.
     node scripts/build-cldr-subset.mjs --source fixtures/cldr --out <dir> \
       --locales en,ja --families units,display-names --roots plural-rules.json,list-patterns.json
 
-The test fixture under `fixtures/cldr/` is the sealed rhoella-cldr **0.2.54**
-data tree (1,323 artifacts + 727 baked binaries; CLDR 49.1.0, Unicode
-18.0.0 — including the Unicode 18 final GB9c segmentation rule override
-and the CLDR 49 `client-coverage.json`, which the wasm surface does not
-expose and the subset builder leaves out).
+The test fixture under `fixtures/cldr/` is the sealed rhoella-cldr **0.2.56**
+data tree (1,324 artifacts + 727 baked binaries; CLDR 49.1.0, Unicode
+18.0.0 — including the Unicode 18 final GB9c and LB12a segmentation rule
+overrides, the L2/26-135 break-DFA tables (`break-dfa.json`) and the CLDR
+49 `client-coverage.json`, which the wasm surface does not expose and the
+subset builder leaves out).
 
 ### WASI 0.3 component — `rhoella-wasi` (`wasm32-wasip3`)
 

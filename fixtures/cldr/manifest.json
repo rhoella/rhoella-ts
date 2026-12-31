@@ -731,6 +731,10 @@
       "sha256": "91ac8d23b11702f4f80ede33245cf0d54b2facc42a940d66056075b7e96518f9",
       "bytes": 83100
     },
+    "break-dfa.json": {
+      "sha256": "1ee9d08c8bd36ee625b3bce2b34b022dba60854184ae37a4cbca23223eaca505",
+      "bytes": 364223
+    },
     "calendar-preferences.json": {
       "sha256": "b1d1510e345b562e1a3f3806299d3e284aacd8dbff5550083455f0a80210d8bd",
       "bytes": 2497
@@ -3356,7 +3360,7 @@
       "bytes": 165
     },
     "delta.json": {
-      "sha256": "b8bdbc37bb9471890de00185669e08b0e26faea84ea99e432f248db7b20e7996",
+      "sha256": "3ed4261a28e606ab530aec055ac52b529651bee5915435ed2c21c00a46132fd0",
       "bytes": 225
     },
     "display-names/af.json": {
@@ -4556,8 +4560,8 @@
       "bytes": 1566
     },
     "segmentation-rules.json": {
-      "sha256": "956e1eb89508c91cd9fd71849f793d66aa12c2046db0c2a196839e17efdfdb62",
-      "bytes": 15251
+      "sha256": "7d978616074ec05508684f3b634438013971cb65c9f99fe99f4dc4756a1e498d",
+      "bytes": 15457
     },
     "segmentations.json": {
       "sha256": "9f2e5d75110d9584a99294313e663e8aa4e17b82ccb45dc3365760e9c4e6920a",

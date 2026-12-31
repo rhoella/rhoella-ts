@@ -10,7 +10,8 @@
 import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { strict as assert } from "node:assert";
-import { pluralRange, CldrError, useCldrData } from "./src/index.js";
+import { pluralRange, CldrError } from "./src/index.js";
+import { useNodeCldrData } from "./src/node.js";
 
 const ROOT = path.resolve(import.meta.dirname ?? ".");
 
@@ -27,12 +28,12 @@ const oracle = JSON.parse(
   }>;
 };
 
-// The pure evaluator (the #462 TR35 laws: integer-only ranges, unsigned
-// operands, full-locale lookup): a native addon built from the pinned
-// core follows the rs core's #462 port at the next core bump, so the
-// pure reader is attached here (the native lane is exercised by
-// test_native_cldr.ts).
-useCldrData((artifact) => readFileSync(path.join(ROOT, "fixtures", "cldr", artifact), "utf-8"));
+// Both lanes carry the #462 TR35 laws (integer-only ranges, unsigned
+// operands, full-locale lookup) since core 0.3.79: the node loader
+// routes pluralRange through the native addon when it is built and
+// falls back to the pure readers otherwise — the oracle must hold on
+// either lane.
+useNodeCldrData(path.join(ROOT, "fixtures", "cldr"));
 
 let checked = 0;
 for (const c of oracle.cases) {
