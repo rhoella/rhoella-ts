@@ -6,6 +6,10 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { Bundle, useCldrData, useNativeCldrData } from "./index.js";
+import { warnNativeFallback } from "./native.js";
+
+export { napiStatus } from "./native.js";
+export type { NapiStatus } from "./native.js";
 
 export function loadResource(path: string): Bundle {
   return new Bundle().addResource(fs.readFileSync(path, "utf-8"));
@@ -38,8 +42,11 @@ export function useNodeCldrData(dir?: string): void {
     fs.readFileSync(path.join(resolved, artifact), "utf-8"));
   try {
     useNativeCldrData(resolved);
-  } catch {
-    // The addon is optional: the pure readers keep serving.
+  } catch (error) {
+    // The addon is optional: the pure readers keep serving — LOUDLY
+    // (rhoella-ts#108): a host without the platform package runs the
+    // pure TypeScript lane and hears about it once (warnNativeFallback).
+    warnNativeFallback(error);
   }
 }
 

@@ -7,3 +7,4 @@ target/
 crates/wasm/pkg/
 crates/wasm/pkg-web/
 crates/wasm/Cargo.lock
+dist-napi/

@@ -1,0 +1,28 @@
+{
+  "name": "rhoella-win32-x64-msvc",
+  "version": "0.3.76",
+  "description": "The rhoella native core (napi addon) for Windows x64 — an optional dependency of the rhoella package",
+  "license": "BSD-2-Clause",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rhoella/rhoella-ts.git"
+  },
+  "homepage": "https://www.rhoella.org",
+  "bugs": {
+    "url": "https://github.com/rhoella/rhoella-ts/issues"
+  },
+  "os": [
+    "win32"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "main": "rhoella.win32-x64-msvc.node",
+  "files": [
+    "rhoella.win32-x64-msvc.node",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">= 10"
+  }
+}

@@ -144,6 +144,69 @@ change (`useCldrData` / `useNodeCldrData` / `clearCldrData`) resets both
 layers together. Engine flags (the native-surface handle and the parser's
 re-entrancy flag) are the only other module state, classified by comment.
 
+## Native core (napi addon, optionalDependencies)
+
+The Rust core also reaches Node as a napi addon (`crates/napi`), shipped
+as eight per-platform npm packages that are `optionalDependencies` of
+`rhoella` (rhoella-ts#108). `npm install rhoella` installs exactly the
+one platform package that matches the host (npm filters on
+`os`/`cpu`/`libc`); the other seven are skipped. The `rhoella` package
+itself ships no `.node` binary.
+
+| Platform key | npm package | `os` / `cpu` / `libc` | Rust target | built on |
+|---|---|---|---|---|
+| `linux-x64-gnu` | `rhoella-linux-x64-gnu` | linux / x64 / glibc | `x86_64-unknown-linux-gnu` | `ubuntu-latest` |
+| `linux-x64-musl` | `rhoella-linux-x64-musl` | linux / x64 / musl | `x86_64-unknown-linux-musl` | `ubuntu-latest` (zig) |
+| `linux-arm64-gnu` | `rhoella-linux-arm64-gnu` | linux / arm64 / glibc | `aarch64-unknown-linux-gnu` | `ubuntu-latest` (zig) |
+| `linux-arm64-musl` | `rhoella-linux-arm64-musl` | linux / arm64 / musl | `aarch64-unknown-linux-musl` | `ubuntu-latest` (zig) |
+| `darwin-x64` | `rhoella-darwin-x64` | darwin / x64 | `x86_64-apple-darwin` | `macos-15-intel` |
+| `darwin-arm64` | `rhoella-darwin-arm64` | darwin / arm64 | `aarch64-apple-darwin` | `macos-15` |
+| `win32-x64-msvc` | `rhoella-win32-x64-msvc` | win32 / x64 | `x86_64-pc-windows-msvc` | `windows-latest` |
+| `win32-arm64-msvc` | `rhoella-win32-arm64-msvc` | win32 / arm64 | `aarch64-pc-windows-msvc` | `windows-11-arm` |
+
+### Loader and fallback
+
+`src/native.ts` (`loadNapiAddon()`) resolves the binding once, in order:
+
+1. `RHOELLA_NAPI_PATH` — an explicit `.node` file, or a directory
+   holding one (`napi/index.js`, a `package.json` main, or
+   `rhoella.<platform>.node`). An explicit override that fails is an
+   error — it never falls through.
+2. the installed platform package `rhoella-<platform>` for the host
+   (linux x64/arm64 × glibc/musl, darwin x64/arm64, win32 x64/arm64),
+   resolved from the `rhoella` package's own location (nested
+   `node_modules`) and then from the working directory (hoisted).
+3. the workspace repo layout — `napi/index.js`, the output of
+   `npm run build:napi` (plus `<cwd>/napi/index.js`).
+
+`RHOELLA_NAPI_DISABLE=1` forces the pure TypeScript lane. `napiStatus()`
+(exported from `rhoella/node`) reports the outcome:
+`{ available, platform, package, path, error }`.
+
+| | native addon present | addon absent |
+|---|---|---|
+| Fluent `Bundle`, parser, CST, MF2 | pure TS core (or the native fast path when the CLDR surface is attached) | pure TS core |
+| CLDR locale surfaces (`pluralCategory`, `datePattern`, `unitName`, …) | routed through the Rust core after `useNodeCldrData()` (byte-identical to the pure readers) | pure TypeScript readers |
+| UCA collation (`collationCompare`, `collationSortKey`, `collationSearch`, …) | native | raises the loud error naming the missing platform package |
+| fallback behaviour | — | **loud**: `useNodeCldrData()` prints one warning on stderr (`rhoella: the native core is unavailable (…) — falling back to the pure TypeScript readers; install rhoella-<platform> …`) |
+
+The browser bundle (`rhoella/browser`) never carries the loader (it is
+stubbed at build time and stays pure).
+
+    npm run build:napi                                   # the repo-layout addon (napi/index.<platform>.node + index.js)
+    node scripts/build-platform-package.mjs --platform darwin-arm64 --pack   # stage + npm pack dist-napi/darwin-arm64/
+    node scripts/smoke-napi-install.mjs --platform darwin-arm64             # pack the main tarball; smoke pure fallback + native lane
+    node scripts/sync-napi-version.mjs [--check]         # sync npm/<platform>/package.json + optionalDependencies to the root version
+
+CI builds and smokes the platform packages on their own runners
+(`napi-prebuilds`) and cross-builds the three zig-linked Linux packages
+(`napi-cross`). Releases: dispatch `release-napi.yml` first — it builds
+and publishes the eight platform packages via npm Trusted Publishing
+(each package must register `rhoella/rhoella-ts` + workflow
+`release-napi.yml` as its trusted publisher on npmjs.com) — then
+`release.yml`, which checks the platform packages are on the registry
+(`scripts/check-platform-packages.mjs`) before publishing `rhoella`.
+
 ## WebAssembly
 
 The same Rust core also compiles to WebAssembly with wasm-bindgen for

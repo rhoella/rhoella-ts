@@ -1,0 +1,28 @@
+{
+  "name": "rhoella-darwin-arm64",
+  "version": "0.3.76",
+  "description": "The rhoella native core (napi addon) for macOS arm64 — an optional dependency of the rhoella package",
+  "license": "BSD-2-Clause",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rhoella/rhoella-ts.git"
+  },
+  "homepage": "https://www.rhoella.org",
+  "bugs": {
+    "url": "https://github.com/rhoella/rhoella-ts/issues"
+  },
+  "os": [
+    "darwin"
+  ],
+  "cpu": [
+    "arm64"
+  ],
+  "main": "rhoella.darwin-arm64.node",
+  "files": [
+    "rhoella.darwin-arm64.node",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">= 10"
+  }
+}
