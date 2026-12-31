@@ -32,7 +32,10 @@ overrides CLDR 49.1's pre-revision grapheme rule 9.3 —
 `lineBreakOpportunities`, `segment`; boundaries are Unicode code point
 offsets), the CLDR transforms (rule-driven transliteration over the
 sealed transform rules — `transforms`, `transformLookup`,
-`transliterate`) and unit conversion over the sealed conversion tables
+`transliterate`; 285 of the 380 baked CLDR transforms are supported,
+including `Any-Title`/`Title`, the UnicodeSet string elements `{abc}`,
+`\xHH` escapes and the width inverse — the rest chain to transforms the
+package does not carry) and unit conversion over the sealed conversion tables
 and locale preferences (`convertUnit`, `convertUnitToParts`,
 `convertUnitToPreferred`, `unitQuantity`) and the engine API:
 
