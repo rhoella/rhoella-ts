@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.75](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.75) — 2026-12-31
+
+Core lock 0.3.76 and the cross-leg surface parity matrix (rhoella/rhoella-rs#125, #127). The napi workspace lock and the wasm exact pin move from rhoella 0.3.75 to 0.3.76 (the crate that ships the standalone `rhoella` CLI and `rhoella fmt`). The vendored testsuite moves to rhoella-testsuite v0.1.20 (`surfaces.json` — the cross-leg public surface parity matrix); `test_surface_parity.ts` (in `npm test`) diffs the TypeScript package's exported functions against the matrix's `ts` column (132 exports) and the wasm-bindgen exports of `crates/wasm/src/lib.rs` against the `wasm` column (5 free functions + 6 `WasmBundle` methods), failing loudly on any surface added to or removed from a leg without the matrix. No TypeScript engine source change.
+
 ## [v0.3.74](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.74) — 2026-12-30
 
 The sealed fixture moves to rhoella-cldr 0.2.49 — baked JSON trees (rhoella/rhoella#440, the second slice of the zero-copy binary artifacts wave): `units/<locale>.bin`, `display-names/<locale>.bin`, `currencies/<locale>.bin`, `time-zones/<locale>.bin`, `calendars/<locale>.bin`, `rbnf/<locale>.bin` (96, 96, 96, 96, 96, 90) and `subdivision-names.bin` — 571 `json-tree-v1` binaries sealed beside the JSON sources in the family manifests' and the package manifest's `baked` map; the JSON artifacts stay the source and the fallback. The napi lock and the wasm exact pin move to rhoella 0.3.75 (rhoella/rhoella-rs#130): the native engine maps the tree binaries by reference through an mmap and reads each accessor's subtree by key path, materializing only the requested record; the wasm build and big-endian hosts serve the sealed JSON. package 0.3.74. No TypeScript source change.
