@@ -171,6 +171,55 @@ change (`useCldrData` / `useNodeCldrData` / `clearCldrData`) resets both
 layers together. Engine flags (the native-surface handle and the parser's
 re-entrancy flag) are the only other module state, classified by comment.
 
+## MessageFormat 2 — the `Intl.MessageFormat`-shaped adapter
+
+The engine implements the full Unicode MessageFormat 2 specification
+(`mf2Format`, `mf2FormatParts`, the default function registry, the
+Default Bidi Strategy — the official unicode-org suite passes 462/462,
+`test_mf2_suite.ts`). `rhoella/intl-messageformat` is a separate entry
+point with the shape of the TC39 `Intl.MessageFormat` proposal and the
+`messageformat` 4.x polyfill-adjacent API (locales first, source
+second), for code already written against that shape:
+
+```ts
+import { MessageFormat } from "rhoella/intl-messageformat";
+
+const mf = new MessageFormat("en", "Hello {$name}!");
+mf.format({ name: "world" });        // "Hello \u2068world\u2069!" (compatibility isolation)
+mf.formatToParts({ name: "world" }); // text / bidiIsolation / string parts
+mf.resolvedOptions();                // { locales, bidiIsolation, dir, functions, localeMatcher }
+```
+
+- `new MessageFormat(locales, source, options)` — `locales` is a string
+  or list (the first entry is used; empty/undefined → `en-US`); `source`
+  is the MF2 source string, parsed and validated in the constructor —
+  syntax errors throw `Mf2SyntaxError`, data-model errors throw
+  `Mf2DataModelError` (`.type` set).
+- `format(values?, onError?)` / `formatToParts(values?, onError?)` —
+  recoverable errors go to `onError` as `MessageFormatError` (`type` +
+  `message`) with the expression's fallback rendered; without a handler
+  a `console.warn` is issued. Parts carry rhoella's MF2 part fields
+  (`type`, `value`, `locale`, `options`), and markup parts gain the
+  proposal's `source` key (`#name`, `#name /`, `/name`).
+- Options: `bidiIsolation: "compatibility"` (default — rhoella's Default
+  Bidi Strategy) | `"none"` (`"default"` accepted as an alias);
+  `functions` in rhoella's host-handler contract (`Mf2HostHandler`
+  `resolve` objects or legacy `RhoellaFunction`s — not the proposal's
+  `MessageFunction` shape); `dir` and `localeMatcher` are reported by
+  `resolvedOptions()`.
+- Known limits: `source` must be an MF2 source string (no `MessageData`
+  objects); the message direction is derived from the first locale's
+  script (a `dir` option does not reorient the engine); value parts
+  carry no proposal `source` key.
+
+`test_intl_messageformat.ts` pins the API shape and runs the official
+suite (462/462) through this entry point. Migration: existing
+`Intl.MessageFormat` call sites can switch their import to
+`rhoella/intl-messageformat` with no call-site change; new code can
+also call `mf2Format` / `mf2FormatParts` directly (the same engine,
+without the adapter). The adapter is a subpath export — it adds nothing
+to the package's public surface parity matrix.
+
 ## Native core (napi addon, optionalDependencies)
 
 The Rust core also reaches Node as a napi addon (`crates/napi`), shipped

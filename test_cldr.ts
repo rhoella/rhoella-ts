@@ -42,6 +42,7 @@ import {
 } from "./src/index.js";
 import { sha256Hex } from "./src/sha256.js";
 import { useNodeCldrData } from "./src/node.js";
+import { PluralRules, RULES } from "./src/plural-rules.js";
 
 const ROOT = path.resolve(import.meta.dirname ?? ".");
 const FIXTURES = path.join(ROOT, "fixtures", "cldr");
@@ -159,6 +160,44 @@ assert.strictEqual(pluralCategory("1.5", "ru"), "other");
 assert.strictEqual(pluralCategory(2, "ru"), "few");
 assert.strictEqual(pluralCategory("1.0", "en", "ordinal"), "one");
 checks += 5;
+
+// The three TR35 PluralRules laws (rhoella/rhoella#462, pinned on the
+// pure evaluator so the native lane's separate core bump cannot hide
+// a regression here):
+// 1. n is the magnitude — the sign never enters an operand.
+assert.strictEqual(PluralRules.category("-1", "en", "ordinal"), "one");
+assert.strictEqual(PluralRules.category("-2", "en", "ordinal"), "two");
+assert.strictEqual(PluralRules.category("-3", "en", "ordinal"), "few");
+assert.strictEqual(PluralRules.category("-21", "en", "ordinal"), "one");
+assert.strictEqual(PluralRules.category("-1", "en"), "one");
+assert.strictEqual(PluralRules.category("-3", "ar"), "few");
+// 2. an a..b range matches integer-valued operands only.
+assert.strictEqual(PluralRules.category("3", "be"), "few");
+assert.strictEqual(PluralRules.category("3.5", "be"), "other");
+assert.strictEqual(PluralRules.category("3.5", "lt"), "many");
+assert.strictEqual(PluralRules.category("1", "ak"), "one");
+assert.strictEqual(PluralRules.category("0.5", "ak"), "other");
+assert.strictEqual(PluralRules.category("0.5", "shi"), "one");
+assert.strictEqual(PluralRules.category("2.5", "shi"), "other");
+// 3. the full locale resolves through the CLDR subtag ladder: the
+// package's pt-PT table wins over pt.
+assert.strictEqual(PluralRules.category("0", "pt-PT"), "other");
+assert.strictEqual(PluralRules.category("1", "pt-PT"), "one");
+assert.strictEqual(PluralRules.category("1.5", "pt-PT"), "other");
+assert.strictEqual(PluralRules.category("0.5", "pt"), "one");
+// RULES override order: the full locale first, then the language.
+RULES["pt-PT"] = { one: "n = 7" };
+RULES["pt"] = { one: "n = 8" };
+try {
+  assert.strictEqual(PluralRules.category("7", "pt-PT"), "one");
+  assert.strictEqual(PluralRules.category("8", "pt-PT"), "other");
+  assert.strictEqual(PluralRules.category("8", "pt-BR"), "one");
+  assert.strictEqual(PluralRules.category("1", "pt-BR"), "other");
+} finally {
+  delete RULES["pt-PT"];
+  delete RULES["pt"];
+}
+checks += 25;
 
 const delims = delimiters("en") as Record<string, string>;
 assert.strictEqual(delims.quotation_start, "\u201C");

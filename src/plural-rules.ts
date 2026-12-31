@@ -8,8 +8,23 @@
  * rhoella-cldr data), loaded lazily and checksum-verified. RULES stays
  * as the locale-keyed override table (the pluggability contract): an
  * entry here wins over the package, so a host can pin or patch a
- * locale without re-baking. "other" is implicit (CLDR never lists a
+ * locale without re-baking; it is tried under the full locale first,
+ * then the language subtag. "other" is implicit (CLDR never lists a
  * rule for it) and the fallback.
+ *
+ * Three TR35 laws (rhoella/rhoella#462, the #455 findings):
+ *
+ *   * `n` is the ABSOLUTE value of the source number — a negative
+ *     number selects the same category as its magnitude (en ordinal
+ *     `-1` → one, ar cardinal `-3` → few);
+ *   * the value side of a relation is an integer list: a `a..b`
+ *     range matches only an integer-valued operand in [a, b] (TR35
+ *     value lists are `digit+`; ICU treats `n = 3.5` against `3..10`
+ *     as outside), while the operands stay exact decimals so `v`/`f`/
+ *     `t` and the `%` remainder match exactly;
+ *   * the table lookup is the full locale through the CLDR subtag
+ *     ladder (the package's own `pt-PT` table wins over `pt`; a
+ *     region with no table falls back to the language, as ICU does).
  */
 import { Cldr } from "./cldr.js";
 
@@ -23,7 +38,7 @@ export const RULES: Record<string, Record<string, string>> = {};
 export const PluralRules = {
   category(number: string | number, locale = "en", type: "cardinal" | "ordinal" = "cardinal"): string {
     const language = PluralRules.language(locale);
-    const rules = RULES[language] ?? Cldr.pluralRules(language, type);
+    const rules = RULES[locale] ?? RULES[language] ?? Cldr.pluralRules(locale, type);
     if (!rules) return "other";
 
     const operands = operandsFor(String(number));
@@ -80,14 +95,20 @@ export class Decimal {
     const scaled = this.num % (m * this.den);
     return new Decimal(scaled, this.den);
   }
+
+  /** Whether the value is a whole number (the TR35 range law: a
+   * `a..b` range matches integer-valued operands only). */
+  isInteger(): boolean {
+    return this.num % this.den === 0n;
+  }
 }
 
-/** CLDR operands for a decimal string: n (absolute value — the
- * reference keeps the sign on `n` verbatim), i (integer digits,
- * leading zeros stripped), v (visible fraction digit count, trailing
- * zeros kept), w (without trailing zeros), f and t (the fraction
- * digits as integers, with/without trailing zeros), e = c (the
- * exponent; Fluent numbers carry none). */
+/** CLDR operands for a decimal string: n (absolute value — the sign
+ * never enters an operand, TR35), i (integer digits, leading zeros
+ * stripped), v (visible fraction digit count, trailing zeros kept),
+ * w (without trailing zeros), f and t (the fraction digits as
+ * integers, with/without trailing zeros), e = c (the exponent; Fluent
+ * numbers carry none). */
 export function operandsFor(number: string): Record<string, Decimal | number> | null {
   const m = /^-?(\d+)(?:\.(\d+))?$/.exec(number.trim());
   if (!m) return null;
@@ -95,7 +116,7 @@ export function operandsFor(number: string): Record<string, Decimal | number> | 
   const frac = m[2] ?? "";
   const trimmed = frac.replace(/0+$/, "");
   return {
-    "n": Decimal.parse(m[0]),
+    "n": Decimal.parse(frac === "" ? int : `${int}.${frac}`),
     "i": Decimal.whole(BigInt(int.replace(/^0+(?=\d)/, ""))),
     "v": frac.length,
     "w": trimmed.length,
@@ -107,7 +128,8 @@ export function operandsFor(number: string): Record<string, Decimal | number> | 
 
 /** CLDR rule-matching subset: relations joined by and/or; each
  * relation is `operand [% int] (=|!=) value`, where the value side
- * is a comma-separated list of integers, decimals and a..b ranges.
+ * is a comma-separated list of integers and a..b integer ranges (a
+ * range matches integer-valued operands only, TR35).
  * The `@integer`/`@decimal` samples trailing a rule are not part of
  * matching and are dropped (the baked rules ship without them). */
 export function ruleMatch(rule: string, operands: Record<string, Decimal | number>): boolean {
@@ -125,7 +147,7 @@ function relationMatch(relation: string, operands: Record<string, Decimal | numb
   if (m[2] !== undefined) value = value.flooredMod(BigInt(m[2]));
   const hit = rangeList(m[4]).some((bound) =>
     bound instanceof DecimalRange
-      ? value.compare(bound.begin) >= 0 && value.compare(bound.end) <= 0
+      ? value.isInteger() && value.compare(bound.begin) >= 0 && value.compare(bound.end) <= 0
       : value.equals(bound));
   return m[3] === "=" ? hit : !hit;
 }
