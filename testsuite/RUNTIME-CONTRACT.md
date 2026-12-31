@@ -236,14 +236,18 @@ $CM | $ZWJ ) → A` classifies unattached ignore characters as AL
 definition; an undefined variable is the empty set — CLDR 49.1's ja
 word rules reference an undefined `$FE`).
 
-The two documented differences against the UCD 18.0.0 default break
-tests (the engine follows the baked CLDR rules; see
-`docs/segmentation.md`): the UCD 18.0 GB9c revision vs CLDR 49.1 rule
-9.3; and UAX #14's LB12a test-rule text without BA vs CLDR's `[^SP BA
-HY HH] × GL`. (The Line_Break `@missing` default gap — U+1FFFD — was
-fixed by rhoella-cldr 0.2.52.) The ICU differential
+The one documented difference against the UCD 18.0.0 default break tests
+(the engine follows the baked rules; see `docs/segmentation.md`): UAX
+#14's LB12a test-rule text without BA vs CLDR's `[^SP BA HY HH] × GL`.
+(The Line_Break `@missing` default gap — U+1FFFD — was fixed by
+rhoella-cldr 0.2.52, and the UAX #29 GB9c revision is baked by
+rhoella-cldr 0.2.54 as the grapheme rule 9.3 override
+`\p{InCB=Linker} \p{InCB=Extend}* × \p{InCB=Consonant}` — the grapheme
+tests pass 853/853 with no ruling.) The ICU differential
 (`tools/segmentation_gate.rb`) differs only where ICU's dictionary break
-engines segment CJK/Thai/Lao/Khmer/Myanmar words.
+engines segment CJK/Thai/Lao/Khmer/Myanmar words and where ICU 78.3
+(Unicode 17) applies the pre-revision GB9c rule (3 cases, ruled
+`icu-gb9c-revision`).
 
 ## CLDR transforms and unit conversion (rhoella/rhoella#445)
 

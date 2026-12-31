@@ -22,7 +22,10 @@ significant digits, numberingSystem — and DATETIME the Fluent date and
 time options over the sealed date patterns/skeletons and calendar
 symbols), the Unicode text segmentation surfaces (UAX #29 grapheme,
 word and sentence boundaries and UAX #14 line-break opportunities over
-the sealed CLDR segmentation rules and UCD property tables —
+the sealed CLDR segmentation rules and UCD property tables — the rules
+carry the Unicode 18.0.0 final GB9c revision
+`\p{InCB=Linker} \p{InCB=Extend}* × \p{InCB=Consonant}`, which
+overrides CLDR 49.1's pre-revision grapheme rule 9.3 —
 `graphemeBoundaries`, `wordBoundaries`, `sentenceBoundaries`,
 `lineBreakOpportunities`, `segment`; boundaries are Unicode code point
 offsets), the CLDR transforms (rule-driven transliteration over the
@@ -343,3 +346,9 @@ manifest plus the selected artifacts) for a demo page.
     node --experimental-strip-types --import tsx test_wasm_cldr.ts   # the CLDR parity oracle
     node scripts/build-cldr-subset.mjs --source fixtures/cldr --out <dir> \
       --locales en,ja --families units,display-names --roots plural-rules.json,list-patterns.json
+
+The test fixture under `fixtures/cldr/` is the sealed rhoella-cldr **0.2.54**
+data tree (1,323 artifacts + 727 baked binaries; CLDR 49.1.0, Unicode
+18.0.0 — including the Unicode 18 final GB9c segmentation rule override
+and the CLDR 49 `client-coverage.json`, which the wasm surface does not
+expose and the subset builder leaves out).

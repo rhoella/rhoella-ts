@@ -92,6 +92,13 @@ assert.deepStrictEqual(sentenceBoundaries(""), [0]);
 assert.deepStrictEqual(lineBreakOpportunities(""), []);
 assert.deepStrictEqual(segment("", "grapheme"), []);
 
+// Unicode 18.0.0 GB9c revision (rhoella-cldr 0.2.54, the baked grapheme
+// rule 9.3 override): InCB=Linker InCB=Extend* × InCB=Consonant — no
+// leading consonant required. ICU 78.3 (Unicode 17) still breaks these.
+assert.deepStrictEqual(graphemeBoundaries("\u094D\u0915"), [0, 2]);
+assert.deepStrictEqual(graphemeBoundaries("\u094D\u0301\u0915"), [0, 3]);
+assert.deepStrictEqual(graphemeBoundaries("\u094D\u200D\u0915"), [0, 3]);
+
 // Astral text: offsets are code points, so an emoji counts as one even
 // though JS strings are UTF-16 (the family emoji is 11 UTF-16 units; 7
 // code points: 4 emoji + 3 ZWJ).
