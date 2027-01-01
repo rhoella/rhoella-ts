@@ -1,6 +1,6 @@
 {
   "name": "rhoella-linux-arm64-gnu",
-  "version": "0.3.80",
+  "version": "0.3.81",
   "description": "The rhoella native core (napi addon) for Linux arm64 (glibc) — an optional dependency of the rhoella package",
   "license": "BSD-2-Clause",
   "repository": {

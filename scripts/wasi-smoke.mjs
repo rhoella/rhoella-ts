@@ -133,7 +133,7 @@ try {
     check(r.ok === true, "version ok", r);
     check(r.name === "rhoella-wasi", "version name", r);
     check(r.version === "0.1.0", "version version", r);
-    check(r.core === "0.3.81", "version core", r);
+    check(r.core === "0.3.82", "version core", r);
     check(r.os === "wasi", "version os", r);
   }
 
