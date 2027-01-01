@@ -252,10 +252,17 @@ byte-identical to the Ruby reference:
   `fixtures/supplementary-register-oracle.json` replays the reference's
   1,496-case oracle in `test_supplementary_register.ts`.
 
-The wasm exports and the napi native routing for these eleven surfaces
-follow once the Rust core carries them (rhoella-rs 0.3.83); the
-`testsuite/surfaces.json` parity matrix (v0.1.32) already lists their
-row ids.
+These eleven surfaces route through the napi addon (core 0.3.83; napi
+`caseMap` / `qaCatalog` / `diffCatalog` / `pseudoLocalize` and the
+`cldr*` register lookups) with the pure-TS implementations as the
+fallback, and are exported from the wasm core (`case_map`, `qa_catalog`,
+`diff_catalog`, `pseudo_localize`, `script_metadata`, `territory_info`,
+`primary_zone`, `calendar_data`, `code_mappings`, `language_group`,
+`language_groups`). `test_native_cldr.ts` replays the three oracles
+through the binding against the pure lane, and `test_wasm_cldr.ts` does
+the same through the wasm build. The vendored `testsuite/surfaces.json`
+(v0.1.33) lists their row ids with the four main-leg columns; the wasm
+column follows in the next snapshot.
 
 ## MessageFormat 2 — the `Intl.MessageFormat`-shaped adapter
 
@@ -413,8 +420,12 @@ the rest of the `rhoella::cldr_data` functions), and the core's newest
 surfaces over the same text seam: segmentation (`grapheme_boundaries`,
 `word_boundaries`, `sentence_boundaries`, `line_break_opportunities`,
 `segment`), CLDR transforms (`transforms`, `transform_lookup`,
-`transliterate`) and unit conversion (`convert_unit`,
-`convert_unit_to_parts`, `convert_unit_to_preferred`, `unit_quantity`) —
+`transliterate`), unit conversion (`convert_unit`,
+`convert_unit_to_parts`, `convert_unit_to_preferred`, `unit_quantity`)
+and the adjacent-use-case surfaces (`case_map`, `qa_catalog`,
+`diff_catalog`, `pseudo_localize`, and the supplementary-register
+lookups `script_metadata`, `territory_info`, `primary_zone`,
+`calendar_data`, `code_mappings`, `language_group`, `language_groups`) —
 the full export list, with each surface's required artifacts, is in
 `crates/wasm/README.md`. `rhoella/wasm-cldr` is the verified browser
 loader beside it: it fetches only the artifacts the named locales and
@@ -444,10 +455,10 @@ overrides, the L2/26-135 break-DFA tables (`break-dfa.json`), the CLDR
 (`normalization.json`: compatibility decompositions and composition
 exclusions) and the adjacent-use-case artifacts (`casing.json`,
 `script-metadata.json`, `territory-info.json`, `primary-zones.json`,
-`calendar-data.json`, `code-mappings.json`, `language-groups.json`) —
-none of which the wasm surface exposes yet, and the subset
-builder leaves them out). The three adjacent-use-case oracles sit
-beside it as `fixtures/case-oracle.json`,
+`calendar-data.json`, `code-mappings.json`, `language-groups.json`),
+which the wasm surface reads through the `case-map` and
+`supplementary-register` families of `CLDR_FAMILIES`). The three
+adjacent-use-case oracles sit beside it as `fixtures/case-oracle.json`,
 `fixtures/catalog-workflow-oracle.json` and
 `fixtures/supplementary-register-oracle.json`.
 

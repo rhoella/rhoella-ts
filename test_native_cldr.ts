@@ -301,4 +301,92 @@ for (const locale of ["en", "fr", "de", "ja", "ru", "ar", "hi", "en-GB", "xx"]) 
     `localeDisplayPattern ${locale}`,
   );
 }
+// The adjacent-use case surfaces (rhoella/rhoella-ts#136,
+// rhoella/rhoella#495; core 0.3.83): case mapping, the catalog workflow
+// toolkit and the supplementary register — the binding vs the pure-TS
+// lane, over the oracles.
+{
+  const jsonOrNull = (raw: string | null | undefined): unknown =>
+    raw == null ? null : JSON.parse(raw);
+
+  const cm = JSON.parse(
+    fs.readFileSync(path.join(process.cwd(), "fixtures", "case-oracle.json"), "utf8"),
+  ) as { cases: Array<{ locale: string; type: string; input: number[]; output: number[] }> };
+  for (const c of cm.cases) {
+    const locale = c.locale === "und" ? null : c.locale;
+    const text = String.fromCodePoint(...c.input);
+    const got = (addon.caseMap as (...a: unknown[]) => string)(text, locale, c.type);
+    assert.strictEqual(got, Rhoella.caseMap(text, locale, c.type), `caseMap ${c.type} ${c.locale}`);
+  }
+  assert.throws(
+    () => (addon.caseMap as (...a: unknown[]) => string)("a", null, "swap"),
+    /unknown case_map type/,
+    "caseMap unknown kind",
+  );
+
+  // The binding returns the core's report objects; the host surfaces
+  // return the findings / changes arrays (the reference shapes).
+  const qaSource =
+    "greet = Hello { $name }\nitems = { NUMBER($n) ->\n    [one] One\n   *[other] Many\n}\n";
+  const qaTarget = "greet = Salut\nitems = { NUMBER($n) ->\n   *[other] Beaucoup\n}\n";
+  const qaReport = JSON.parse(
+    (addon.qaCatalog as (...a: unknown[]) => string)(qaSource, qaTarget, "en", "pl"),
+  ) as { findings: unknown[] };
+  assert.deepStrictEqual(
+    qaReport.findings,
+    Rhoella.qaCatalog(qaSource, qaTarget, "en", "pl"),
+    "qaCatalog parity",
+  );
+  const diffReport = JSON.parse(
+    (addon.diffCatalog as (...a: unknown[]) => string)("a = One\nb = Two\n", "a = Un\nc = Trois\n"),
+  ) as { changes: unknown[] };
+  assert.deepStrictEqual(
+    diffReport.changes,
+    Rhoella.diffCatalog("a = One\nb = Two\n", "a = Un\nc = Trois\n"),
+    "diffCatalog parity",
+  );
+  for (const text of ["Hello, world!", "a=one $name { $count } -term", "日本語 😀", ""]) {
+    assert.strictEqual(
+      (addon.pseudoLocalize as (...a: unknown[]) => string)(text),
+      Rhoella.pseudoLocalize(text),
+      "pseudoLocalize parity",
+    );
+  }
+
+  const reg = JSON.parse(
+    fs.readFileSync(path.join(process.cwd(), "fixtures", "supplementary-register-oracle.json"), "utf8"),
+  ) as { cases: Array<{ surface: string; arg: string; want: unknown }> };
+  const napiName: Record<string, string> = {
+    script_metadata: "cldrScriptMetadata",
+    territory_info: "cldrTerritoryInfo",
+    primary_zone: "cldrPrimaryZone",
+    calendar_data: "cldrCalendarData",
+    code_mappings: "cldrCodeMappings",
+    language_group: "cldrLanguageGroup",
+    language_groups: "cldrLanguageGroups",
+  };
+  const host: Record<string, (arg: string) => unknown> = {
+    script_metadata: Rhoella.scriptMetadata,
+    territory_info: Rhoella.territoryInfo,
+    primary_zone: Rhoella.primaryZone,
+    calendar_data: Rhoella.calendarData,
+    code_mappings: Rhoella.codeMappings,
+    language_group: Rhoella.languageGroup,
+    language_groups: Rhoella.languageGroups,
+  };
+  for (const c of reg.cases) {
+    const fn = addon[napiName[c.surface]!] as (...a: unknown[]) => string | null;
+    assert.deepStrictEqual(
+      jsonOrNull(fn(c.arg)),
+      host[c.surface]!(c.arg),
+      `${c.surface}(${JSON.stringify(c.arg)}) parity`,
+    );
+    assert.deepStrictEqual(
+      jsonOrNull(fn(c.arg)),
+      c.want,
+      `${c.surface}(${JSON.stringify(c.arg)}) oracle`,
+    );
+  }
+}
+
 console.log("native CLDR parity OK");

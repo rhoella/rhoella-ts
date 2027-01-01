@@ -142,6 +142,25 @@ export const CLDR_FAMILIES: Record<string, CldrFamily> = {
   // unit-conversion: the conversion tables plus the unit preferences
   // convert_unit_to_preferred reads.
   "unit-conversion": { roots: ["unit-conversion.json", "unit-preferences.json"], directory: null },
+  // case-map: the Unicode 18.0.0 case mapping tables (rhoella/rhoella#496)
+  // plus the Unicode properties the conditional rules read. The pure-TS
+  // reader also needs unicode-properties.json; the wasm core reads it
+  // for case_map alone.
+  "case-map": { roots: ["casing.json", "unicode-properties.json"], directory: null },
+  // supplementary-register: the CLDR 49.1 supplemental lookups
+  // (rhoella/rhoella#498) — script metadata, territory info, primary
+  // zones, calendar data, code mappings and language groups.
+  "supplementary-register": {
+    roots: [
+      "script-metadata.json",
+      "territory-info.json",
+      "primary-zones.json",
+      "calendar-data.json",
+      "code-mappings.json",
+      "language-groups.json",
+    ],
+    directory: null,
+  },
 };
 
 /** The families `load()` reads when the caller names none: the locale

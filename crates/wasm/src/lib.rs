@@ -1825,3 +1825,119 @@ pub fn unit_quantity(unit: &str) -> Result<JsValue, JsValue> {
         rhoella::unit_quantity(unit).map_err(js_error)?,
     ))
 }
+
+// ------------------------------------------------- adjacent-use-case surfaces
+//
+// The Unicode 18.0.0 case mapping (rhoella/rhoella#495 #496), the
+// localization workflow toolkit (#497) and the CLDR supplementary
+// register lookups (#498) over the same attached package. Required
+// artifacts (attach with set_cldr_manifest + add_cldr_artifact):
+//   - case_map: casing.json and unicode-properties.json (the
+//     conditional rules read the Unicode properties);
+//   - qa_catalog: plural-rules.json for the target locale's plural
+//     categories (no target locale reads no data);
+//   - diff_catalog, pseudo_localize: no data;
+//   - script_metadata: script-metadata.json; territory_info:
+//     territory-info.json; primary_zone: primary-zones.json;
+//     calendar_data: calendar-data.json; code_mappings:
+//     code-mappings.json; language_group / language_groups:
+//     language-groups.json.
+// JSON results are plain JS objects (maps as objects, missing as null):
+// `qa_catalog` returns the findings array and `diff_catalog` the
+// changes array — the shapes the TypeScript lane returns (the core's
+// report object carries them beside the summary).
+
+/// Unicode 18.0.0 full case mapping of `text` (`upper` / `lower` /
+/// `title` / `fold`); the language subtag of `locale` selects the
+/// Turkic and Lithuanian SpecialCasing entries, `null`/absent is the
+/// root mappings. An unknown kind is an ArgumentError.
+#[wasm_bindgen]
+pub fn case_map(text: &str, locale: Option<String>, kind: &str) -> Result<String, JsValue> {
+    rhoella::case_map(text, locale.as_deref().unwrap_or(""), kind).map_err(js_error)
+}
+
+/// Compare a translation catalog with its source: the findings array
+/// `[{code, entry, attribute, detail, side}]` in the reference's
+/// deterministic order (`source_locale` / `target_locale` nullable; the
+/// target locale enables the plural-arm check against the sealed
+/// plural rules).
+#[wasm_bindgen]
+pub fn qa_catalog(
+    source: &str,
+    target: &str,
+    source_locale: Option<String>,
+    target_locale: Option<String>,
+) -> Result<JsValue, JsValue> {
+    let report = rhoella::qa_catalog(
+        source,
+        target,
+        source_locale.as_deref().unwrap_or(""),
+        target_locale.as_deref().unwrap_or(""),
+    )
+    .map_err(js_error)?;
+    json_js(report.get("findings").unwrap_or(&serde_json::Value::Null))
+}
+
+/// The deterministic change list between two catalog versions: the
+/// changes array `[{code, entry, attribute, detail}]`.
+#[wasm_bindgen]
+pub fn diff_catalog(old: &str, new: &str) -> Result<JsValue, JsValue> {
+    let report = rhoella::diff_catalog(old, new).map_err(js_error)?;
+    json_js(report.get("changes").unwrap_or(&serde_json::Value::Null))
+}
+
+/// Pseudo-localize a text string: the fixed 52-letter accent map of the
+/// ASCII letters; everything else is unchanged.
+#[wasm_bindgen]
+pub fn pseudo_localize(text: &str) -> String {
+    rhoella::pseudo_localize(text)
+}
+
+/// The CLDR script metadata record for a script code (`Latn`), or
+/// `null` (script-metadata.json).
+#[wasm_bindgen]
+pub fn script_metadata(script: &str) -> Result<JsValue, JsValue> {
+    nullable_json(rhoella::script_metadata(script).map_err(js_error)?)
+}
+
+/// The CLDR territory info record for a territory code (`DE`), or
+/// `null` (territory-info.json).
+#[wasm_bindgen]
+pub fn territory_info(territory: &str) -> Result<JsValue, JsValue> {
+    nullable_json(rhoella::territory_info(territory).map_err(js_error)?)
+}
+
+/// The primary IANA time zone of a territory (`DE` → "Europe/Berlin"),
+/// or `null` (primary-zones.json).
+#[wasm_bindgen]
+pub fn primary_zone(territory: &str) -> Result<JsValue, JsValue> {
+    nullable_json(rhoella::primary_zone(territory).map_err(js_error)?)
+}
+
+/// The CLDR calendar data record for a calendar id (`gregorian`), or
+/// `null` (calendar-data.json).
+#[wasm_bindgen]
+pub fn calendar_data(calendar: &str) -> Result<JsValue, JsValue> {
+    nullable_json(rhoella::calendar_data(calendar).map_err(js_error)?)
+}
+
+/// The CLDR code mappings record for a territory or currency code, or
+/// `null` (code-mappings.json).
+#[wasm_bindgen]
+pub fn code_mappings(code: &str) -> Result<JsValue, JsValue> {
+    nullable_json(rhoella::code_mappings(code).map_err(js_error)?)
+}
+
+/// The member codes of a CLDR language group (`gem`), or `null`
+/// (language-groups.json).
+#[wasm_bindgen]
+pub fn language_group(group: &str) -> Result<JsValue, JsValue> {
+    nullable_json(rhoella::language_group(group).map_err(js_error)?)
+}
+
+/// The CLDR language groups a language code belongs to (`en`), or
+/// `null` (language-groups.json by_language).
+#[wasm_bindgen]
+pub fn language_groups(language: &str) -> Result<JsValue, JsValue> {
+    nullable_json(rhoella::language_groups(language).map_err(js_error)?)
+}

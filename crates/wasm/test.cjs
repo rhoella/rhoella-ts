@@ -181,6 +181,14 @@ const newArtifacts = [
   "transforms.json",
   "unit-conversion.json",
   "unit-preferences.json",
+  "casing.json",
+  "script-metadata.json",
+  "territory-info.json",
+  "primary-zones.json",
+  "calendar-data.json",
+  "code-mappings.json",
+  "language-groups.json",
+  "plural-rules.json",
 ];
 const newTexts = {};
 const newSeals = {};
@@ -208,6 +216,17 @@ const {
   convert_unit_to_parts,
   convert_unit_to_preferred,
   unit_quantity,
+  case_map,
+  qa_catalog,
+  diff_catalog,
+  pseudo_localize,
+  script_metadata,
+  territory_info,
+  primary_zone,
+  calendar_data,
+  code_mappings,
+  language_group,
+  language_groups,
 } = require("./pkg/rhoella_wasm.js");
 
 // UAX #29 / UAX #14 boundaries: Unicode code point offsets.
@@ -277,9 +296,69 @@ assert.equal(unit_quantity("nope"), null);
 assert.throws(() => convert_unit("1", "meter", "second"), /IncompatibleUnitsError/);
 assert.throws(() => convert_unit("1", "nope", "meter"), /UnknownUnitError/);
 
+// Case mapping (rhoella/rhoella#496): Unicode 18.0.0 upper / lower /
+// title / fold over the attached casing.json + unicode-properties.json;
+// the language subtag selects the tr/az/lt SpecialCasing entries.
+assert.equal(case_map("ß", null, "upper"), "SS");
+assert.equal(case_map("ß", null, "fold"), "ss");
+assert.equal(case_map("İ", null, "lower"), "i\u0307");
+assert.equal(case_map("i", "tr", "upper"), "İ");
+assert.equal(case_map("I", "tr", "lower"), "ı");
+assert.equal(case_map("I", "az", "lower"), "ı");
+assert.equal(case_map("ǆ", null, "title"), "ǅ");
+assert.equal(case_map("ǆ", null, "upper"), "Ǆ");
+assert.equal(case_map("ΟΔΟΣ", null, "lower"), "οδος");
+assert.equal(case_map("3rd of MAY", null, "title"), "3Rd Of May");
+assert.equal(case_map("", null, "upper"), "");
+assert.throws(() => case_map("a", null, "swap"), /ArgumentError/);
+
+// Catalog QA / diff / pseudo-localization (rhoella/rhoella#497): the
+// findings and changes arrays (the TypeScript lane's shapes).
+assert.deepEqual(
+  qa_catalog("greet = Hello { $name }\n", "greet = Salut\n", "en", "fr"),
+  [{ code: "missing-variable", entry: "greet", attribute: null, detail: "name", side: null }],
+);
+assert.deepEqual(qa_catalog("a = Hello\n", "a = Bonjour\n", "en", "fr"), []);
+assert.deepEqual(qa_catalog("a = A\n", "a = A\n", "en", "fr"), [
+  { code: "identical-to-source", entry: "a", attribute: null, detail: "", side: null },
+]);
+const pluralTarget = "items = { NUMBER($n) ->\n    [one] One\n   *[other] Many\n}\n";
+assert.deepEqual(qa_catalog("", pluralTarget, "en", "pl"), [
+  { code: "extra-message", entry: "items", attribute: null, detail: "", side: null },
+  { code: "missing-plural-arm", entry: "items", attribute: null, detail: "few", side: null },
+  { code: "missing-plural-arm", entry: "items", attribute: null, detail: "many", side: null },
+]);
+assert.deepEqual(diff_catalog("a = One\nb = Two\n", "a = Un\nc = Trois\n"), [
+  { code: "changed-value", entry: "a", attribute: null, detail: "" },
+  { code: "removed", entry: "b", attribute: null, detail: "" },
+  { code: "added", entry: "c", attribute: null, detail: "" },
+]);
+assert.equal(pseudo_localize("Hello, world!"), "Ĥéļļó, ŵóŕļď!");
+
+// The CLDR supplementary register (rhoella/rhoella#498): the six
+// sealed supplemental artifacts; null for an unknown code.
+assert.equal(script_metadata("Latn").rank, 2);
+assert.equal(script_metadata("Latn").rtl, "NO");
+assert.equal(script_metadata("Arab").rtl, "YES");
+assert.equal(script_metadata("Xxxx"), null);
+assert.equal(territory_info("DE").population, 84119100);
+assert.deepEqual(territory_info("ZZ").languages, {});
+assert.equal(primary_zone("DE"), "Europe/Berlin");
+assert.equal(primary_zone("US"), null);
+assert.equal(calendar_data("gregorian").calendar_system, "solar");
+assert.deepEqual(calendar_data("japanese").inherit_eras, { calendar: "gregorian" });
+assert.deepEqual(code_mappings("AD"), { alpha3: "AND", fips10: "AN", numeric: "020" });
+assert.equal(code_mappings("NOPE"), null);
+assert.ok(language_group("gem").includes("gmw"));
+assert.deepEqual(language_groups("en"), ["gmw"]);
+assert.equal(language_groups("zzz"), null);
+
 // A fresh empty manifest: the segmentation read is a loud CldrError
 // (the artifacts are absent from the attached package).
 set_cldr_manifest(JSON.stringify({ cldr_release: "49.1.0", locales: ["en"], artifacts: {} }));
 assert.throws(() => grapheme_boundaries("ab"), /CldrError/);
+assert.throws(() => case_map("a", null, "upper"), /CldrError/);
+assert.throws(() => script_metadata("Latn"), /CldrError/);
+assert.throws(() => qa_catalog("", pluralTarget, "en", "pl"), /CldrError/);
 
 console.log("test wasm: ok");

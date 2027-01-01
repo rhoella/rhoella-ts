@@ -16,7 +16,7 @@ path = "src/main.rs"
 # Exact pin: the same core the browser wasm leg pins (crates/wasm).
 # The lock is gitignored; a caret would let a core patch change the API
 # under the artifact. Bumped with the core lock parity.
-rhoella = "=0.3.82"
+rhoella = "=0.3.83"
 serde_json = "1"
 
 # Size-first release profile, matching crates/wasm: the WASI component
