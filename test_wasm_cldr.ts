@@ -207,10 +207,12 @@ const directoryFamilies = Object.keys(CLDR_FAMILIES).filter(
   (name) => CLDR_FAMILIES[name]!.directory !== null,
 );
 // The subset carries the root artifacts the family table knows (every
-// root artifact the wasm CLDR surface serves) plus the UCA root; root
-// artifacts a later rhoella-cldr adds for surfaces the wasm build does
-// not expose yet (segmentation-rules.json, unicode-properties.json,
-// transforms.json, unit-conversion.json) are outside this subset.
+// root artifact the wasm CLDR surface serves — the segmentation rules
+// and Unicode properties with the break-DFA tables, the transform
+// rules with normalization.json, and the unit-conversion tables
+// included) plus the UCA root; root artifacts a later rhoella-cldr
+// adds for surfaces the wasm build does not expose yet are outside
+// this subset.
 const declaredRoots = new Set<string>(["collation/root.json"]);
 for (const family of Object.values(CLDR_FAMILIES)) {
   for (const root of family.roots ?? []) declaredRoots.add(root);
@@ -1576,6 +1578,144 @@ same(
   mod.unit_name("length-kilometer", "ja", "long"),
   Rhoella.unitName("length-kilometer", "ja", "long"),
 );
+
+// ------------------------------------------ segmentation, transforms, unit conversion
+// The three newer surfaces (rhoella/rhoella#442, #445) over the same wasm
+// text seam: replayed against the Ruby-reference oracles and compared with
+// the pure-TS reader over the same subset.
+{
+  const seg = oracle("segmentation-oracle.json");
+  const segPure: Record<string, (text: string, locale: string | null) => number[]> = {
+    grapheme: Rhoella.graphemeBoundaries,
+    word: Rhoella.wordBoundaries,
+    sentence: Rhoella.sentenceBoundaries,
+    line: Rhoella.lineBreakOpportunities,
+  };
+  const segWasm: Record<string, (text: string, locale: string | null) => unknown> = {
+    grapheme: (text, locale) => mod.grapheme_boundaries(text, locale),
+    word: (text, locale) => mod.word_boundaries(text, locale),
+    sentence: (text, locale) => mod.sentence_boundaries(text, locale),
+    line: (text, locale) => mod.line_break_opportunities(text, locale),
+  };
+  for (const c of seg.cases) {
+    const kind: string = c.kind;
+    if (kind.endsWith("_segments")) {
+      const base = kind.slice(0, -"_segments".length);
+      const label = `segment ${base} ${JSON.stringify(c.text).slice(0, 40)}${c.locale ? "/" + c.locale : ""}`;
+      same(`${label} (oracle)`, mod.segment(c.text, base, c.locale), c.want);
+      same(`${label} (pure)`, mod.segment(c.text, base, c.locale), Rhoella.segment(c.text, base, c.locale));
+    } else {
+      const label = `${kind} ${JSON.stringify(c.text).slice(0, 40)}${c.locale ? "/" + c.locale : ""}`;
+      same(`${label} (oracle)`, segWasm[kind]!(c.text, c.locale), c.want);
+      same(`${label} (pure)`, segWasm[kind]!(c.text, c.locale), segPure[kind]!(c.text, c.locale));
+    }
+  }
+  assert.throws(() => mod.segment("x", "nope"), /CldrError/);
+  checks += 1;
+
+  const tr = oracle("transforms-oracle.json");
+  const catalogue = mod.transforms();
+  same("transforms catalogue", catalogue, Rhoella.transforms());
+  assert.strictEqual(catalogue.length, 380);
+  const supported = (catalogue as Array<{ id: string; supported: boolean }>)
+    .filter((t) => t.supported)
+    .map((t) => t.id);
+  assert.deepStrictEqual(supported, tr.supported, "the 285-id supported list");
+  checks += 2;
+  for (const l of tr.lookups) {
+    same(`transform_lookup ${l.id} (oracle)`, mod.transform_lookup(l.id), l.want);
+    same(`transform_lookup ${l.id} (pure)`, mod.transform_lookup(l.id), Rhoella.transformLookup(l.id));
+  }
+  for (const c of tr.cases) {
+    same(`transliterate ${c.id} (oracle)`, mod.transliterate(c.text, c.id), c.want);
+    same(`transliterate ${c.id} (pure)`, mod.transliterate(c.text, c.id), Rhoella.transliterate(c.text, c.id));
+  }
+  const errorKind = (call: () => unknown): string => {
+    try {
+      call();
+    } catch (error) {
+      const text = error instanceof Error ? error.message : String(error);
+      const match = /^([A-Za-z]+Error): /.exec(text);
+      return match ? match[1]! : text;
+    }
+    return "NO ERROR";
+  };
+  const pureErrorName = (call: () => unknown): string => {
+    try {
+      call();
+    } catch (error) {
+      return error instanceof Error ? error.name : String(error);
+    }
+    return "NO ERROR";
+  };
+  for (const e of tr.errors) {
+    assert.strictEqual(errorKind(() => mod.transliterate("x", e.id)), e.error, `transliterate ${e.id} (wasm error)`);
+    assert.strictEqual(pureErrorName(() => Rhoella.transliterate("x", e.id)), e.error, `transliterate ${e.id} (pure error)`);
+    checks += 2;
+  }
+
+  const uc = oracle("unit-conversion-oracle.json");
+  for (const c of uc.cases) {
+    if (c.kind === "convert") {
+      same(`convert_unit ${c.from}->${c.to} (oracle)`, mod.convert_unit(c.value, c.from, c.to), c.want);
+      same(
+        `convert_unit ${c.from}->${c.to} (pure)`,
+        mod.convert_unit(c.value, c.from, c.to),
+        Rhoella.convertUnit(c.value, c.from, c.to),
+      );
+    } else if (c.kind === "parts") {
+      same(`convert_unit_to_parts ${c.from}->${JSON.stringify(c.to)} (oracle)`, mod.convert_unit_to_parts(c.value, c.from, c.to), c.want);
+      same(
+        `convert_unit_to_parts ${c.from}->${JSON.stringify(c.to)} (pure)`,
+        mod.convert_unit_to_parts(c.value, c.from, c.to),
+        Rhoella.convertUnitToParts(c.value, c.from, c.to),
+      );
+    } else if (c.kind === "preferred") {
+      const label = `convert_unit_to_preferred ${c.value} ${c.from} ${c.locale}/${c.usage}`;
+      const opts = { locale: c.locale, usage: c.usage };
+      same(`${label} (oracle)`, mod.convert_unit_to_preferred(c.value, c.from, c.locale, c.usage), c.want);
+      same(`${label} (pure)`, mod.convert_unit_to_preferred(c.value, c.from, c.locale, c.usage), Rhoella.convertUnitToPreferred(c.value, c.from, opts));
+    } else if (c.kind === "quantity") {
+      same(`unit_quantity ${c.unit} (oracle)`, mod.unit_quantity(c.unit), c.want);
+      same(`unit_quantity ${c.unit} (pure)`, mod.unit_quantity(c.unit), Rhoella.unitQuantity(c.unit));
+    }
+  }
+  const errorKinds: Record<string, { wasm: string; pure: string }> = {
+    Error: { wasm: "UnitConversionError", pure: "UnitConversionError" },
+    ArgumentError: { wasm: "ArgumentError", pure: "RangeError" },
+  };
+  for (const e of uc.errors) {
+    const expected = errorKinds[e.error] ?? { wasm: e.error, pure: e.error };
+    const args = (e.args as unknown[]).slice();
+    // The two Beaufort error cases exercise a negative force/speed: the
+    // oracle records the magnitude in `args` but the Ruby generator
+    // called convert_unit(-10, …) (the same quirk test_unit_conversion.ts
+    // handles).
+    if (e.error === "Error" && (args[1] === "beaufort" || args[2] === "beaufort")) {
+      args[0] = "-10";
+    }
+    if (e.call === "convert") {
+      const [value, from, to] = args as [string, string, string];
+      assert.strictEqual(errorKind(() => mod.convert_unit(value, from, to)), expected.wasm, `convert error ${JSON.stringify(args)}`);
+      assert.strictEqual(pureErrorName(() => Rhoella.convertUnit(value, from, to)), expected.pure, `convert pure error ${JSON.stringify(args)}`);
+    } else if (e.call === "parts") {
+      const [value, from, to] = args as [string, string, string | string[]];
+      assert.strictEqual(errorKind(() => mod.convert_unit_to_parts(value, from, to)), expected.wasm, `parts error ${JSON.stringify(args)}`);
+      assert.strictEqual(pureErrorName(() => Rhoella.convertUnitToParts(value, from, to)), expected.pure, `parts pure error ${JSON.stringify(args)}`);
+    } else if (e.call === "preferred") {
+      const [value, from, locale] = args as [string, string, string];
+      assert.strictEqual(errorKind(() => mod.convert_unit_to_preferred(value, from, locale)), expected.wasm, `preferred error ${JSON.stringify(args)}`);
+      assert.strictEqual(
+        pureErrorName(() => Rhoella.convertUnitToPreferred(value, from, { locale })),
+        expected.pure,
+        `preferred pure error ${JSON.stringify(args)}`,
+      );
+    } else {
+      throw new Error(`unexpected error call ${e.call}`);
+    }
+    checks += 2;
+  }
+}
 
 await server.close();
 

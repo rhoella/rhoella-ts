@@ -65,7 +65,13 @@ The families (`CLDR_FAMILIES`, `DEFAULT_FAMILIES = load()`'s default):
 `unit-preferences`, `calendar-preferences`, `time-data`,
 `time-zone-metazones`, `subdivision-names`, `subdivision-containment`,
 `territory-containment`, `windows-zones`, `character-fallbacks`,
-`grammatical`, `bcp47`, `extensions`, and the per-locale directories
+`grammatical`, `bcp47`, `extensions`, `segmentation` (the CLDR segmentation
+rules and Unicode property tables, plus `break-dfa.json` — the core's
+break-DFA fast path), `transforms` (the CLDR transform rules and Unicode
+properties, plus `normalization.json`, the pure-TS reader's NFC/NFD tables —
+the wasm core carries compiled normalization tables), `unit-conversion`
+(the conversion tables plus `unit-preferences.json` for the preferred-unit
+lookup), and the per-locale directories
 `display-names`, `units`, `currencies`, `date-formats`, `date-fields`,
 `date-intervals`, `calendars`, `delimiters`, `rbnf`, `time-zones`,
 `person-names`, `annotations`, `annotations-derived`, `collation`.
@@ -194,6 +200,54 @@ or `null`.
   `rg_scope()`.
 - **Package** — `release()`, `locales()`, `verify()` (every artifact the
   manifest lists must be registered and sealed).
+
+### Segmentation, transforms and unit conversion
+
+The core's newer surfaces (rhoella/rhoella#442, #445) are exported over the
+same text seam and convention (`CldrError: …` / `<Kind>Error: …` strings for
+errors, plain JS objects and arrays for structured results, `null` for a
+miss). Boundary offsets are Unicode code-point offsets into the text (an
+astral character counts as one) — the same convention as `collation_search`.
+
+- **Segmentation** (reads `segmentation-rules.json` and
+  `unicode-properties.json`; when the attached package manifest lists
+  `break-dfa.json` the core reads it too — the break-DFA fast path
+  (rhoella/rhoella-cldr#179), falling back to the rule engine where its
+  tables cannot answer) — `grapheme_boundaries(text, locale?)`,
+  `word_boundaries(text, locale?)`, `sentence_boundaries(text, locale?)`
+  return the UAX #29 boundary offsets (always including `0` and the text
+  length; `[0]` for the empty text);
+  `line_break_opportunities(text, locale?)` returns the UAX #14 break
+  opportunities (no leading `0`, always ending with the text length; `[]`
+  for the empty text; mandatory breaks included). `locale` selects a baked
+  CLDR locale rule override through the subtag ladder (the ja word and line
+  rules, the zh / zh-Hant line rules, …; no locale evaluates the root
+  ruleset). `segment(text, kind, locale?)` returns the substrings between
+  the kind's boundaries as a string array; `kind` is `"grapheme"`,
+  `"word"`, `"sentence"` or `"line"` (with the reference's aliases); an
+  unknown kind throws `CldrError: …`.
+- **Transforms** (rule-based transforms read `transforms.json` and
+  `unicode-properties.json`; the predefined operations — `NFC`, `NFD`,
+  `NFKC`, `NFKD`, `Lower`, `Upper`, `Title`, `Null`, `Remove` — need no
+  data) — `transforms()` returns the catalogue (380 objects sorted by id:
+  `{ id, aliases, backward_aliases, source, target, direction, visibility,
+  variant, draft, supported }`), `transform_lookup(id)` resolves a CLDR
+  id, alias or predefined operation to `{ transform, direction, supported }`
+  or `null`, and `transliterate(text, id)` applies it. An unknown id throws
+  `UnknownTransformError: …`; a known transform outside the engine's scope
+  `UnsupportedTransformError: …`.
+- **Unit conversion** (reads `unit-conversion.json`;
+  `convert_unit_to_preferred` also `unit-preferences.json`) —
+  `convert_unit(value, from, to)` returns the converted decimal string;
+  `convert_unit_to_parts(value, from, to)` decomposes into a chain (`to` a
+  unit id or an array of unit ids; an element carrying `-and-` splits into
+  its chain) and returns `[{ unit, value }]`;
+  `convert_unit_to_preferred(value, from, locale?, usage?)` (locale
+  defaults to `"en-US"`) returns `{ unit, parts: [{ unit, value }] }`;
+  `unit_quantity(unit)` returns the unit's CLDR quantity (`"length"`,
+  `"speed"`, …) or `null`. Errors: `UnknownUnitError: …`,
+  `IncompatibleUnitsError: …`, `UnitConversionError: …` and
+  `ArgumentError: …` (a non-numeric value or a malformed `to` argument).
 
 The punctuation profiles are not exported from wasm (their 124 KB of
 embedded profile JSON is not worth the binary size); they stay on the

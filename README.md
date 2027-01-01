@@ -340,8 +340,14 @@ to `dist/wasm`): Fluent bundles (`WasmBundle`), MessageFormat 2
 checksum-verified) and the CLDR locale surface over it (rhoella-ts#109:
 `plural_category`, `list`, `display_name`, `number_format`,
 `date_pattern`, `unit_name`, `currency_symbol`, `collation_compare` and
-the rest of the `rhoella::cldr_data` functions — the full export list is
-in `crates/wasm/README.md`). `rhoella/wasm-cldr` is the verified browser
+the rest of the `rhoella::cldr_data` functions), and the core's newest
+surfaces over the same text seam: segmentation (`grapheme_boundaries`,
+`word_boundaries`, `sentence_boundaries`, `line_break_opportunities`,
+`segment`), CLDR transforms (`transforms`, `transform_lookup`,
+`transliterate`) and unit conversion (`convert_unit`,
+`convert_unit_to_parts`, `convert_unit_to_preferred`, `unit_quantity`) —
+the full export list, with each surface's required artifacts, is in
+`crates/wasm/README.md`. `rhoella/wasm-cldr` is the verified browser
 loader beside it: it fetches only the artifacts the named locales and
 families need, WebCrypto-verifies each against the manifest seal, and
 registers it — lazy per locale; a mismatch throws `CldrSealError`.

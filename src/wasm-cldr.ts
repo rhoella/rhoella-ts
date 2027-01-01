@@ -57,6 +57,9 @@ export interface CldrFamily {
   readonly directory: string | null;
 }
 
+/** The most artifact fetches the loader keeps in flight at once. */
+const LOAD_CONCURRENCY = 8;
+
 /** Every CLDR family the loader knows, keyed by family name. A root
  * family names the root artifacts directly; a directory family names the
  * per-locale artifact directory (`<directory>/<locale key>.json`,
@@ -121,6 +124,24 @@ export const CLDR_FAMILIES: Record<string, CldrFamily> = {
   annotations: { roots: [], directory: "annotations" },
   "annotations-derived": { roots: [], directory: "annotations-derived" },
   collation: { roots: ["collation/root.json"], directory: "collation" },
+  // segmentation: the CLDR rules and Unicode properties the core's UAX
+  // #29/#14 engine reads; break-dfa.json is the core's break-DFA fast
+  // path (rhoella-cldr#179) and is read whenever the package manifest
+  // lists it.
+  segmentation: {
+    roots: ["segmentation-rules.json", "unicode-properties.json", "break-dfa.json"],
+    directory: null,
+  },
+  // transforms: the CLDR transform rules and properties the rule engine
+  // reads, plus normalization.json — the pure-TS reader's NFC/NFD
+  // tables (the wasm core carries compiled normalization tables).
+  transforms: {
+    roots: ["transforms.json", "unicode-properties.json", "normalization.json"],
+    directory: null,
+  },
+  // unit-conversion: the conversion tables plus the unit preferences
+  // convert_unit_to_preferred reads.
+  "unit-conversion": { roots: ["unit-conversion.json", "unit-preferences.json"], directory: null },
 };
 
 /** The families `load()` reads when the caller names none: the locale
@@ -449,11 +470,22 @@ export class WasmCldrLoader {
     });
   }
 
-  /** Fetch, seal-verify and register the named manifest artifacts
-   * (concurrently); returns the paths once all are registered. */
+  /** Fetch, seal-verify and register the named manifest artifacts; the
+   * paths once all are registered. At most LOAD_CONCURRENCY fetches are
+   * in flight at once: a browser caps per-origin connections on its own,
+   * while Node's fetch opens one connection per call and a burst of a
+   * hundred-plus connects overflows a small listen backlog (macOS caps
+   * `somaxconn` at 128). */
   async addArtifacts(paths: readonly string[]): Promise<string[]> {
     const unique = [...new Set(paths)];
-    await Promise.all(unique.map((path) => this.addArtifact(path)));
+    const queue = [...unique];
+    const worker = async (): Promise<void> => {
+      for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
+        await this.addArtifact(next);
+      }
+    };
+    const workers = Math.min(LOAD_CONCURRENCY, unique.length);
+    await Promise.all(Array.from({ length: workers }, () => worker()));
     return unique;
   }
 

@@ -63,6 +63,36 @@ const { pathToFileURL } = require("node:url");
   assert.equal(mod.verify(), true);
   assert.throws(() => mod.number_patterns("en"), /CldrError.*not in the package manifest/);
 
+  // The segmentation, transforms and unit-conversion surfaces over the
+  // attached package (fixtures/cldr): a fresh manifest carries the five
+  // artifacts the surfaces read.
+  const fs = require("node:fs");
+  const fixtures = path.join(__dirname, "..", "..", "fixtures", "cldr");
+  const artifactNames = [
+    "segmentation-rules.json",
+    "unicode-properties.json",
+    "transforms.json",
+    "unit-conversion.json",
+    "unit-preferences.json",
+  ];
+  const artifactTexts = {};
+  const seals = {};
+  for (const name of artifactNames) {
+    const text = fs.readFileSync(path.join(fixtures, name), "utf8");
+    artifactTexts[name] = text;
+    seals[name] = { sha256: seal(text) };
+  }
+  mod.set_cldr_manifest(JSON.stringify({ cldr_release: "49.1.0", locales: ["en"], artifacts: seals }));
+  for (const name of artifactNames) mod.add_cldr_artifact(name, artifactTexts[name]);
+  assert.equal(mod.verify(), true);
+  assert.deepEqual(Array.from(mod.grapheme_boundaries("a👍🏽b")), [0, 1, 3, 4]);
+  assert.deepEqual(Array.from(mod.word_boundaries("Hello, world!")), [0, 5, 6, 7, 12, 13]);
+  assert.deepEqual(Array.from(mod.segment("Hello world", "line")), ["Hello ", "world"]);
+  assert.equal(mod.transforms().length, 380);
+  assert.equal(mod.transliterate("Привет мир", "Cyrillic-Latin"), "Privet mir");
+  assert.equal(mod.convert_unit("1", "kilometer", "meter"), "1000");
+  assert.equal(mod.unit_quantity("kilometer"), "length");
+
   console.log("test wasm (web): ok");
 })().catch((error) => {
   console.error(error);

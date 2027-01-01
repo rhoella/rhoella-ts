@@ -168,4 +168,118 @@ assert.throws(() => number_patterns("en"), /CldrError.*not in the package manife
 add_cldr_artifact("number-symbols.json", "{}");
 assert.equal(mf2_format("{1234.5 :number}", {}, "en"), "1,234.5");
 
+// The segmentation, transforms and unit-conversion surfaces
+// (rhoella/rhoella#442, #445) over the attached package: the artifacts
+// are the committed CLDR fixture's (fixtures/cldr) — a fresh manifest
+// lists just these five, attached through the same text seam.
+const fs = require("node:fs");
+const path = require("node:path");
+const fixtures = path.join(__dirname, "..", "..", "fixtures", "cldr");
+const newArtifacts = [
+  "segmentation-rules.json",
+  "unicode-properties.json",
+  "transforms.json",
+  "unit-conversion.json",
+  "unit-preferences.json",
+];
+const newTexts = {};
+const newSeals = {};
+for (const artifact of newArtifacts) {
+  const text = fs.readFileSync(path.join(fixtures, artifact), "utf8");
+  newTexts[artifact] = text;
+  newSeals[artifact] = { sha256: seal(text) };
+}
+set_cldr_manifest(
+  JSON.stringify({ cldr_release: "49.1.0", locales: ["en"], artifacts: newSeals }),
+);
+for (const artifact of newArtifacts) add_cldr_artifact(artifact, newTexts[artifact]);
+assert.equal(verify(), true);
+
+const {
+  grapheme_boundaries,
+  word_boundaries,
+  sentence_boundaries,
+  line_break_opportunities,
+  segment,
+  transforms,
+  transform_lookup,
+  transliterate,
+  convert_unit,
+  convert_unit_to_parts,
+  convert_unit_to_preferred,
+  unit_quantity,
+} = require("./pkg/rhoella_wasm.js");
+
+// UAX #29 / UAX #14 boundaries: Unicode code point offsets.
+assert.deepEqual(grapheme_boundaries("a👍🏽b"), [0, 1, 3, 4]);
+assert.deepEqual(grapheme_boundaries("👨‍👩‍👧‍👦"), [0, 7]);
+assert.deepEqual(grapheme_boundaries("क्षत्रिय"), [0, 3, 7, 8]);
+assert.deepEqual(grapheme_boundaries("क्\u200Dष"), [0, 4]);
+assert.deepEqual(grapheme_boundaries("हिन्दी"), [0, 2, 6]);
+assert.deepEqual(grapheme_boundaries(""), [0]);
+assert.deepEqual(word_boundaries("Hello, world!"), [0, 5, 6, 7, 12, 13]);
+assert.deepEqual(sentence_boundaries("Hello world. Bye!"), [0, 13, 17]);
+assert.deepEqual(line_break_opportunities("Hello world"), [6, 11]);
+assert.deepEqual(line_break_opportunities("日本語のテキスト", "ja"), [1, 2, 3, 4, 5, 6, 7, 8]);
+assert.deepEqual(line_break_opportunities(""), []);
+assert.deepEqual(segment("Hello, world! It's 3.14.", "word"), [
+  "Hello", ",", " ", "world", "!", " ", "It's", " ", "3.14", ".",
+]);
+assert.deepEqual(segment("a👍🏽b", "grapheme"), ["a", "👍🏽", "b"]);
+assert.deepEqual(segment("Hello world", "line"), ["Hello ", "world"]);
+assert.throws(() => segment("x", "nope"), /CldrError/);
+
+// Transforms: the 380-transform catalogue (285 supported), the alias
+// lookup and the rule engine.
+const catalogue = transforms();
+assert.equal(catalogue.length, 380);
+assert.equal(catalogue.filter((t) => t.supported).length, 285);
+assert.equal(catalogue[0].id, "Amharic-Amharic/Geminate");
+assert.deepEqual(
+  transform_lookup("Cyrillic-Latin"),
+  { transform: "Cyrillic-Latin", direction: "forward", supported: true },
+);
+assert.deepEqual(transform_lookup("Title"), { transform: "Title", direction: "forward", supported: true });
+assert.equal(transform_lookup("Nope-Unknown"), null);
+assert.equal(transliterate("Привет мир", "Cyrillic-Latin"), "Privet mir");
+assert.equal(transliterate("ひらがな", "Hiragana-Latin"), "hiragana");
+assert.equal(transliterate("hello world", "Any-Title"), "Hello World");
+assert.equal(transliterate("e\u0301", "NFC"), "é");
+assert.throws(() => transliterate("a", "Nope"), /UnknownTransformError/);
+assert.throws(() => transliterate("a", "Thai-Latin"), /UnsupportedTransformError/);
+
+// Unit conversion: the exact decimal conversion, the mixed chains, the
+// territory preferences and the quantity lookup.
+assert.equal(convert_unit("1", "kilometer", "meter"), "1000");
+assert.equal(convert_unit("0", "celsius", "fahrenheit"), "32");
+assert.equal(convert_unit("100", "celsius", "fahrenheit"), "212");
+assert.deepEqual(convert_unit_to_parts("1.88", "meter", "foot-and-inch"), [
+  { unit: "foot", value: "6" },
+  { unit: "inch", value: "2.01574803149606" },
+]);
+assert.deepEqual(convert_unit_to_parts("70", "inch", ["foot", "inch"]), [
+  { unit: "foot", value: "5" },
+  { unit: "inch", value: "10" },
+]);
+assert.deepEqual(convert_unit_to_preferred("5", "kilometer", "en-US", "default"), {
+  unit: "mile",
+  parts: [{ unit: "mile", value: "3.10685596118667" }],
+});
+assert.deepEqual(convert_unit_to_preferred("180", "centimeter", "en-US", "person-height"), {
+  unit: "foot-and-inch",
+  parts: [
+    { unit: "foot", value: "5" },
+    { unit: "inch", value: "10.8661417322835" },
+  ],
+});
+assert.equal(unit_quantity("kilometer"), "length");
+assert.equal(unit_quantity("nope"), null);
+assert.throws(() => convert_unit("1", "meter", "second"), /IncompatibleUnitsError/);
+assert.throws(() => convert_unit("1", "nope", "meter"), /UnknownUnitError/);
+
+// A fresh empty manifest: the segmentation read is a loud CldrError
+// (the artifacts are absent from the attached package).
+set_cldr_manifest(JSON.stringify({ cldr_release: "49.1.0", locales: ["en"], artifacts: {} }));
+assert.throws(() => grapheme_boundaries("ab"), /CldrError/);
+
 console.log("test wasm: ok");

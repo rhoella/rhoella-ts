@@ -1654,3 +1654,174 @@ pub fn locales() -> Result<Vec<String>, JsValue> {
 pub fn verify() -> Result<bool, JsValue> {
     rhoella::cldr_data::verify().map_err(js_error)
 }
+
+// ------------------------------------------------- segmentation, transforms, unit conversion
+//
+// The Unicode text segmentation (rhoella/rhoella#442), CLDR transform
+// (rhoella/rhoella#445) and unit-conversion (rhoella/rhoella#445)
+// surfaces over the same attached package. Required artifacts (attach
+// with set_cldr_manifest + add_cldr_artifact):
+//   - grapheme_boundaries / word_boundaries / sentence_boundaries /
+//     line_break_opportunities / segment: segmentation-rules.json and
+//     unicode-properties.json (the locale override sections live inside
+//     segmentation-rules.json; an absent artifact is a CldrError).
+//     When the manifest lists break-dfa.json the core also reads it —
+//     the break-DFA fast path (rhoella-cldr#179), with the rule engine
+//     as the fallback where the fast path cannot answer;
+//   - transforms / transform_lookup / transliterate: transforms.json and
+//     unicode-properties.json (the predefined NFC/NFD/NFKC/NFKD/Lower/
+//     Upper/Title/Null/Remove operations need no data; the core's
+//     normalization tables are compiled in, so it never reads
+//     normalization.json — the pure-TS reader does);
+//   - convert_unit / convert_unit_to_parts / unit_quantity:
+//     unit-conversion.json;
+//   - convert_unit_to_preferred: unit-conversion.json and
+//     unit-preferences.json.
+// Offset lists are plain JS number arrays (Unicode code point offsets,
+// the core's convention) and `segment` a JS array of strings; JSON
+// results are plain JS objects (maps as objects, missing as null) —
+// the shapes the TypeScript lane returns.
+
+fn offsets_js(offsets: Vec<usize>) -> JsValue {
+    let array = js_sys::Array::new();
+    for offset in offsets {
+        array.push(&JsValue::from_f64(offset as f64));
+    }
+    array.into()
+}
+
+/// The UAX #29 extended grapheme-cluster boundaries of `text` as
+/// Unicode code point offsets (always starting with 0 and ending with
+/// the text length; `[0]` for the empty text); `locale` selects a baked
+/// CLDR override section when the package carries one.
+#[wasm_bindgen]
+pub fn grapheme_boundaries(text: &str, locale: Option<String>) -> Result<JsValue, JsValue> {
+    rhoella::grapheme_boundaries(text, locale.as_deref())
+        .map(offsets_js)
+        .map_err(js_error)
+}
+
+/// The UAX #29 word boundaries of `text` as Unicode code point offsets.
+#[wasm_bindgen]
+pub fn word_boundaries(text: &str, locale: Option<String>) -> Result<JsValue, JsValue> {
+    rhoella::word_boundaries(text, locale.as_deref())
+        .map(offsets_js)
+        .map_err(js_error)
+}
+
+/// The UAX #29 sentence boundaries of `text` as Unicode code point
+/// offsets. (The CLDR abbreviation suppressions are the separate
+/// `sentence_suppressions` vocabulary.)
+#[wasm_bindgen]
+pub fn sentence_boundaries(text: &str, locale: Option<String>) -> Result<JsValue, JsValue> {
+    rhoella::sentence_boundaries(text, locale.as_deref())
+        .map(offsets_js)
+        .map_err(js_error)
+}
+
+/// The UAX #14 line-break opportunities of `text` as Unicode code point
+/// offsets (no 0 — LB2 never breaks at the start — ending with the text
+/// length; `[]` for the empty text).
+#[wasm_bindgen]
+pub fn line_break_opportunities(text: &str, locale: Option<String>) -> Result<JsValue, JsValue> {
+    rhoella::line_break_opportunities(text, locale.as_deref())
+        .map(offsets_js)
+        .map_err(js_error)
+}
+
+/// The segments of `text` cut at its boundaries: `kind` is "grapheme",
+/// "word", "sentence" or "line" (the reference's aliases accepted); an
+/// unknown kind is a CldrError.
+#[wasm_bindgen]
+pub fn segment(text: &str, kind: &str, locale: Option<String>) -> Result<Vec<String>, JsValue> {
+    rhoella::segment(text, kind, locale.as_deref()).map_err(js_error)
+}
+
+/// The CLDR transform catalogue (rhoella/rhoella#445): the 380 baked
+/// transforms sorted by id with their metadata and `supported` flag.
+#[wasm_bindgen]
+pub fn transforms() -> Result<JsValue, JsValue> {
+    let catalogue = rhoella::transforms().map_err(js_error)?;
+    json_js(&catalogue)
+}
+
+/// Resolve a transform id through the baked alias index:
+/// `{ transform, direction, supported }`, or `null` for an unknown id.
+#[wasm_bindgen]
+pub fn transform_lookup(id: &str) -> Result<JsValue, JsValue> {
+    nullable_json(rhoella::transform_lookup(id).map_err(js_error)?)
+}
+
+/// Apply a CLDR transform (or a predefined operation) to `text`
+/// (rhoella/rhoella#445).
+#[wasm_bindgen]
+pub fn transliterate(text: &str, id: &str) -> Result<String, JsValue> {
+    rhoella::transliterate(text, id).map_err(js_error)
+}
+
+/// Convert a value between two CLDR unit ids (rhoella/rhoella#445);
+/// returns the decimal string.
+#[wasm_bindgen]
+pub fn convert_unit(value: &str, from: &str, to: &str) -> Result<String, JsValue> {
+    rhoella::convert_unit(value, from, to).map_err(js_error)
+}
+
+/// A target unit id, or an array of unit ids (a mixed chain).
+fn units_from(value: JsValue) -> Result<Vec<String>, JsValue> {
+    if let Some(text) = value.as_string() {
+        return Ok(vec![text]);
+    }
+    if js_sys::Array::is_array(&value) {
+        let array = js_sys::Array::from(&value);
+        let mut units = Vec::with_capacity(array.length() as usize);
+        for item in array.iter() {
+            match item.as_string() {
+                Some(text) => units.push(text),
+                None => {
+                    return Err(JsValue::from_str(
+                        "to must be a unit id or an array of unit ids",
+                    ))
+                }
+            }
+        }
+        return Ok(units);
+    }
+    Err(JsValue::from_str(
+        "to must be a unit id or an array of unit ids",
+    ))
+}
+
+/// Decompose a value into a chain of target units (a mixed unit id like
+/// "foot-and-inch", or an array of unit ids): `[{ unit, value }]`.
+#[wasm_bindgen]
+pub fn convert_unit_to_parts(value: &str, from: &str, to: JsValue) -> Result<JsValue, JsValue> {
+    let units = units_from(to)?;
+    let refs: Vec<&str> = units.iter().map(String::as_str).collect();
+    let parts = rhoella::convert_unit_to_parts(value, from, &refs).map_err(js_error)?;
+    json_js(&parts)
+}
+
+/// Convert a value to the locale's preferred unit for the input unit's
+/// quantity and the usage (`locale` defaults to "en-US", `usage` to
+/// "default"): `{ unit, parts: [{ unit, value }] }`.
+#[wasm_bindgen]
+pub fn convert_unit_to_preferred(
+    value: &str,
+    from: &str,
+    locale: Option<String>,
+    usage: Option<String>,
+) -> Result<JsValue, JsValue> {
+    let locale = text_or(locale, "en-US");
+    let preferred = rhoella::convert_unit_to_preferred(value, from, &locale, usage.as_deref())
+        .map_err(js_error)?;
+    json_js(&preferred)
+}
+
+/// The quantity (CLDR unit category) of a unit id ("length" for
+/// "kilometer"), or `null` for an unknown unit or one with no quantity.
+#[wasm_bindgen]
+pub fn unit_quantity(unit: &str) -> Result<JsValue, JsValue> {
+    Ok(nullable_text(
+        rhoella::unit_quantity(unit).map_err(js_error)?,
+    ))
+}
