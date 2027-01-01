@@ -260,7 +260,7 @@ itself ships no `.node` binary.
 ### Status — publishing the platform packages (owner action pending)
 
 The eight `rhoella-<platform>` package names are declared in
-`optionalDependencies` (version 0.3.79) but **are not on npm yet**, so
+`optionalDependencies` (version 0.3.80) but **are not on npm yet**, so
 `npm i rhoella` currently installs the pure TypeScript lane with the
 loud fallback warning. `release-napi.yml` publishes them through npm
 Trusted Publishing (OIDC, no token in the repository), and npm allows
