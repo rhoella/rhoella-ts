@@ -34,6 +34,7 @@ import { Context } from "./context.js";
 import { FluentError } from "./errors.js";
 import { ClassSet, Properties } from "./unicode_set.js";
 import type { UnicodePropertiesArtifact } from "./unicode_set.js";
+import { canonicalDecompositions, normalizeCodePoints } from "./normalization.js";
 
 export class TransformsError extends FluentError {
   constructor(message: string) {
@@ -2170,9 +2171,13 @@ function applyFunction(name: string, cps: number[]): number[] {
 
 // ---- the predefined operations ---------------------------------------------
 
+/** NFC/NFD/NFKC/NFKD over the baked UCD 18.0.0 tables (never
+ * String.prototype.normalize — the engine's Unicode version): the
+ * canonical decompositions and combining classes from the generated
+ * table, the compatibility decompositions and composition exclusions
+ * from the sealed normalization.json artifact. */
 function normalizeCps(op: "nfc" | "nfd" | "nfkc" | "nfkd", slice: number[]): number[] {
-  const form = op === "nfc" ? "NFC" : op === "nfd" ? "NFD" : op === "nfkc" ? "NFKC" : "NFKD";
-  return codePoints(fromCodePoints(slice).normalize(form));
+  return normalizeCodePoints(op, slice);
 }
 
 /** The kana + voiced mark compositions (ｶﾞ → ガ) from the Unicode
@@ -2180,8 +2185,7 @@ function normalizeCps(op: "nfc" | "nfd" | "nfkc" | "nfkd", slice: number[]): num
 function kanaComposeMap(): Map<string, number> {
   return memo("kana_compose", () => {
     const m = new Map<string, number>();
-    for (let cp = 0x3040; cp <= 0x30ff; cp += 1) {
-      const d = codePoints(String.fromCodePoint(cp).normalize("NFD"));
+    for (const [cp, d] of canonicalDecompositions()) {
       if (d.length === 2 && (d[1] === 0x3099 || d[1] === 0x309a)) {
         m.set(`${d[0]}:${d[1]}`, cp);
       }
@@ -2219,8 +2223,8 @@ function fullwidthToHalfwidth(slice: number[]): number[] {
     if (r !== undefined) {
       out.push(r);
     } else if (cp >= 0x30a1 && cp <= 0x30fa) {
-      const d = codePoints(String.fromCodePoint(cp).normalize("NFD"));
-      if (d.length > 1 && d.every((x) => FULLWIDTH_TO_HALFWIDTH.has(x))) {
+      const d = canonicalDecompositions().get(cp);
+      if (d !== undefined && d.length > 1 && d.every((x) => FULLWIDTH_TO_HALFWIDTH.has(x))) {
         for (const x of d) out.push(FULLWIDTH_TO_HALFWIDTH.get(x) as number);
       } else {
         out.push(cp);
