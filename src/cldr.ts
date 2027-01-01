@@ -887,6 +887,14 @@ export const Cldr = {
     return loadArtifact("unit-conversion.json") as Record<string, unknown>;
   },
 
+  /** The sealed Unicode 18.0.0 normalization data (rhoella/rhoella#470,
+   * rhoella-cldr 0.2.57): the 3,901 one-step compatibility
+   * decompositions and the 1,120 Full_Composition_Exclusion code points
+   * the NFC/NFKC/NFKD forms read (normalization.json — UCD 18.0.0). */
+  normalization(): Record<string, unknown> {
+    return loadArtifact("normalization.json") as Record<string, unknown>;
+  },
+
   /** The unit's grammatical gender (rhoella/rhoella#250). */
   unitGender(unit: string, locale = "en-US", form: "long" | "short" | "narrow" = "long"): string | null {
     const entry = Cldr.unitEntry(unit, locale, form);
