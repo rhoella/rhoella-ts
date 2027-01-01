@@ -1,6 +1,6 @@
 {
   "name": "rhoella-linux-arm64-musl",
-  "version": "0.3.78",
+  "version": "0.3.79",
   "description": "The rhoella native core (napi addon) for Linux arm64 (musl) — an optional dependency of the rhoella package",
   "license": "BSD-2-Clause",
   "repository": {

@@ -4,6 +4,10 @@ Every notable change is documented here, newest first. The GitHub
 Release objects are the canonical record — this file mirrors them
 (rhoella/rhoella-ts).
 
+## [v0.3.79](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.79) — 2027-01-01
+
+Core lock 0.3.80, the Unicode 18.0.0 normalization fixture, and the `rhoella-wasi` release asset. The wasm and wasi exact pins and the napi lock move to rhoella **0.3.80** (the core's `migrate icu-mf1`, ClusterFuzzLite / cargo vet / reproducible-build gates and UCD 18.0.0 normalization tables) — `crates/wasi` reports the core version 0.3.80 (`CORE_VERSION`, the wasi smoke check and docs follow). The test fixture moves to rhoella-cldr **0.2.57**: `normalization.json` (UCD 18.0.0 — 3,901 compatibility decompositions and 1,120 Full_Composition_Exclusion code points), manifest/delta re-sealed (1,325 artifacts + 727 baked). New `.github/workflows/wasi-release.yml` (release event + dispatch) rebuilds the `rhoella-wasi` wasm32-wasip3 component and attaches `rhoella-wasi.wasm` with its `.sha256` to every GitHub Release — the first release asset besides the npm package. Platform package versions follow the main package (0.3.79; still owner-blocked on npm).
+
 ## [v0.3.78](https://github.com/rhoella/rhoella-ts/releases/tag/v0.3.78) — 2027-01-01
 
 The 2027 wave: the remaining TR35 PluralRules laws, the `Intl.MessageFormat` adapter, the WASI 0.3 component, the 285-transform expansion, the cycle-guard and aether fixes, trust signals — on the core 0.3.79 pins and the rhoella-cldr 0.2.56 fixture.

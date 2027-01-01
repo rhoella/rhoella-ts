@@ -251,7 +251,7 @@ itself ships no `.node` binary.
 ### Status — publishing the platform packages (owner action pending)
 
 The eight `rhoella-<platform>` package names are declared in
-`optionalDependencies` (version 0.3.78) but **are not on npm yet**, so
+`optionalDependencies` (version 0.3.79) but **are not on npm yet**, so
 `npm i rhoella` currently installs the pure TypeScript lane with the
 loud fallback warning. `release-napi.yml` publishes them through npm
 Trusted Publishing (OIDC, no token in the repository), and npm allows
@@ -352,12 +352,14 @@ manifest plus the selected artifacts) for a demo page.
     node scripts/build-cldr-subset.mjs --source fixtures/cldr --out <dir> \
       --locales en,ja --families units,display-names --roots plural-rules.json,list-patterns.json
 
-The test fixture under `fixtures/cldr/` is the sealed rhoella-cldr **0.2.56**
-data tree (1,324 artifacts + 727 baked binaries; CLDR 49.1.0, Unicode
+The test fixture under `fixtures/cldr/` is the sealed rhoella-cldr **0.2.57**
+data tree (1,325 artifacts + 727 baked binaries; CLDR 49.1.0, Unicode
 18.0.0 — including the Unicode 18 final GB9c and LB12a segmentation rule
-overrides, the L2/26-135 break-DFA tables (`break-dfa.json`) and the CLDR
-49 `client-coverage.json`, which the wasm surface does not expose and the
-subset builder leaves out).
+overrides, the L2/26-135 break-DFA tables (`break-dfa.json`), the CLDR
+49 `client-coverage.json` and the Unicode 18.0.0 normalization data
+(`normalization.json`: compatibility decompositions and composition
+exclusions) — none of which the wasm surface exposes, and the subset
+builder leaves them out).
 
 ### WASI 0.3 component — `rhoella-wasi` (`wasm32-wasip3`)
 
@@ -385,7 +387,10 @@ cover `version`, `format` (Fluent, incl. CLDR plural selects),
 The `wasi` CI job builds the artifact (Rust stable, `wasm32-wasip3`),
 installs wasmtime v52.0.1 (sha256-pinned), and runs
 `node scripts/wasi-smoke.mjs` — a sealed subset built from
-`fixtures/cldr`, preopened at `/data`, driving every op. The protocol,
+`fixtures/cldr`, preopened at `/data`, driving every op. Every published
+release also carries the built component as `rhoella-wasi.wasm` (+
+`.sha256`) — `.github/workflows/wasi-release.yml` rebuilds it on the
+release event and uploads it to the GitHub Release. The protocol,
 the op table and the limits are in [`docs/wasi.md`](docs/wasi.md).
 
 ## Security and supply chain
