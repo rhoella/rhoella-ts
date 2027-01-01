@@ -895,6 +895,114 @@ export const Cldr = {
     return loadArtifact("normalization.json") as Record<string, unknown>;
   },
 
+  /** The sealed Unicode 18.0.0 case mapping data (rhoella/rhoella#495,
+   * #496; rhoella-cldr 0.2.58): the baked casing.json artifact — the
+   * simple upper/lower/title maps from UnicodeData.txt, the
+   * unconditional and conditional (language-tagged) SpecialCasing.txt
+   * entries, and the full (C+F) and Turkic (T) CaseFolding.txt maps. */
+  casing(): Record<string, unknown> {
+    return loadArtifact("casing.json") as Record<string, unknown>;
+  },
+
+  // --- the CLDR supplementary register (rhoella/rhoella#495, #498;
+  // rhoella-cldr 0.2.58) ----------------------------------------------
+  //
+  // Plain code lookups over the sealed supplemental artifacts: the
+  // canonical CLDR code (a script code like "Latn", a territory like
+  // "DE", a calendar id like "gregorian", a language group like "gem")
+  // or null — no ladder, no fallback. The records are the Data-layer
+  // frozen artifact objects.
+
+  /** The CLDR script metadata record for a script code (`Latn`): rank,
+   * age, sample_char, id_usage, rtl, lb_letters, has_case, shaping_req,
+   * ime, density, origin_country, likely_language. Null for an unknown
+   * code. */
+  scriptMetadata(script: string): Record<string, unknown> | null {
+    const artifact = loadArtifact("script-metadata.json") as {
+      scripts?: Record<string, Record<string, unknown>>;
+    };
+    const scripts = artifact.scripts ?? {};
+    const code = script == null ? "" : String(script);
+    return Object.prototype.hasOwnProperty.call(scripts, code) ? scripts[code] ?? null : null;
+  },
+
+  /** The CLDR territory info record for a territory code (`DE`):
+   * population, gdp, literacy_percent and the per-language records
+   * (population_percent, official_status, writing_percent,
+   * literacy_percent). Null for an unknown code. */
+  territoryInfo(territory: string): Record<string, unknown> | null {
+    const artifact = loadArtifact("territory-info.json") as {
+      territories?: Record<string, Record<string, unknown>>;
+    };
+    const territories = artifact.territories ?? {};
+    const code = territory == null ? "" : String(territory);
+    return Object.prototype.hasOwnProperty.call(territories, code)
+      ? territories[code] ?? null
+      : null;
+  },
+
+  /** The primary IANA time zone of a territory (`DE` →
+   * "Europe/Berlin") — only the territories CLDR names carry one; null
+   * otherwise. */
+  primaryZone(territory: string): string | null {
+    const artifact = loadArtifact("primary-zones.json") as {
+      zones?: Record<string, string>;
+    };
+    const zones = artifact.zones ?? {};
+    const code = territory == null ? "" : String(territory);
+    return Object.prototype.hasOwnProperty.call(zones, code) ? zones[code] ?? null : null;
+  },
+
+  /** The CLDR calendar data record for a calendar id (`gregorian`):
+   * calendar_system, inherit_eras and the eras array (code, start,
+   * end, aliases). Null for an unknown code. */
+  calendarData(calendar: string): Record<string, unknown> | null {
+    const artifact = loadArtifact("calendar-data.json") as {
+      calendars?: Record<string, Record<string, unknown>>;
+    };
+    const calendars = artifact.calendars ?? {};
+    const code = calendar == null ? "" : String(calendar);
+    return Object.prototype.hasOwnProperty.call(calendars, code)
+      ? calendars[code] ?? null
+      : null;
+  },
+
+  /** The CLDR code mappings record for a territory or currency code
+   * (`AD` → { alpha3, numeric, fips10 }, `ALL` → { numeric }). Null
+   * for an unknown code. */
+  codeMappings(code: string): Record<string, unknown> | null {
+    const artifact = loadArtifact("code-mappings.json") as {
+      mappings?: Record<string, Record<string, unknown>>;
+    };
+    const mappings = artifact.mappings ?? {};
+    const key = code == null ? "" : String(code);
+    return Object.prototype.hasOwnProperty.call(mappings, key) ? mappings[key] ?? null : null;
+  },
+
+  /** The member codes of a CLDR language group (`gem` → the sorted
+   * member languages and nested subgroup ids), or null. */
+  languageGroup(group: string): string[] | null {
+    const artifact = loadArtifact("language-groups.json") as {
+      groups?: Record<string, string[]>;
+    };
+    const groups = artifact.groups ?? {};
+    const key = group == null ? "" : String(group);
+    return Object.prototype.hasOwnProperty.call(groups, key) ? groups[key] ?? null : null;
+  },
+
+  /** The CLDR language groups a language code belongs to (`en` →
+   * ["gmw"]), or null for a code no group lists. */
+  languageGroups(language: string): string[] | null {
+    const artifact = loadArtifact("language-groups.json") as {
+      by_language?: Record<string, string[]>;
+    };
+    const byLanguage = artifact.by_language ?? {};
+    const key = language == null ? "" : String(language);
+    return Object.prototype.hasOwnProperty.call(byLanguage, key)
+      ? byLanguage[key] ?? null
+      : null;
+  },
+
   /** The unit's grammatical gender (rhoella/rhoella#250). */
   unitGender(unit: string, locale = "en-US", form: "long" | "short" | "narrow" = "long"): string | null {
     const entry = Cldr.unitEntry(unit, locale, form);

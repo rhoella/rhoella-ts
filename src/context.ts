@@ -40,6 +40,12 @@ export const Context = {
    * resolver and the kana composition maps. */
   transforms: new Map<string, unknown>(),
 
+  /** The parsed Unicode 18.0.0 case-mapping tables (rhoella/rhoella#495,
+   * #496): the integer-keyed simple / special / folding maps and the
+   * Unicode property sets compiled once from casing.json +
+   * unicode-properties.json and dropped with the data. */
+  caseMap: new Map<string, unknown>(),
+
   /** Drop every compiled value: the data it was compiled from is gone,
    * so a surviving group would serve the previous source. */
   reset(): void {
@@ -47,5 +53,6 @@ export const Context = {
     Context.segmentation.clear();
     Context.unitConversion.clear();
     Context.transforms.clear();
+    Context.caseMap.clear();
   },
 };

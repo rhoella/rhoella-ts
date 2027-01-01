@@ -69,6 +69,9 @@ and locale preferences (`convertUnit`, `convertUnitToParts`,
       graphemeBoundaries, wordBoundaries, sentenceBoundaries, lineBreakOpportunities, segment,
       transforms, transformLookup, transliterate,
       convertUnit, convertUnitToParts, convertUnitToPreferred, unitQuantity,
+      caseMap, qaCatalog, diffCatalog, pseudoLocalize,
+      scriptMetadata, territoryInfo, primaryZone, calendarData, codeMappings,
+      languageGroup, languageGroups,
       emojiDerivedAnnotation, emojiDerivedAnnotations,
       unitName, unitPattern, unitCompoundPattern, rbnfRulesets,
       currencyName, currencySymbol, currencyPattern, datePattern, dateSkeleton,
@@ -157,6 +160,21 @@ and locale preferences (`convertUnit`, `convertUnitToParts`,
                                             // [{ unit: "foot", value: "6" }, { unit: "inch", value: "2.01574803149606" }]
     convertUnitToPreferred("5", "kilometer", { locale: "en-US" }).unit;  // mile
     unitQuantity("kilometer-per-hour");     // speed
+    caseMap("ß", null, "upper");            // "SS" — Unicode 18 SpecialCasing
+    caseMap("I", "tr", "lower");            // "ı" — Turkic
+    caseMap("ΟΔΟΣ", null, "lower");         // "οδος" — Final_Sigma
+    caseMap("hello world", null, "title");  // "Hello World" — over word boundaries
+    caseMap("Straße", "de", "fold");        // "strasse" — C+F folding
+    pseudoLocalize("Hello, world!");        // "Ĥéļļó, ŵóŕļď!"
+    qaCatalog(src, tgt, "en", "de");        // findings: missing-variable, missing-message, …
+    diffCatalog(oldSrc, newSrc);            // changes: changed-value, added, removed, …
+    scriptMetadata("Latn").rtl;             // "NO" — supplementary register lookups
+    territoryInfo("DE").population;         // 84119100
+    primaryZone("DE");                      // "Europe/Berlin"
+    calendarData("gregorian").eras;         // [{ code: "bce", … }, { code: "ce", … }]
+    codeMappings("AD");                     // { alpha3: "AND", fips10: "AN", numeric: "020" }
+    languageGroup("gem");                   // ["gme", "gmq", "gmw"]
+    languageGroups("en");                   // ["gmw"]
 
 The DATA is not bundled: it lives in the optional
 [rhoella-cldr](https://github.com/rhoella/rhoella-cldr) package. Attach
@@ -183,10 +201,61 @@ Module state lives in exactly two layers (owner ruling 2026-12-23):
 reader, the manifest, the parsed artifacts, the verified punctuation
 profiles and the derived locale indexes, frozen and shared by identity
 across calls; **Context** (`src/context.ts`) is the state compiled FROM
-the data — the RBNF rule groups — an explicit layer of its own. A source
+the data — the RBNF rule groups and the parsed case-mapping tables
+(`Context.caseMap`) — an explicit layer of its own. A source
 change (`useCldrData` / `useNodeCldrData` / `clearCldrData`) resets both
 layers together. Engine flags (the native-surface handle and the parser's
 re-entrancy flag) are the only other module state, classified by comment.
+
+### Adjacent use cases (rhoella-ts#136, rhoella/rhoella#495)
+
+Three surface groups sit on the sealed data beside the locale accessors,
+byte-identical to the Ruby reference:
+
+- **Unicode case mapping** — `caseMap(text, locale, kind)` with `kind`
+  `"upper" | "lower" | "title" | "fold"` over the sealed `casing.json`
+  plus the Unicode 18.0.0 `Cased` / `Case_Ignorable` / `Soft_Dotted`
+  property sets from `unicode-properties.json` (never the host's
+  `String.prototype.toUpperCase`/`toLowerCase`, whose Unicode version
+  follows the JavaScript engine). Full SpecialCasing selection
+  (language-tagged before untagged, conditional rules Final_Sigma,
+  After_Soft_Dotted, After_I, More_Above, Before_Dot, Not_Before_Dot),
+  the title map (title case falls back to upper), Turkic folding for
+  `tr`/`az`, and title casing over this leg's `wordBoundaries`. `locale`
+  `null` is the root. `Cldr.casing()` exposes the artifact; the parsed
+  tables are memoized in Context and dropped with the data. Unknown kinds
+  raise `RangeError` (`unknown case_map type "…" (types: upper, lower, title, fold)`).
+  `fixtures/case-oracle.json` replays the Ruby reference's 8,737-case
+  oracle in `test_case_map.ts`.
+- **Catalog QA and diff** — `qaCatalog(sourceText, targetText,
+  sourceLocale, targetLocale)` returns `{code, entry, attribute, detail,
+  side}` findings (parse errors, missing/extra messages, attributes,
+  variables and terms, missing plural arms, identical-to-source),
+  `diffCatalog(oldText, newText)` returns `{code, entry, attribute,
+  detail}` changes (added/removed/changed values and attributes,
+  variable/term/arm added and removed) and `pseudoLocalize(text)` maps
+  the 52 ASCII letters to their accented pseudo-locale forms. The QA
+  checks use this leg's Fluent `parse`, `cstDiagnostics` and
+  `Cldr.pluralRules` (a `NUMBER` select is checked against the target
+  locale's plural categories); with no data attached the plural-aware
+  check raises the named `CldrError`, while `diffCatalog`,
+  `pseudoLocalize` and locale-less QA work without it.
+  `fixtures/catalog-workflow-oracle.json` replays 14 QA + 6 diff + 5
+  pseudo cases in `test_catalog_workflow.ts`.
+- **Supplementary register lookups** — plain code lookups that return
+  `null` for an unknown code: `scriptMetadata`, `territoryInfo`,
+  `primaryZone`, `calendarData`, `codeMappings`, `languageGroup`,
+  `languageGroups` over the sealed `script-metadata.json`,
+  `territory-info.json`, `primary-zones.json`, `calendar-data.json`,
+  `code-mappings.json` and `language-groups.json` artifacts. The records
+  are the frozen Data-layer objects shared by identity.
+  `fixtures/supplementary-register-oracle.json` replays the reference's
+  1,496-case oracle in `test_supplementary_register.ts`.
+
+The wasm exports and the napi native routing for these eleven surfaces
+follow once the Rust core carries them (rhoella-rs 0.3.83); the
+`testsuite/surfaces.json` parity matrix (v0.1.32) already lists their
+row ids.
 
 ## MessageFormat 2 — the `Intl.MessageFormat`-shaped adapter
 
@@ -367,14 +436,20 @@ manifest plus the selected artifacts) for a demo page.
     node scripts/build-cldr-subset.mjs --source fixtures/cldr --out <dir> \
       --locales en,ja --families units,display-names --roots plural-rules.json,list-patterns.json
 
-The test fixture under `fixtures/cldr/` is the sealed rhoella-cldr **0.2.57**
-data tree (1,325 artifacts + 727 baked binaries; CLDR 49.1.0, Unicode
+The test fixture under `fixtures/cldr/` is the sealed rhoella-cldr **0.2.58**
+data tree (1,332 artifacts + 727 baked binaries; CLDR 49.1.0, Unicode
 18.0.0 — including the Unicode 18 final GB9c and LB12a segmentation rule
 overrides, the L2/26-135 break-DFA tables (`break-dfa.json`), the CLDR
-49 `client-coverage.json` and the Unicode 18.0.0 normalization data
+49 `client-coverage.json`, the Unicode 18.0.0 normalization data
 (`normalization.json`: compatibility decompositions and composition
-exclusions) — none of which the wasm surface exposes, and the subset
-builder leaves them out).
+exclusions) and the adjacent-use-case artifacts (`casing.json`,
+`script-metadata.json`, `territory-info.json`, `primary-zones.json`,
+`calendar-data.json`, `code-mappings.json`, `language-groups.json`) —
+none of which the wasm surface exposes yet, and the subset
+builder leaves them out). The three adjacent-use-case oracles sit
+beside it as `fixtures/case-oracle.json`,
+`fixtures/catalog-workflow-oracle.json` and
+`fixtures/supplementary-register-oracle.json`.
 
 ### WASI 0.3 component — `rhoella-wasi` (`wasm32-wasip3`)
 
