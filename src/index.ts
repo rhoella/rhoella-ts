@@ -2435,6 +2435,62 @@ export function rgScope(): string[] {
   return Cldr.rgScope();
 }
 
+// --- the CLDR supplementary register (rhoella/rhoella#495, #498;
+// rhoella-cldr 0.2.58) -------------------------------------------------------
+//
+// Plain code lookups over the six sealed supplemental artifacts: the
+// canonical CLDR code (a script code like "Latn", a territory like
+// "DE", a calendar id like "gregorian", a language group like "gem")
+// or null — no ladder, no fallback.
+
+/** The CLDR script metadata record for a script code (`Latn`): rank,
+ * age, sample_char, id_usage, rtl, lb_letters, has_case, shaping_req,
+ * ime, density, origin_country, likely_language. Null for an unknown
+ * code. The sealed Data-layer record (frozen). */
+export function scriptMetadata(script: string): Record<string, unknown> | null {
+  return Cldr.scriptMetadata(script);
+}
+
+/** The CLDR territory info record for a territory code (`DE`):
+ * population, gdp, literacy_percent and the per-language records
+ * (population_percent, official_status, writing_percent,
+ * literacy_percent). Null for an unknown code. */
+export function territoryInfo(territory: string): Record<string, unknown> | null {
+  return Cldr.territoryInfo(territory);
+}
+
+/** The primary IANA time zone of a territory (`DE` → "Europe/Berlin") —
+ * only the eleven territories CLDR names carry one; null otherwise. */
+export function primaryZone(territory: string): string | null {
+  return Cldr.primaryZone(territory);
+}
+
+/** The CLDR calendar data record for a calendar id (`gregorian`):
+ * calendar_system, inherit_eras and the eras array (code, start, end,
+ * aliases). Null for an unknown code. */
+export function calendarData(calendar: string): Record<string, unknown> | null {
+  return Cldr.calendarData(calendar);
+}
+
+/** The CLDR code mappings record for a territory or currency code
+ * (`AD` → { alpha3, numeric, fips10 }, `ALL` → { numeric }). Null for an
+ * unknown code. */
+export function codeMappings(code: string): Record<string, unknown> | null {
+  return Cldr.codeMappings(code);
+}
+
+/** The member codes of a CLDR language group (`gem` → the sorted member
+ * languages and nested subgroup ids), or null for an unknown group. */
+export function languageGroup(group: string): string[] | null {
+  return Cldr.languageGroup(group);
+}
+
+/** The CLDR language groups a language code belongs to (`en` →
+ * ["gmw"]), or null for a code no group lists. */
+export function languageGroups(language: string): string[] | null {
+  return Cldr.languageGroups(language);
+}
+
 /** The canonicalized locale id (rhoella/rhoella#215): TR35 Annex C — the
  * syntax canonicalization, the BCP47 legacy-rule replacement, the ordered
  * Alias Rules loop and the Territory Exception. */
@@ -3336,3 +3392,17 @@ export type {
 } from "./mf2.js";
 
 export * from "./cst.js";
+
+/** Unicode 18.0.0 locale-aware case mapping (rhoella/rhoella#495, #496):
+ * caseMap(text, locale, kind) — upper / lower / title / fold over the
+ * sealed casing.json tables (case_map.ts — the port of the Ruby
+ * reference). */
+export { caseMap } from "./case_map.js";
+export type { CaseMapType } from "./case_map.js";
+
+/** The localization workflow toolkit (rhoella/rhoella#495, #497):
+ * qaCatalog (compare a translation catalog with its source),
+ * diffCatalog (changes between two catalog versions) and pseudoLocalize
+ * (catalog.ts — the port of the Ruby reference). */
+export { qaCatalog, diffCatalog, pseudoLocalize } from "./catalog.js";
+export type { QaFinding, CatalogChange } from "./catalog.js";
