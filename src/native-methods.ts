@@ -107,4 +107,19 @@ export const NATIVE_CLDR_METHODS = {
   currencySpacing: "cldrCurrencySpacing",
   numberSymbolsFor: "cldrNumberSymbolsFor",
   rgScope: "cldrRgScope",
+  // The adjacent-use-case surfaces (rhoella/rhoella-ts#136,
+  // rhoella/rhoella#495): the catalog workflow toolkit routes through the
+  // core's own names; the supplementary-register lookups are CLDR-data
+  // surfaces and carry the cldr prefix.
+  caseMap: "caseMap",
+  qaCatalog: "qaCatalog",
+  diffCatalog: "diffCatalog",
+  pseudoLocalize: "pseudoLocalize",
+  scriptMetadata: "cldrScriptMetadata",
+  territoryInfo: "cldrTerritoryInfo",
+  primaryZone: "cldrPrimaryZone",
+  calendarData: "cldrCalendarData",
+  codeMappings: "cldrCodeMappings",
+  languageGroup: "cldrLanguageGroup",
+  languageGroups: "cldrLanguageGroups",
 } as const;

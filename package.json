@@ -1,6 +1,6 @@
 {
   "name": "rhoella",
-  "version": "0.3.81",
+  "version": "0.3.82",
   "description": "Rhoella — the localization engine for normative publishing: Fluent + sealed locale data + the CLDR number config (the Rust core via napi and WebAssembly)",
   "keywords": [
     "fluent",
@@ -81,13 +81,13 @@
   },
   "homepage": "https://www.rhoella.org",
   "optionalDependencies": {
-    "rhoella-linux-x64-gnu": "0.3.81",
-    "rhoella-linux-x64-musl": "0.3.81",
-    "rhoella-linux-arm64-gnu": "0.3.81",
-    "rhoella-linux-arm64-musl": "0.3.81",
-    "rhoella-darwin-x64": "0.3.81",
-    "rhoella-darwin-arm64": "0.3.81",
-    "rhoella-win32-x64-msvc": "0.3.81",
-    "rhoella-win32-arm64-msvc": "0.3.81"
+    "rhoella-linux-x64-gnu": "0.3.82",
+    "rhoella-linux-x64-musl": "0.3.82",
+    "rhoella-linux-arm64-gnu": "0.3.82",
+    "rhoella-linux-arm64-musl": "0.3.82",
+    "rhoella-darwin-x64": "0.3.82",
+    "rhoella-darwin-arm64": "0.3.82",
+    "rhoella-win32-x64-msvc": "0.3.82",
+    "rhoella-win32-arm64-msvc": "0.3.82"
   }
 }

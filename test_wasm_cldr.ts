@@ -1717,6 +1717,94 @@ same(
   }
 }
 
+// ------------------------------------------ case mapping, catalog workflow, supplementary register
+// The adjacent-use-case surfaces (rhoella/rhoella#495): the Unicode
+// 18.0.0 case mapping, the catalog QA/diff/pseudo-localization toolkit
+// and the CLDR supplementary register — replayed against the reference
+// oracles and compared with the pure-TS reader over the same subset.
+{
+  const fromCps = (cps: number[]): string => String.fromCodePoint(...cps);
+  const toCps = (text: string): number[] => {
+    const out: number[] = [];
+    for (const ch of text) out.push(ch.codePointAt(0) as number);
+    return out;
+  };
+  const cm = oracle("case-oracle.json") as {
+    cases: Array<{ locale: string; type: string; input: number[]; output: number[] }>;
+  };
+  for (const c of cm.cases) {
+    const locale = c.locale === "und" ? null : c.locale;
+    const text = fromCps(c.input);
+    const label = `case_map ${c.type} ${c.locale} ${JSON.stringify(text).slice(0, 30)}`;
+    const got = mod.case_map(text, locale, c.type) as string;
+    assert.deepStrictEqual(toCps(got), c.output, `${label} (oracle)`);
+    assert.strictEqual(got, Rhoella.caseMap(text, locale, c.type), `${label} (pure)`);
+    checks += 1;
+  }
+  assert.throws(() => mod.case_map("a", null, "swap"), /ArgumentError/);
+  checks += 1;
+
+  const wf = oracle("catalog-workflow-oracle.json") as {
+    qa: Array<{
+      name: string;
+      source_locale: string;
+      target_locale: string;
+      source: string;
+      target: string;
+      findings: unknown[];
+    }>;
+    diff: Array<{ name: string; old: string; new: string; changes: unknown[] }>;
+    pseudo: Array<{ input: string; output: string }>;
+  };
+  for (const c of wf.qa) {
+    const got = mod.qa_catalog(c.source, c.target, c.source_locale, c.target_locale);
+    same(`qa_catalog ${c.name} (oracle)`, got, c.findings);
+    same(
+      `qa_catalog ${c.name} (pure)`,
+      got,
+      Rhoella.qaCatalog(c.source, c.target, c.source_locale, c.target_locale),
+    );
+  }
+  for (const c of wf.diff) {
+    const got = mod.diff_catalog(c.old, c.new);
+    same(`diff_catalog ${c.name} (oracle)`, got, c.changes);
+    same(`diff_catalog ${c.name} (pure)`, got, Rhoella.diffCatalog(c.old, c.new));
+  }
+  for (const c of wf.pseudo) {
+    const got = mod.pseudo_localize(c.input);
+    same(`pseudo_localize ${JSON.stringify(c.input)} (oracle)`, got, c.output);
+    same(`pseudo_localize ${JSON.stringify(c.input)} (pure)`, got, Rhoella.pseudoLocalize(c.input));
+  }
+
+  const reg = oracle("supplementary-register-oracle.json") as {
+    cases: Array<{ surface: string; arg: string; want: unknown }>;
+  };
+  const regWasm: Record<string, (arg: string) => unknown> = {
+    script_metadata: (arg) => mod.script_metadata(arg),
+    territory_info: (arg) => mod.territory_info(arg),
+    primary_zone: (arg) => mod.primary_zone(arg),
+    calendar_data: (arg) => mod.calendar_data(arg),
+    code_mappings: (arg) => mod.code_mappings(arg),
+    language_group: (arg) => mod.language_group(arg),
+    language_groups: (arg) => mod.language_groups(arg),
+  };
+  const regPure: Record<string, (arg: string) => unknown> = {
+    script_metadata: Rhoella.scriptMetadata,
+    territory_info: Rhoella.territoryInfo,
+    primary_zone: Rhoella.primaryZone,
+    calendar_data: Rhoella.calendarData,
+    code_mappings: Rhoella.codeMappings,
+    language_group: Rhoella.languageGroup,
+    language_groups: Rhoella.languageGroups,
+  };
+  for (const c of reg.cases) {
+    const label = `${c.surface}(${JSON.stringify(c.arg)})`;
+    const got = regWasm[c.surface]!(c.arg);
+    same(`${label} (oracle)`, got, c.want);
+    same(`${label} (pure)`, got, regPure[c.surface]!(c.arg));
+  }
+}
+
 await server.close();
 
 console.log(

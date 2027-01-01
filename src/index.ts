@@ -2448,6 +2448,16 @@ export function rgScope(): string[] {
  * ime, density, origin_country, likely_language. Null for an unknown
  * code. The sealed Data-layer record (frozen). */
 export function scriptMetadata(script: string): Record<string, unknown> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.scriptMetadata];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, script) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, unknown>);
+  }
   return Cldr.scriptMetadata(script);
 }
 
@@ -2456,12 +2466,30 @@ export function scriptMetadata(script: string): Record<string, unknown> | null {
  * (population_percent, official_status, writing_percent,
  * literacy_percent). Null for an unknown code. */
 export function territoryInfo(territory: string): Record<string, unknown> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.territoryInfo];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, territory) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, unknown>);
+  }
   return Cldr.territoryInfo(territory);
 }
 
 /** The primary IANA time zone of a territory (`DE` → "Europe/Berlin") —
  * only the eleven territories CLDR names carry one; null otherwise. */
 export function primaryZone(territory: string): string | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.primaryZone];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, territory) as string | null;
+    return raw === null || raw === undefined ? null : (JSON.parse(raw) as string);
+  }
   return Cldr.primaryZone(territory);
 }
 
@@ -2469,6 +2497,16 @@ export function primaryZone(territory: string): string | null {
  * calendar_system, inherit_eras and the eras array (code, start, end,
  * aliases). Null for an unknown code. */
 export function calendarData(calendar: string): Record<string, unknown> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.calendarData];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, calendar) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, unknown>);
+  }
   return Cldr.calendarData(calendar);
 }
 
@@ -2476,18 +2514,44 @@ export function calendarData(calendar: string): Record<string, unknown> | null {
  * (`AD` → { alpha3, numeric, fips10 }, `ALL` → { numeric }). Null for an
  * unknown code. */
 export function codeMappings(code: string): Record<string, unknown> | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.codeMappings];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, code) as string | null;
+    return raw === null || raw === undefined
+      ? null
+      : (JSON.parse(raw) as Record<string, unknown>);
+  }
   return Cldr.codeMappings(code);
 }
 
 /** The member codes of a CLDR language group (`gem` → the sorted member
  * languages and nested subgroup ids), or null for an unknown group. */
 export function languageGroup(group: string): string[] | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.languageGroup];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, group) as string | null;
+    return raw === null || raw === undefined ? null : (JSON.parse(raw) as string[]);
+  }
   return Cldr.languageGroup(group);
 }
 
 /** The CLDR language groups a language code belongs to (`en` →
  * ["gmw"]), or null for a code no group lists. */
 export function languageGroups(language: string): string[] | null {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.languageGroups];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, language) as string | null;
+    return raw === null || raw === undefined ? null : (JSON.parse(raw) as string[]);
+  }
   return Cldr.languageGroups(language);
 }
 
@@ -3393,16 +3457,94 @@ export type {
 
 export * from "./cst.js";
 
+import { caseMap as pureCaseMap } from "./case_map.js";
+import {
+  qaCatalog as pureQaCatalog,
+  diffCatalog as pureDiffCatalog,
+  pseudoLocalize as purePseudoLocalize,
+} from "./catalog.js";
+import type { CaseMapType } from "./case_map.js";
+import type { QaFinding, CatalogChange } from "./catalog.js";
+
 /** Unicode 18.0.0 locale-aware case mapping (rhoella/rhoella#495, #496):
  * caseMap(text, locale, kind) — upper / lower / title / fold over the
  * sealed casing.json tables (case_map.ts — the port of the Ruby
- * reference). */
-export { caseMap } from "./case_map.js";
-export type { CaseMapType } from "./case_map.js";
+ * reference). Routes through the native core when the napi addon is
+ * active; the pure-TS implementation is the fallback. An unknown kind
+ * throws RangeError on both lanes (the native lane delegates the kind
+ * validation to the pure path so the error class is the same). */
+export function caseMap(
+  text: string,
+  locale: string | null = null,
+  kind: CaseMapType | string = "upper",
+): string {
+  if (kind !== "upper" && kind !== "lower" && kind !== "title" && kind !== "fold") {
+    return pureCaseMap(text, locale, kind);
+  }
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.caseMap];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, text, locale, kind) as string;
+  }
+  return pureCaseMap(text, locale, kind);
+}
 
 /** The localization workflow toolkit (rhoella/rhoella#495, #497):
  * qaCatalog (compare a translation catalog with its source),
  * diffCatalog (changes between two catalog versions) and pseudoLocalize
- * (catalog.ts — the port of the Ruby reference). */
-export { qaCatalog, diffCatalog, pseudoLocalize } from "./catalog.js";
+ * (catalog.ts — the port of the Ruby reference). Each routes through the
+ * native core when the napi addon is active; the pure-TS implementation
+ * is the fallback. The native binding returns the core's report object
+ * `{source, target, findings, summary}` / `{old, new, changes, summary}`
+ * — these host surfaces return the findings / changes arrays (the
+ * reference and pure-TS shapes). */
+export function qaCatalog(
+  sourceText: string,
+  targetText: string,
+  sourceLocale: string | null = null,
+  targetLocale: string | null = null,
+): QaFinding[] {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.qaCatalog];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(
+      bound,
+      sourceText,
+      targetText,
+      sourceLocale,
+      targetLocale,
+    ) as string;
+    return (JSON.parse(raw) as { findings: QaFinding[] }).findings;
+  }
+  return pureQaCatalog(sourceText, targetText, sourceLocale, targetLocale);
+}
+
+export function diffCatalog(oldText: string, newText: string): CatalogChange[] {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.diffCatalog];
+  if (typeof bound === "function") {
+    const raw = nativeCldrCall(bound, oldText, newText) as string;
+    return (JSON.parse(raw) as { changes: CatalogChange[] }).changes;
+  }
+  return pureDiffCatalog(oldText, newText);
+}
+
+export function pseudoLocalize(text: string): string {
+  const native = nativeCldr() as
+    | Record<string, ((...args: unknown[]) => unknown) | undefined>
+    | null;
+  const bound = native?.[NATIVE_CLDR_METHODS.pseudoLocalize];
+  if (typeof bound === "function") {
+    return nativeCldrCall(bound, text) as string;
+  }
+  return purePseudoLocalize(text);
+}
+
+export type { CaseMapType } from "./case_map.js";
 export type { QaFinding, CatalogChange } from "./catalog.js";

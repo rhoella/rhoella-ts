@@ -249,6 +249,40 @@ astral character counts as one) — the same convention as `collation_search`.
   `IncompatibleUnitsError: …`, `UnitConversionError: …` and
   `ArgumentError: …` (a non-numeric value or a malformed `to` argument).
 
+### Case mapping, catalog workflow and the supplementary register
+
+The adjacent-use-case surfaces (rhoella/rhoella#495: #496, #497, #498) are
+exported over the same text seam and convention (`<Kind>Error: …` strings
+for errors, plain JS objects and arrays for structured results, `null` for
+a miss). `qa_catalog` returns the findings array and `diff_catalog` the
+changes array — the TypeScript lane's shapes (the core's report object
+carries them beside the summary).
+
+- **Case mapping** (reads `casing.json` and `unicode-properties.json`; no
+  data needs the files unless the text is non-empty) — `case_map(text,
+  locale?, kind)` with `kind` `"upper"`, `"lower"`, `"title"` or `"fold"`:
+  the Unicode 18.0.0 full mappings (SpecialCasing unconditional and
+  conditional entries, the `tr`/`az`/`lt` language entries, Turkic
+  folding). `locale` is nullable (`null`/absent is the root mappings).
+  An unknown kind throws `ArgumentError: …`; without the artifacts a
+  non-empty text is a `CldrError: …`.
+- **Catalog workflow** — `qa_catalog(source, target, source_locale?,
+  target_locale?)` returns the findings `[{ code, entry, attribute,
+  detail, side }]` (parse errors, missing/extra messages, attributes,
+  variables and terms, missing plural arms, identical-to-source); a
+  target locale enables the plural-arm check against the sealed
+  `plural-rules.json` (its absence is a `CldrError: …`). `diff_catalog(
+  old, new)` returns the changes `[{ code, entry, attribute, detail }]`.
+  `pseudo_localize(text)` applies the fixed 52-letter accent map.
+- **Supplementary register** (reads the six CLDR 49.1 supplemental
+  artifacts) — `script_metadata(script)` (`script-metadata.json`),
+  `territory_info(territory)` (`territory-info.json`), `primary_zone(
+  territory)` (`primary-zones.json`), `calendar_data(calendar)`
+  (`calendar-data.json`), `code_mappings(code)` (`code-mappings.json`),
+  `language_group(group)` / `language_groups(language)`
+  (`language-groups.json`) — the baked record/list, or `null` for an
+  unknown code.
+
 The punctuation profiles are not exported from wasm (their 124 KB of
 embedded profile JSON is not worth the binary size); they stay on the
 native and pure-TS lanes.

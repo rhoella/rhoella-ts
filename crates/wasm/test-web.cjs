@@ -74,6 +74,14 @@ const { pathToFileURL } = require("node:url");
     "transforms.json",
     "unit-conversion.json",
     "unit-preferences.json",
+    "casing.json",
+    "script-metadata.json",
+    "territory-info.json",
+    "primary-zones.json",
+    "calendar-data.json",
+    "code-mappings.json",
+    "language-groups.json",
+    "plural-rules.json",
   ];
   const artifactTexts = {};
   const seals = {};
@@ -92,6 +100,29 @@ const { pathToFileURL } = require("node:url");
   assert.equal(mod.transliterate("Привет мир", "Cyrillic-Latin"), "Privet mir");
   assert.equal(mod.convert_unit("1", "kilometer", "meter"), "1000");
   assert.equal(mod.unit_quantity("kilometer"), "length");
+
+  // Case mapping, catalog QA/diff, pseudo-localization and the
+  // supplementary register (rhoella/rhoella#495).
+  assert.equal(mod.case_map("ß", null, "upper"), "SS");
+  assert.equal(mod.case_map("i", "tr", "upper"), "İ");
+  assert.equal(mod.case_map("ǆ", null, "title"), "ǅ");
+  assert.equal(mod.case_map("ß", null, "fold"), "ss");
+  assert.deepEqual(
+    Array.from(mod.qa_catalog("greet = Hello { $name }\n", "greet = Salut\n", "en", "fr")),
+    [{ code: "missing-variable", entry: "greet", attribute: null, detail: "name", side: null }],
+  );
+  assert.deepEqual(Array.from(mod.diff_catalog("a = One\n", "a = Un\n")), [
+    { code: "changed-value", entry: "a", attribute: null, detail: "" },
+  ]);
+  assert.equal(mod.pseudo_localize("Hello, world!"), "Ĥéļļó, ŵóŕļď!");
+  assert.equal(mod.script_metadata("Latn").rank, 2);
+  assert.equal(mod.script_metadata("Xxxx"), null);
+  assert.equal(mod.territory_info("DE").population, 84119100);
+  assert.equal(mod.primary_zone("DE"), "Europe/Berlin");
+  assert.equal(mod.calendar_data("gregorian").calendar_system, "solar");
+  assert.deepEqual(mod.code_mappings("AD"), { alpha3: "AND", fips10: "AN", numeric: "020" });
+  assert.ok(Array.from(mod.language_group("gem")).includes("gmw"));
+  assert.deepEqual(Array.from(mod.language_groups("en")), ["gmw"]);
 
   console.log("test wasm (web): ok");
 })().catch((error) => {

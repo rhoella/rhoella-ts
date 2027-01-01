@@ -875,6 +875,116 @@ pub fn ordinal_decimal(number: String, locale: String, ruleset: String) -> napi:
   rhoella::ordinal_decimal(&number, &locale, &ruleset).map_err(cldr_error)
 }
 
+// ---- adjacent use cases (rhoella/rhoella-ts#136, rhoella/rhoella#495;
+// core 0.3.83) ---------------------------------------------------------
+
+/// Unicode 18.0.0 full case mapping (`upper` / `lower` / `title` /
+/// `fold`): the language subtag of `locale` selects the Turkic and
+/// Lithuanian SpecialCasing entries; `null` is the root mappings.
+#[napi]
+pub fn case_map(text: String, locale: Option<String>, kind: String) -> napi::Result<String> {
+  rhoella::case_map(&text, locale.as_deref().unwrap_or(""), &kind).map_err(cldr_error)
+}
+
+/// Compare a translation catalog with its source: the report JSON
+/// `{source, target, findings, summary}` in the reference's
+/// deterministic order (the host wrapper returns the findings array).
+#[napi]
+pub fn qa_catalog(
+  source: String,
+  target: String,
+  source_locale: Option<String>,
+  target_locale: Option<String>,
+) -> napi::Result<String> {
+  rhoella::qa_catalog(
+    &source,
+    &target,
+    source_locale.as_deref().unwrap_or(""),
+    target_locale.as_deref().unwrap_or(""),
+  )
+  .map(|report| report.to_string())
+  .map_err(cldr_error)
+}
+
+/// The deterministic change list between two catalog versions: the
+/// report JSON `{old, new, changes, summary}` (the host wrapper returns
+/// the changes array).
+#[napi]
+pub fn diff_catalog(old: String, new: String) -> napi::Result<String> {
+  rhoella::diff_catalog(&old, &new)
+    .map(|report| report.to_string())
+    .map_err(cldr_error)
+}
+
+/// The fixed 52-letter accent map of the pseudo-localization surface.
+#[napi]
+pub fn pseudo_localize(text: String) -> String {
+  rhoella::pseudo_localize(&text)
+}
+
+/// The CLDR script metadata record for a script code (`Latn`), or
+/// `null` for an unknown code (script-metadata.json).
+#[napi]
+pub fn cldr_script_metadata(script: String) -> napi::Result<Option<String>> {
+  rhoella::script_metadata(&script)
+    .map(json_option)
+    .map_err(cldr_error)
+}
+
+/// The CLDR territory info record for a territory code (`DE`), or
+/// `null` (territory-info.json).
+#[napi]
+pub fn cldr_territory_info(territory: String) -> napi::Result<Option<String>> {
+  rhoella::territory_info(&territory)
+    .map(json_option)
+    .map_err(cldr_error)
+}
+
+/// The primary IANA time zone of a territory (`DE`), or `null`
+/// (primary-zones.json).
+#[napi]
+pub fn cldr_primary_zone(territory: String) -> napi::Result<Option<String>> {
+  rhoella::primary_zone(&territory)
+    .map(json_option)
+    .map_err(cldr_error)
+}
+
+/// The CLDR calendar data record for a calendar id (`gregorian`), or
+/// `null` (calendar-data.json).
+#[napi]
+pub fn cldr_calendar_data(calendar: String) -> napi::Result<Option<String>> {
+  rhoella::calendar_data(&calendar)
+    .map(json_option)
+    .map_err(cldr_error)
+}
+
+/// The CLDR code mappings record for a territory or currency code, or
+/// `null` (code-mappings.json).
+#[napi]
+pub fn cldr_code_mappings(code: String) -> napi::Result<Option<String>> {
+  rhoella::code_mappings(&code)
+    .map(json_option)
+    .map_err(cldr_error)
+}
+
+/// The member codes of a CLDR language group (`gem`), or `null`
+/// (language-groups.json).
+#[napi]
+pub fn cldr_language_group(group: String) -> napi::Result<Option<String>> {
+  rhoella::language_group(&group)
+    .map(json_option)
+    .map_err(cldr_error)
+}
+
+/// The CLDR language groups a language code belongs to (`en`), or
+/// `null` (language-groups.json by_language).
+#[napi]
+pub fn cldr_language_groups(language: String) -> napi::Result<Option<String>> {
+  rhoella::language_groups(&language)
+    .map(json_option)
+    .map_err(cldr_error)
+}
+
 fn parse_messages(messages_json: String) -> napi::Result<std::collections::HashMap<String, rhoella::Message>> {
   let raw: std::collections::HashMap<String, String> = serde_json::from_str(&messages_json)
     .map_err(|e| napi::Error::from_reason(format!("ParseError: {e}")))?;
