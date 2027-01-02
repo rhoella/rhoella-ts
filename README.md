@@ -252,7 +252,7 @@ byte-identical to the Ruby reference:
   `fixtures/supplementary-register-oracle.json` replays the reference's
   1,496-case oracle in `test_supplementary_register.ts`.
 
-These eleven surfaces route through the napi addon (core 0.3.83; napi
+These eleven surfaces route through the napi addon (core 0.3.84; napi
 `caseMap` / `qaCatalog` / `diffCatalog` / `pseudoLocalize` and the
 `cldr*` register lookups) with the pure-TS implementations as the
 fallback, and are exported from the wasm core (`case_map`, `qa_catalog`,
