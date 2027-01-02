@@ -1,0 +1,71 @@
+name: wasm-bench
+
+# The WebAssembly benchmark board (rhoella-ts#140, part of
+# rhoella/rhoella#504): the rhoella/wasm core (crates/wasm, nodejs
+# target) against the JS engines @fluent/bundle (fluent.js) and
+# intl-messageformat (ICU MessageFormat 1) on the four-way board's
+# shared 8-message corpus. Report-only — it builds the wasm crate, runs
+# bench/wasm-board.mjs (identical-output precheck before any timing,
+# min-of-rounds over rotating batches), writes the markdown board to
+# the job summary and uploads wasm-board.md/json.
+#
+# Path-gated at the workflow level (the rhoella-ts#140 trigger set) so
+# unrelated PRs do not pay for a second wasm build; ci.yml's `wasm` job
+# stays the parity gate.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "crates/wasm/**"
+      - "bench/**"
+      - "src/wasm*"
+      - "fixtures/cldr/manifest.json"
+      - "fixtures/cldr/plural-rules.json"
+      - "package.json"
+      - ".github/workflows/wasm-bench.yml"
+  pull_request:
+    paths:
+      - "crates/wasm/**"
+      - "bench/**"
+      - "src/wasm*"
+      - "fixtures/cldr/manifest.json"
+      - "fixtures/cldr/plural-rules.json"
+      - "package.json"
+      - ".github/workflows/wasm-bench.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - run: cargo install wasm-pack --locked
+      - run: npm install
+      - name: Build the wasm crate (nodejs target)
+        run: wasm-pack build crates/wasm --target nodejs
+      - name: Run the WebAssembly benchmark board
+        run: node bench/wasm-board.mjs
+      - name: Write the board to the job summary
+        run: cat wasm-board.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload the board
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wasm-board
+          path: |
+            wasm-board.md
+            wasm-board.json
+          if-no-files-found: error
