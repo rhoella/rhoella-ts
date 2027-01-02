@@ -462,6 +462,33 @@ adjacent-use-case oracles sit beside it as `fixtures/case-oracle.json`,
 `fixtures/catalog-workflow-oracle.json` and
 `fixtures/supplementary-register-oracle.json`.
 
+### Benchmark board — `npm run bench:wasm`
+
+`bench/wasm-board.mjs` measures the built wasm core (`crates/wasm/pkg`,
+nodejs target) against the JS engines `@fluent/bundle` (fluent.js) and
+`intl-messageformat` (ICU MessageFormat 1, on the rows both syntaxes
+express) on the four-way board's shared 8-message corpus
+(`rhoella-rs/benches/fourway`): parse → bundle (8 messages), format
+variables, plural select and cold start (parse the file + format one
+message). The method is the four-way harness's — an identical-output
+precheck across the engines before any timing, then min-of-rounds wall
+time over rotating batches. `WasmBundle.format` takes a string variable
+map, so the plural-select row passes `count: "7"`; the script attaches
+the sealed `plural-rules.json` from `fixtures/cldr` through the wasm
+data seam (`set_cldr_manifest` / `add_cldr_artifact`) at startup so the
+numeric selector resolves its CLDR plural category. The run writes
+`wasm-board.md` + `wasm-board.json` (engine versions: the `rhoella`
+core the wasm build links, the npm package version, Node,
+`@fluent/bundle`, `intl-messageformat`) and prints the markdown. The
+`wasm-bench` workflow runs it on main pushes and on PRs touching
+`crates/wasm/`, `bench/` or `src/wasm*` (and on dispatch), writes the
+board to the job summary and uploads the two files as the `wasm-board`
+artifact.
+
+    wasm-pack build crates/wasm --target nodejs
+    npm install
+    npm run bench:wasm
+
 ### WASI 0.3 component — `rhoella-wasi` (`wasm32-wasip3`)
 
 Beside the browser wasm-bindgen build, the same Rust core builds for
